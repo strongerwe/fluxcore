@@ -197,6 +197,58 @@ class CatalogDatabaseTest {
     }
 
     @Test
+    void priceEditAndUnpublishShareOneVersion() throws Exception {
+        var category = service.saveLabel(actor, CATEGORY, null, new Label("C5", "竞价类目", true, 0));
+        var brand = service.saveLabel(actor, BRAND, null, new Label("B5", "竞价品牌", true, 0));
+        var draft = body("S5", category.id(), brand.id()).put("name", "竞态音箱");
+        long id = id(service.create(actor, change(draft, true)).summary().id());
+        service.create(actor, change(body("S6", category.id(), brand.id()).put("name", "竞态音箱"), true));
+        var online = service.publish(actor, id, new Status("ONLINE", 0));
+        var query = new Query(1, 20, "竞态音箱", null);
+        assertEquals(1, service.visible(query).total());
+        var sku = online.skus().getFirst();
+        var price = new Variant(sku.id(), sku.code(), sku.specs(), 20900, true);
+        var edit = new Change("竞态音箱", null, id(category.id()), id(brand.id()), 1,
+                List.of(price, online.skus().getLast()));
+        var gate = new CyclicBarrier(2);
+        boolean edited;
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var update = pool.submit(() -> race(gate, () -> service.edit(actor, id, edit)));
+            var remove = pool.submit(() -> race(gate, () ->
+                    service.publish(new Actor(43, "offline", () -> {}), id, new Status("OFFLINE", 1))));
+            edited = update.get(8, TimeUnit.SECONDS);
+            assertNotEquals(edited, remove.get(8, TimeUnit.SECONDS));
+        }
+        var result = service.product(id);
+        assertEquals(2, result.summary().version());
+        assertEquals(edited ? "ONLINE" : "OFFLINE", result.summary().status());
+        assertEquals(edited ? price : sku, result.skus().getFirst());
+        assertEquals(online.skus().getLast(), result.skus().getLast());
+        var visible = service.visible(query);
+        assertEquals(edited ? 1 : 0, visible.total());
+        assertEquals(visible.total(), visible.items().size());
+        if (edited) assertEquals(20900, visible.items().getFirst().minPriceCent());
+        // 运行账号只能追加审计，由隔离容器脚本核对 S5 的版本、操作及操作者。
+    }
+
+    @Test
+    void publishingRequiresEnabledVariantsAndReferences() throws Exception {
+        var c = service.saveLabel(actor, CATEGORY, null, new Label("C7", "发布类目", true, 0));
+        var b = service.saveLabel(actor, BRAND, null, new Label("B7", "发布品牌", true, 0));
+        var input = body("S7", c.id(), b.id());
+        input.get("skus").forEach(row -> ((ObjectNode) row).put("enabled", false));
+        var inactive = service.create(actor, change(input, true));
+        var active = service.create(actor, change(body("S8", c.id(), b.id()), true));
+        var publish = new Status("ONLINE", 0);
+        long first = id(inactive.summary().id()), second = id(active.summary().id());
+        assertEquals(409, assertThrows(CatalogProblem.class, () -> service.publish(actor, first, publish)).status);
+        service.saveLabel(actor, BRAND, id(b.id()), new Label(null, b.name(), false, 0));
+        assertEquals(409, assertThrows(CatalogProblem.class, () -> service.publish(actor, second, publish)).status);
+        assertEquals(inactive, service.product(first));
+        assertEquals(active, service.product(second));
+    }
+
+    @Test
     void publishAndDisableCannotBothWin() throws Exception {
         var c = service.saveLabel(actor, CATEGORY, null, new Label("C3","并发",true,0));
         var b = service.saveLabel(actor, BRAND, null, new Label("B3","并发",true,0));

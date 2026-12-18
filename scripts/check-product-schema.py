@@ -121,6 +121,18 @@ def check_service(container, query, ddl):
         subprocess.run(["mvn", "-o", "-pl", "fluxcore-product", "-am",
                         "-Dtest=CatalogDatabaseTest", "-Dsurefire.failIfNoSpecifiedTests=false",
                         "test"], cwd=ROOT, env=env, check=True)
+    # 用隔离实例的管理连接核对竞争结果，业务账号仍只有追加审计权限。
+    result = query(f"""USE {name};
+        SELECT p.status, GROUP_CONCAT(CONCAT(a.version, ':', a.action, ':', a.actor_id)
+                                      ORDER BY a.version)
+        FROM product_spu p JOIN product_audit a ON a.target_type='SPU' AND a.target_id=p.id
+        WHERE p.code='S5' GROUP BY p.id,p.status;""")
+    if result not in (
+        "ONLINE\t0:CREATE:42,1:PUBLISH:42,2:EDIT:42",
+        "OFFLINE\t0:CREATE:42,1:PUBLISH:42,2:UNPUBLISH:43",
+    ):
+        raise RuntimeError(f"Unexpected price edit / unpublish audit: {result}")
+    print("Race audit passed:", result)
 
 
 def main():

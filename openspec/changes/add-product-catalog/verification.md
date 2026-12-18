@@ -136,3 +136,11 @@ Chrome 实连 IDEA 服务。后台 1280×840 新建音频设备类目、声屿�
 - 移除前端商品开关，Gateway、Product、User 去掉 product-local 后重启，双端入口隐藏，人员权限保留，商品权限移除，网关与直连公开列表均为 404。隔离库回退前后均为 3 类目、3 品牌、3 款商品、5 个规格、21 条审计（含故障注入），版本合计 26。
 - 按[本地环境说明](../../../doc/local-infrastructure.md)恢复商品开关与日常库。网关及直连查询均为 200，公开列表总数为 0。未向日常商品库导入测试商品。
 - JDK 25 下启用本地 Auth、User 配置及 FLUXCORE_MALL_TEST，执行 `mvn -o -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.17.0/mockito-core-5.17.0.jar verify`，68 项中通过 63 项，条件跳过 5 项。另用 `python3 scripts/check-product-schema.py --service` 在新隔离库补跑 4 项 CatalogDatabaseTest，全部通过，14 项非法写入均被拒绝。剩余 StaffTransactionTest 会在日常 User 库新增员工和审计，本轮未开启 FLUXCORE_STAFF_WRITE_TEST。
+
+## M5 代码评审与复测（2026-12-18）
+
+[评审报告](review.md)逐项对应 AC-001 至 AC-013。仓库根目录和 baseline/v1 内分别执行 `shasum -a 256 -c` 指向各自清单，均为 18/18。V1 迁移摘要与 M1 记录一致。
+
+- `python3 scripts/check-product-schema.py --service` 首次新增的审计断言因运行账号没有 SELECT 权限失败。保留原授权，改由隔离容器管理连接核对，再次运行 6 项 CatalogDatabaseTest 全通过，14 项非法写入被拒绝，竞争审计为 `OFFLINE 0:CREATE:42,1:PUBLISH:42,2:UNPUBLISH:43`。临时容器自动停止。
+- 使用 M4 相同 JDK 25、私有配置和离线 Maven verify 命令，70 项中 63 项通过、7 项条件跳过。上一步覆盖其中 6 项，合计 69 项通过。未启用会在日常人员库留存记录的 StaffTransactionTest。
+- 两端分别执行 `pnpm test:unit`，Admin 47/47、Mall 33/33。M5 仅改测试、验证脚本和文档，冻结安装、静态检查、前端构建、真实 IDEA 联调和浏览器记录沿用 M4。
