@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CodeInput from "./CodeInput.vue";
 import { ref, computed, nextTick, onUnmounted } from "vue";
 import {
   onBeforeRouteLeave,
@@ -26,6 +27,8 @@ import {
 import LabelPanel from "./LabelPanel.vue";
 import PublishButton from "./PublishButton.vue";
 
+import DiscardDialog from "./DiscardDialog.vue";
+const discard = ref<InstanceType<typeof DiscardDialog>>();
 const session = useSession(),
   route = useRoute(),
   router = useRouter();
@@ -55,10 +58,7 @@ const dirty = computed(
 let live = true;
 function leave() {
   if (!session.profile || !session.canEdit || session.denied) return true;
-  return (
-    !busy.value &&
-    (!dirty.value || globalThis.confirm("放弃未保存的商品修改？"))
-  );
+  return !busy.value && (!dirty.value || (discard.value?.ask() ?? false));
 }
 onBeforeRouteLeave(leave);
 onBeforeRouteUpdate(leave);
@@ -214,6 +214,7 @@ if (id && !editing && globalThis.history.state?.catalogSaved === id)
   saved.value = "商品已保存";
 </script>
 <template>
+  <DiscardDialog ref="discard" subject="商品" />
   <div v-if="loading" class="skeleton">加载商品中…</div>
   <div v-else-if="error">
     <p role="alert">{{ error }}</p>
@@ -297,10 +298,9 @@ if (id && !editing && globalThis.history.state?.catalogSaved === id)
                 placeholder="例如 随行音箱"
             /></label>
             <label
-              >商品编码<input
+              >商品编码<CodeInput
                 data-field="code"
                 v-model="form.code"
-                maxlength="32"
                 :disabled="!!id"
                 :aria-invalid="invalid === 'code'"
                 placeholder="例如 S1"
@@ -332,10 +332,7 @@ if (id && !editing && globalThis.history.state?.catalogSaved === id)
               </button></label
             >
           </div>
-          <small
-            >编码限 2–32
-            位大写字母、数字、下划线和短横线，保存后不可修改。</small
-          >
+          <small>商品和 SKU 编码中的字母自动转为大写，保存后不可修改。</small>
         </div>
         <div class="panel">
           <div class="line">
@@ -371,11 +368,10 @@ if (id && !editing && globalThis.history.state?.catalogSaved === id)
             class="sku-edit"
           >
             <label
-              >SKU 编码<input
+              >SKU 编码<CodeInput
                 :data-field="'sku' + i"
                 v-model="s.code"
                 :disabled="!!s.id"
-                maxlength="32"
                 :aria-invalid="invalid === 'sku' + i"
                 placeholder="例如 S1-ORANGE"
             /></label>

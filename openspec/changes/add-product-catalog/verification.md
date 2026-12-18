@@ -144,3 +144,7 @@ Chrome 实连 IDEA 服务。后台 1280×840 新建音频设备类目、声屿�
 - `python3 scripts/check-product-schema.py --service` 首次新增的审计断言因运行账号没有 SELECT 权限失败。保留原授权，改由隔离容器管理连接核对，再次运行 6 项 CatalogDatabaseTest 全通过，14 项非法写入被拒绝，竞争审计为 `OFFLINE 0:CREATE:42,1:PUBLISH:42,2:UNPUBLISH:43`。临时容器自动停止。
 - 使用 M4 相同 JDK 25、私有配置和离线 Maven verify 命令，70 项中 63 项通过、7 项条件跳过。上一步覆盖其中 6 项，合计 69 项通过。未启用会在日常人员库留存记录的 StaffTransactionTest。
 - 两端分别执行 `pnpm test:unit`，Admin 47/47、Mall 33/33。M5 仅改测试、验证脚本和文档，冻结安装、静态检查、前端构建、真实 IDEA 联调和浏览器记录沿用 M4。
+
+## 6. 后台验收反馈
+
+6.1、6.2 的复测命令、结果、截图与限制见[第二轮评审](review-v2.md)。

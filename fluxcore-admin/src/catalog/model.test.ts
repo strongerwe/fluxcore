@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { createMemoryHistory } from "vue-router";
 import { makeRouter } from "../router";
 import {
+  normalizeCode,
+  codePattern,
   amount,
   cents,
   command,
@@ -91,4 +93,15 @@ it("商品路由要求员工模式和商品开关同时启用", async () => {
       expect(!!router.currentRoute.value.meta.catalog).toBe(staff && enabled);
     }
   }
+});
+
+it("编码允许混输和粘贴，保持接口格式且不截断超长编码", () => {
+  expect(normalizeCode("  DAAAzcp_aASSXXXXAASD1 ")).toBe(
+    "DAAAZCP_AASSXXXXAASD1",
+  );
+  expect(normalizeCode(" a-b_9 ")).toBe("A-B_9");
+  const valid = new RegExp("^" + codePattern + "$");
+  expect(valid.test(normalizeCode("a".repeat(32)))).toBe(true);
+  for (const raw of [" ", "a", "a b", "aß", "a+".repeat(2), "a".repeat(33)])
+    expect(valid.test(normalizeCode(raw))).toBe(false);
 });

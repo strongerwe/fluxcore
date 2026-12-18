@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import CodeInput from "./CodeInput.vue";
 import { ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useSession } from "../auth/session";
-import { codePattern, states, type Summary } from "./model";
+import { states, type Summary } from "./model";
 import { usePage } from "./records";
 import LabelPanel from "./LabelPanel.vue";
 import ProductEditor from "./ProductEditor.vue";
@@ -67,13 +68,11 @@ function refresh(p: Summary) {
             placeholder="商品名称"
             aria-label="商品名称"
             maxlength="64"
-          /><input
+          /><CodeInput
             v-model="code"
             type="search"
             aria-label="商品编码"
-            :pattern="codePattern"
             placeholder="精确编码"
-            maxlength="32"
           /><button class="primary">查询</button
           ><button
             type="button"

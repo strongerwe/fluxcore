@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CodeInput from "./CodeInput.vue";
 import { ref, nextTick } from "vue";
 import { RequestFailure } from "../api/client";
 import { useSession } from "../auth/session";
@@ -8,7 +9,6 @@ import {
   type Page,
   validName,
   normalized,
-  codePattern,
   message,
   uncertain,
 } from "./model";
@@ -16,6 +16,8 @@ import { usePage } from "./records";
 import PageBar from "./PageBar.vue";
 const props = defineProps<{ kind: LabelType; title: string; pick?: boolean }>();
 const emit = defineEmits<{ select: [Label] }>();
+import DiscardDialog from "./DiscardDialog.vue";
+const discard = ref<InstanceType<typeof DiscardDialog>>();
 const session = useSession(),
   { result, loading, error, keyword, code, load } = usePage<Label>(props.kind);
 void load();
@@ -40,7 +42,7 @@ function edit(item?: Label) {
   latest.value = undefined;
   dialog.value?.showModal();
 }
-function cancel() {
+async function cancel() {
   if (saving.value) return;
   if (confirming.value) {
     confirming.value = false;
@@ -50,7 +52,7 @@ function cancel() {
     (name.value !== (original.value?.name ?? "") ||
       identifier.value !== (original.value?.code ?? "") ||
       enabled.value !== (original.value?.enabled ?? true)) &&
-    !globalThis.confirm("放弃未保存的修改？")
+    !(await discard.value?.ask())
   )
     return;
   dialog.value?.close();
@@ -143,13 +145,11 @@ async function save() {
         placeholder="按名称查询"
         maxlength="64"
       />
-      <input
+      <CodeInput
         type="search"
         v-model="code"
         :aria-label="title + '编码查询'"
         placeholder="精确编码"
-        :pattern="codePattern"
-        maxlength="32"
       />
       <button class="outline">查询</button>
     </form>
@@ -196,14 +196,14 @@ async function save() {
         </div>
         <fieldset :disabled="saving || confirming || unknown">
           <label
-            >编码<input
+            >编码<CodeInput
               v-model="identifier"
-              :pattern="codePattern"
-              title="2–32 位大写字母、数字、下划线或短横线"
               required
-              maxlength="32"
               :disabled="!!original"
-          /></label>
+            /><small v-if="!original"
+              >字母自动转为大写，保存后不可修改</small
+            ></label
+          >
           <label>名称<input required maxlength="64" v-model="name" /></label>
           <label v-if="original"
             ><input type="checkbox" v-model="enabled" /> 启用</label
@@ -242,5 +242,6 @@ async function save() {
         </button>
       </form>
     </dialog>
+    <DiscardDialog ref="discard" :subject="title" />
   </div>
 </template>

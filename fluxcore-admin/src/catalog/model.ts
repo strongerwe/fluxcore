@@ -36,6 +36,9 @@ export interface Product extends Summary {
 }
 export const states = { DRAFT: "草稿", ONLINE: "已上架", OFFLINE: "已下架" };
 export const codePattern = "[A-Z0-9_\\-]{2,32}";
+export function normalizeCode(raw: string) {
+  return raw.trim().replace(/[a-z]/g, (c) => c.toUpperCase());
+}
 export function permissionFor(path: string, method: string) {
   const [resource, id, op, ...extra] = path.split("/");
   if (!["products", "brands", "categories"].includes(resource!) || extra.length)
