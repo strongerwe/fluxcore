@@ -20,7 +20,7 @@ if (form) {
     }
     if (eye) reveal(false);
     submit.disabled = true;
-    submit.textContent = eye ? "正在登录…" : "正在退出…";
+    submit.textContent = form.action.endsWith("/register") ? "正在注册…" : eye ? "正在登录…" : "正在退出…";
   });
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;

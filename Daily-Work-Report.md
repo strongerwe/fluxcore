@@ -51,10 +51,11 @@
 
 - [内省性能对照](openspec/changes/archive/2026-12-18-optimize-introspection-client/review.md)中，固定路由 32 并发热查询中位数从 1050 ms 降到 55.5 ms，复测 37 ms。两轮优化后均无失败，历史单次 503 仍无直接证据。
 - [本机服务发现](openspec/changes/archive/2026-12-18-discover-admin-services/review.md)已完成。后端最新 50 项测试通过。停止 User 时网关返回 503，IDEA 恢复后原令牌读取成功。
-- 完成[商城身份设计草案](openspec/changes/add-mall-identity/design.md)和[接口草案](doc/api/mall.md)。未建表、未开放路由。
+- [商城身份联调](openspec/changes/archive/2026-12-18-add-mall-identity/review.md)完成。MySQL 新增消费者目录，Auth 独立 /mall 上下文，Gateway 与 User 各自校验[本人接口](doc/api/mall.md)。中文注册、重名冲突、跨端拒绝、跨标签退出和后台保留会话已验证。
+- 最新后端 55 项、Mall 30 项、Admin 38 项测试通过，合计 123 项。
 
 ### 2026-12-19 · Day 2 建议待办
 
-- [ ] 评审商城双 issuer 隔离、消费者目录与注册流程，批准后验证双端真实令牌互拒。
+- [ ] 设计商品中心 SPU、SKU、类目与前后台接口边界。
 - [ ] 对比固定路由与服务发现的持续负载，覆盖指纹到期窗口。
 - [ ] 梳理订单、库存、支付各自的数据、状态和事件。消息版本对比与幂等实验单独规划。

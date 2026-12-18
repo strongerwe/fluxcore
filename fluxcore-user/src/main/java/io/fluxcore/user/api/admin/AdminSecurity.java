@@ -36,9 +36,23 @@ class AdminSecurity {
     @Order(1)
     SecurityFilterChain adminChain(HttpSecurity http, AdminAuthentication authentication, ObjectMapper json)
             throws Exception {
+        return chain(http, authentication, json, false);
+    }
+
+    @Bean
+    @Profile("mall-local")
+    @Order(3)
+    SecurityFilterChain mallChain(HttpSecurity http, io.fluxcore.user.customer.MallAuthentication authentication,
+                                  ObjectMapper json) throws Exception {
+        return chain(http, authentication, json, true);
+    }
+
+    private SecurityFilterChain chain(HttpSecurity http, org.springframework.security.authentication.AuthenticationManager authentication,
+                                      ObjectMapper json, boolean mall) throws Exception {
         var bearer = new DefaultBearerTokenResolver();
         AuthenticationEntryPoint errors = (request, response, error) -> {
-            var failure = AdminFailure.from(error, request.getHeader("Authorization") != null);
+            var failure = AdminFailure.from(error, request.getHeader("Authorization") != null,
+                    mall ? AdminTokens.Domain.MALL : AdminTokens.Domain.STAFF);
             response.setStatus(failure.status());
             response.setContentType("application/json");
             response.setHeader("Cache-Control", "no-store");
@@ -49,18 +63,30 @@ class AdminSecurity {
                     ApiResponse.failure(failure.error(), (String) request.getAttribute(TraceId.KEY)));
         };
         String staff = "/api/admin/staff";
-        return http.securityMatcher("/api/admin/me", staff, staff + "/*/profile", staff + "/*/role", staff + "/*/status")
+        if (mall) {
+            http.securityMatcher("/api/mall/me");
+        } else {
+            http.securityMatcher("/api/admin/me", staff, staff + "/*/profile", staff + "/*/role", staff + "/*/status");
+        }
+        return http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
-                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/admin/me")
+                .authorizeHttpRequests(auth -> {
+                    if (mall) {
+                        auth.requestMatchers(HttpMethod.GET, "/api/mall/me").hasAuthority("customer:self")
+                                .anyRequest().denyAll();
+                        return;
+                    }
+                    auth.requestMatchers(HttpMethod.GET, "/api/admin/me")
                         .hasAuthority("self:read")
                         .requestMatchers(HttpMethod.GET, staff).hasAuthority("staff:read")
                         .requestMatchers(HttpMethod.POST, staff).hasAuthority("staff:create")
                         .requestMatchers(HttpMethod.PUT, staff + "/*/profile").hasAuthority("staff:edit")
                         .requestMatchers(HttpMethod.PUT, staff + "/*/role").hasAuthority("staff:role")
                         .requestMatchers(HttpMethod.PUT, staff + "/*/status").hasAuthority("staff:status")
-                        .anyRequest().denyAll())
+                        .anyRequest().denyAll();
+                })
                 .exceptionHandling(config -> config.authenticationEntryPoint(errors)
                         .accessDeniedHandler((request, response, error) -> {
                             response.setStatus(403);

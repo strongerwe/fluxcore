@@ -15,11 +15,15 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
  */
 public record AdminFailure(int status, ApiError error, String challenge) {
     public static AdminFailure from(Exception failure, boolean supplied) {
+        return from(failure, supplied, AdminTokens.Domain.STAFF);
+    }
+
+    public static AdminFailure from(Exception failure, boolean supplied, AdminTokens.Domain domain) {
         String code = failure instanceof OAuth2AuthenticationException oauth ? oauth.getError().getErrorCode() : "";
         return switch (code) {
             case "temporarily_unavailable" -> new AdminFailure(503, ApiError.DEPENDENCY_UNAVAILABLE, null);
             case "insufficient_scope" -> new AdminFailure(403, ApiError.ACCESS_DENIED,
-                    "Bearer error=\"insufficient_scope\", scope=\"admin.access\"");
+                    "Bearer error=\"insufficient_scope\", scope=\"" + domain.scope + "\"");
             case "access_denied" -> new AdminFailure(403, ApiError.ACCESS_DENIED, null);
             default -> new AdminFailure(401, ApiError.UNAUTHENTICATED,
                     supplied ? "Bearer error=\"invalid_token\"" : "Bearer");

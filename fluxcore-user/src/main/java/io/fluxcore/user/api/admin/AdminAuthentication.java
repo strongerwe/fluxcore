@@ -1,6 +1,5 @@
 package io.fluxcore.user.api.admin;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.fluxcore.common.TraceId;
 import io.fluxcore.security.AdminTokens;
@@ -14,19 +13,11 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.*;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.Base64;
 
 import static io.fluxcore.security.AdminTokens.*;
 
@@ -44,9 +35,8 @@ import static io.fluxcore.security.AdminTokens.*;
 @Profile("staff-local")
 final class AdminAuthentication implements AuthenticationManager, AutoCloseable {
     private final StaffCredentialMapper mapper;
-    private final ObjectMapper json;
     private final AdminTokens verifier;
-    private final String basic;
+    private final TokenIntrospection introspection;
 
     @Autowired
     AdminAuthentication(@Value("${FLUXCORE_USER_SETTINGS}") String settings,
@@ -60,20 +50,16 @@ final class AdminAuthentication implements AuthenticationManager, AutoCloseable 
     }
 
     AdminAuthentication(StaffCredentialMapper mapper, ObjectMapper json, AdminTokens verifier, String secret) {
-        if (secret.isBlank()) {
-            throw new IllegalArgumentException("缺少内省服务凭据");
-        }
-        basic = "Basic " + Base64.getEncoder().encodeToString(("fluxcore-user:" + secret).getBytes(StandardCharsets.UTF_8));
+        introspection = new TokenIntrospection(json, verifier, secret, Domain.STAFF);
         this.verifier = verifier;
         this.mapper = mapper;
-        this.json = json;
     }
 
     @Override
     public Authentication authenticate(Authentication input) {
         String trace = TraceId.resolve(MDC.get(TraceId.KEY));
         var jwt = verifier.verify(((BearerTokenAuthenticationToken) input).getToken(), trace);
-        introspect(jwt, trace);
+        introspection.introspect(jwt, trace);
         String id = jwt.getSubject().substring(6);
         long version = ((Number) jwt.getClaims().get("session_version")).longValue();
         try {
@@ -91,57 +77,6 @@ final class AdminAuthentication implements AuthenticationManager, AutoCloseable 
             return result;
         } catch (DataAccessException unavailable) {
             throw AdminTokens.unavailable();
-        }
-    }
-
-    private void introspect(Jwt jwt, String trace) {
-        var request = HttpRequest.newBuilder(URI.create(ISSUER + "/oauth2/introspect"))
-                .timeout(Duration.ofSeconds(1)).header(TraceId.HEADER, trace)
-                .header("Authorization", basic).header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString("token=" + URLEncoder.encode(jwt.getTokenValue(), StandardCharsets.UTF_8)))
-                .build();
-        long start = System.nanoTime();
-        String outcome = "io_error";
-        try {
-            var reply = verifier.authClient().send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (reply.statusCode() != 200) {
-                outcome = "http_" + reply.statusCode();
-                throw unavailable();
-            }
-            outcome = "invalid_response";
-            JsonNode result = json.readTree(reply.body());
-            if (result == null || !result.path("active").isBoolean()) {
-                throw unavailable();
-            }
-            if (!result.get("active").booleanValue()) {
-                outcome = "inactive";
-                throw invalid();
-            }
-            var aud = result.path("aud");
-            if (aud.isArray() && aud.size() == 1) {
-                aud = aud.get(0);
-            }
-            if (!jwt.getSubject().equals(result.path("sub").textValue())
-                    || !CLIENT.equals(result.path("client_id").textValue()) || !AUDIENCE.equals(aud.textValue())
-                    || !result.path("exp").isIntegralNumber()
-                    || jwt.getExpiresAt().getEpochSecond() != result.get("exp").longValue()) {
-                throw invalid();
-            }
-            outcome = "ok";
-        } catch (HttpTimeoutException timeout) {
-            outcome = "timeout";
-            throw unavailable();
-        } catch (java.net.ConnectException failure) {
-            outcome = "connect_error";
-            throw unavailable();
-        } catch (InterruptedException interrupted) {
-            outcome = "interrupted";
-            Thread.currentThread().interrupt();
-            throw unavailable();
-        } catch (IOException error) {
-            throw unavailable();
-        } finally {
-            StaffTiming.finish(trace, "user.introspect", outcome, start);
         }
     }
 

@@ -171,3 +171,35 @@ lsof -nP -iTCP:3306 -sTCP:LISTEN  # 按需替换端口
 3. 启动 User、Auth 和 Gateway。在 Nacos 默认命名空间的 `FLUXCORE_LOCAL` 分组检查临时实例 `fluxcore-user` 和 `fluxcore-gateway`，默认端口分别为 18082、18080。登录 Admin 读取员工列表，核对响应及三个服务的 TraceId。
 4. 网关每次只选择健康、启用、权重大于零且地址为 127.0.0.1 的许可实例。端口仅填写由本项目 User 独占的端口，多个端口用逗号分隔。没有合格实例或发现超时会返回 503，先核查注册分组、端口和服务健康。写入结果不明时先查询确认，避免重复写入。
 5. 回到固定地址模式时，将 Gateway、User 的活动配置改回 `staff-local` 并重启。无需删除注册中心数据。该配置只适用于本机回环联调。
+
+## 商城身份联调
+
+本机已完成初始化。进入 [商城首页](http://127.0.0.1:5173/)，点右上角“登录 / 注册”，再点“注册账号”。登录名使用 3–64 个英文字母、数字、下划线或短横线。密码使用 15–128 个字符，避免常见弱口令。注册后回到登录页。点昵称可查看本人资料，在原页确认或取消退出。消费者独立注册，没有默认商城账号。
+
+### IDEA 启动顺序
+
+1. 启动本机 MySQL，确认已有员工联调配置。使用服务发现时也启动 Nacos。
+2. 启动 UserApplication、AuthApplication 和 GatewayApplication。下表路径均用绝对路径，沿用员工联调的私有文件。IDEA 本次运行使用环境变量，永久配置不入库。
+
+| 应用 | SPRING_PROFILES_ACTIVE | 其他环境变量 |
+| --- | --- | --- |
+| UserApplication | staff-local,mall-local,discovery | FLUXCORE_USER_SETTINGS 指向 .fluxcore/user-private.properties，FLUXCORE_DISCOVERY_SETTINGS 同上节 |
+| AuthApplication | staff-local,mall-local | FLUXCORE_AUTH_SETTINGS 指向 .fluxcore/auth-private.properties |
+| GatewayApplication | staff-local,mall-local,discovery | FLUXCORE_DISCOVERY_SETTINGS 同上节 |
+
+3. 等待 Auth 控制台出现 Started AuthApplication。根路径健康检查可能早于商城上下文就绪，另查 `curl --noproxy '*' -g 'http://[::1]:18081/mall/.well-known/openid-configuration'`。确认 issuer 末尾为 /mall。
+4. 用 IDEA 启动 FluxCore Mall 的 dev 脚本。验证双端时，Admin 使用 VITE_STAFF_LOCAL=true 并访问 [人员管理](http://127.0.0.1:5174/system/staff)。仅使用固定路由时，移除 Gateway、User 的 discovery 配置并重启这两个服务。
+5. 关闭商城联调时，移除三个服务的 mall-local 并重启。Auth 重启会使双端原会话失效。保留消费者数据。未启动后端仍可浏览商城预览，真实身份操作需要后端。
+
+### 新环境初始化
+
+先检查 fluxcore_user 没有同名对象。使用独立迁移身份执行 [V2 建表脚本](../fluxcore-user/src/main/resources/db/migration/V2__customer.sql)。仅授予运行账号 customer_account 的 SELECT、INSERT。运行身份不负责迁移。
+
+在员工私有设置所在目录下创建 mall 子目录。分别生成两组独立 24 字节安全随机数，按小写十六进制写入下表中的口令文件。用 BCrypt 成本 12 对每个 48 字符口令独立编码，属性文件仅写 fluxcore.mall.hash 及对应的原始 BCrypt 编码值，不加编码器前缀。文件权限 600，不要提交、打印或复用员工凭据。
+
+| 调用方向 | 调用方读取 | 接收方读取 |
+| --- | --- | --- |
+| Auth 调 User 注册、验密、检查会话 | mall/auth.password | mall/auth.properties |
+| User 调 Auth 内省 | mall/user.password | mall/user.properties |
+
+该配置仅限本机回环 HTTP。生产部署需单独评审 TLS、域名、持久密钥及授权存储、分布式限流与账号恢复。

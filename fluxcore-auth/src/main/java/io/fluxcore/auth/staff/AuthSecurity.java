@@ -50,9 +50,21 @@ import static io.fluxcore.auth.staff.SessionPages.*;
 @Profile("staff-local")
 @EnableScheduling
 class AuthSecurity {
+    private final Realm realm;
+
+    AuthSecurity(Realm realm) {
+        this.realm = realm;
+    }
+
+    @Bean
+    @Profile("!mall-context")
+    static Realm employeeRealm() {
+        return Realm.ADMIN;
+    }
+
     @Bean
     AuthorizationServerSettings serverSettings() {
-        return AuthorizationServerSettings.builder().issuer("http://[::1]:18081").build();
+        return AuthorizationServerSettings.builder().issuer(realm.issuer()).build();
     }
 
     @Bean
@@ -60,18 +72,18 @@ class AuthSecurity {
         if (!hash.matches("\\$2[aby]\\$12\\$[./A-Za-z0-9]{53}")) {
             throw new IllegalArgumentException("内省凭据配置无效");
         }
-        var admin = RegisteredClient.withId("admin-web")
-                .clientId(CLIENT).clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
+        var browser = RegisteredClient.withId(realm.site() + "-web")
+                .clientId(realm.client()).clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-                .scope("openid").scope("admin.access").redirectUri(CALLBACK).postLogoutRedirectUri(SIGNED_OUT)
+                .scope("openid").scope(realm.scope()).redirectUri(realm.callback()).postLogoutRedirectUri(realm.origin() + "/signed-out")
                 .clientSettings(ClientSettings.builder().requireProofKey(true).requireAuthorizationConsent(false).build())
                 .tokenSettings(TokenSettings.builder().authorizationCodeTimeToLive(Duration.ofSeconds(60))
                         .accessTokenTimeToLive(Duration.ofMinutes(10)).build()).build();
         // 只在内省端点接受 Basic。换码入口拒绝所有机器客户端及 client_credentials。
-        var user = RegisteredClient.withId("user-service").clientId("fluxcore-user")
+        var user = RegisteredClient.withId("user-service").clientId(realm.service("user"))
                 .clientSecret("{bcrypt}" + hash).clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS).build();
-        return new InMemoryRegisteredClientRepository(admin, user);
+        return new InMemoryRegisteredClientRepository(browser, user);
     }
 
     @Bean
@@ -92,8 +104,8 @@ class AuthSecurity {
             if (OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
                 var login = (StaffSession) context.getPrincipal().getPrincipal();
                 context.getJwsHeader().type("at+jwt");
-                context.getClaims().audience(List.of("fluxcore-admin-api"))
-                        .claim("client_id", CLIENT).claim("session_version", login.version());
+                context.getClaims().audience(List.of(realm.audience()))
+                        .claim("client_id", realm.client()).claim("session_version", login.version());
             }
         };
     }
@@ -106,7 +118,7 @@ class AuthSecurity {
                 PasswordEncoderFactories.createDelegatingPasswordEncoder(), System::nanoTime);
         var server = OAuth2AuthorizationServerConfigurer.authorizationServer();
         var cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of(ADMIN));
+        cors.setAllowedOrigins(List.of(realm.origin()));
         cors.setAllowedMethods(List.of("GET", "POST"));
         cors.setAllowedHeaders(List.of("Content-Type", "Accept"));
         var routes = new UrlBasedCorsConfigurationSource();
@@ -129,12 +141,12 @@ class AuthSecurity {
                             values.put("grant_types_supported", List.of("authorization_code"));
                             values.put("token_endpoint_auth_methods_supported", List.of("none"));
                             values.put("introspection_endpoint_auth_methods_supported", List.of("client_secret_basic"));
-                            values.put("scopes_supported", List.of("openid", "admin.access"));
+                            values.put("scopes_supported", List.of("openid", realm.scope()));
                             values.put("code_challenge_methods_supported", List.of("S256"));
                         })))))
                 .cors(config -> config.configurationSource(routes))
                 .requestCache(config -> config.requestCache(cache))
-                .addFilterAfter(new ProtocolGuard(grants, directory), CorsFilter.class)
+                .addFilterAfter(new ProtocolGuard(grants, directory, realm), CorsFilter.class)
                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/login")))
                 .build();
@@ -145,7 +157,7 @@ class AuthSecurity {
     @Order(2)
     SecurityFilterChain sessionLogout(HttpSecurity http) throws Exception {
         var cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of(ADMIN));
+        cors.setAllowedOrigins(List.of(realm.origin()));
         cors.setAllowedMethods(List.of("POST"));
         cors.setAllowedHeaders(List.of("Authorization"));
         var routes = new UrlBasedCorsConfigurationSource();
@@ -164,24 +176,24 @@ class AuthSecurity {
     @Bean
     SecurityFilterChain login(HttpSecurity http, StaffLogin provider) throws Exception {
         var saved = new SavedRequestAwareAuthenticationSuccessHandler();
-        saved.setDefaultTargetUrl(ADMIN + "/");
+        saved.setDefaultTargetUrl(realm.origin() + "/");
         return http.authenticationManager(new ProviderManager(provider))
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/login", "/actuator/health").permitAll()
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/login", realm == Realm.MALL ? "/register" : "/actuator/health").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/session/session.css",
-                                "/session/session.js", "/session/core.svg").permitAll()
+                                "/session/session.js", "/session/core.svg", "/session/mall.svg").permitAll()
                         .requestMatchers("/connect/logout").authenticated().anyRequest().denyAll())
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
                 .headers(headers -> headers.contentSecurityPolicy(csp ->
                         csp.policyDirectives("default-src 'none'; style-src 'self'; img-src 'self'; "
-                                + "script-src 'self'; base-uri 'none'; form-action 'self' http://127.0.0.1:5174; frame-ancestors 'none'")))
+                                + "script-src 'self'; base-uri 'none'; form-action 'self' " + realm.origin() + "; frame-ancestors 'none'")))
                 .exceptionHandling(config -> config.authenticationEntryPoint((r, s, e) -> {
                     if ("/connect/logout".equals(r.getServletPath())) {
-                        failure(s, 401, "登录已过期", "请返回运营后台重新登录。");
+                        failure(realm, s, 401, "登录已过期", "请返回运营后台重新登录。");
                     } else {
                         s.setStatus(401);
                     }
-                }).accessDeniedHandler((r, s, e) -> failure(s, 403, "请求已失效", "请返回运营后台重试。")))
+                }).accessDeniedHandler((r, s, e) -> failure(realm, s, 403, "请求已失效", "请返回运营后台重试。")))
                 .formLogin(form -> form.loginPage("/login")
                         .successHandler((request, response, authentication) -> {
                             request.getSession().setAttribute("staffLogin", authentication.getPrincipal());
@@ -190,11 +202,11 @@ class AuthSecurity {
                         .failureHandler((request, response, failure) -> {
                             if (failure instanceof LockedException) {
                                 response.setHeader("Retry-After", "600");
-                                SessionPages.failure(response, 429, "登录尝试过于频繁", "请等待 600 秒后从后台重新登录。");
+                                SessionPages.failure(realm, response, 429, "登录尝试过于频繁", "请等待 600 秒后从后台重新登录。");
                             } else if (failure instanceof AuthenticationServiceException) {
-                                SessionPages.failure(response, 503, "认证服务暂不可用", "请稍后从后台重新登录。");
+                                SessionPages.failure(realm, response, 503, "认证服务暂不可用", "请稍后从后台重新登录。");
                             } else {
-                                response.sendRedirect("/login?error");
+                                response.sendRedirect(realm.prefix() + "/login?error");
                             }
                         }))
                 .build();

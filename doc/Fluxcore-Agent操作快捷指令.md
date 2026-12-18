@@ -14,7 +14,8 @@
 
 | 我想做什么 | 输入 |
 | --- | --- |
-| 在 IDEA 同时启动商城和后台 | `run web` |
+| 在 IDEA 同时启动商城和后台 | `run mall auth` | 按[商城身份联调](local-infrastructure.md#商城身份联调)在 IDEA 启动商城、User、Auth 和 Gateway，检查商城发现文档与首页。切换已运行配置前提示会话影响。 |
+| `run web` |
 | 只启动商城或管理后台 | `run mall` 或 `run admin` |
 | 启动网关和认证中心 | `run gateway auth` |
 | 查看前后端运行状态 | `app ps` |
@@ -100,6 +101,7 @@ Java 构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行�
 | 指令 | 执行内容 |
 | --- | --- |
 | `run mall` / `run admin` | 单独启动用户商城或管理后台。 |
+| `run mall auth` | 按[商城身份联调](local-infrastructure.md#商城身份联调)在 IDEA 启动商城、User、Auth 和 Gateway，检查商城发现文档与首页。切换已运行配置前提示会话影响。 |
 | `run web` | 分别启动 Mall、Admin，保留两个控制台。 |
 | `run order` / `run gateway auth order` | 启动一个或多个指定服务，多个目标用空格分隔。 |
 | `run backend` | 启动下表中的八个 Java 服务，逐个报告健康状态。 |

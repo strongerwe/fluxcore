@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.*;
 
 /**
- * 使用固定认证中心的公钥验证后台访问令牌并限制未知密钥刷新。
+ * 使用固定认证中心的公钥验证指定身份域的访问令牌并限制未知密钥刷新。
  *
  * <p>类型：class；源文件：AdminTokens.java</p>
  * <p>创建时间：2026-12-18 13:19:38</p>
@@ -28,6 +28,23 @@ public final class AdminTokens implements AutoCloseable {
     public static final String ISSUER = "http://[::1]:18081";
     public static final String CLIENT = "fluxcore-admin-web";
     public static final String AUDIENCE = "fluxcore-admin-api";
+    public enum Domain {
+        STAFF(ISSUER, CLIENT, AUDIENCE, "staff:", "admin.access", "fluxcore-user"),
+        MALL(ISSUER + "/mall", "fluxcore-mall-web", "fluxcore-mall-api", "customer:", "mall.access", "fluxcore-mall-user");
+
+        public final String issuer, client, audience, prefix, scope, service;
+
+        Domain(String issuer, String client, String audience, String prefix, String scope, String service) {
+            this.issuer = issuer;
+            this.client = client;
+            this.audience = audience;
+            this.prefix = prefix;
+            this.scope = scope;
+            this.service = service;
+        }
+    }
+
+    private final Domain domain;
     private final HttpClient http;
     private final Map<String, JwtDecoder> keys = new HashMap<>();
     private Instant refreshAfter = Instant.MIN;
@@ -35,11 +52,20 @@ public final class AdminTokens implements AutoCloseable {
     private boolean failed;
 
     public AdminTokens() {
-        this(HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
+        this(Domain.STAFF);
+    }
+
+    public AdminTokens(Domain domain) {
+        this(domain, HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
                 .connectTimeout(Duration.ofMillis(500)).followRedirects(HttpClient.Redirect.NEVER).build());
     }
 
     AdminTokens(HttpClient http) {
+        this(Domain.STAFF, http);
+    }
+
+    private AdminTokens(Domain domain, HttpClient http) {
+        this.domain = domain;
         this.http = http;
     }
 
@@ -57,10 +83,10 @@ public final class AdminTokens implements AutoCloseable {
             var issued = jwt.getIssuedAt();
             var expiry = jwt.getExpiresAt();
             Object version = jwt.getClaims().get("session_version");
-            if (!ISSUER.equals(jwt.getClaimAsString("iss")) || !List.of(AUDIENCE).equals(jwt.getAudience())
-                    || !CLIENT.equals(jwt.getClaimAsString("client_id"))
-                    || jwt.getSubject() == null || !jwt.getSubject().matches("staff:[1-9][0-9]{0,18}")
-                    || Long.parseLong(jwt.getSubject().substring(6)) < 1
+            if (!domain.issuer.equals(jwt.getClaimAsString("iss")) || !List.of(domain.audience).equals(jwt.getAudience())
+                    || !domain.client.equals(jwt.getClaimAsString("client_id"))
+                    || jwt.getSubject() == null || !jwt.getSubject().matches(domain.prefix + "[1-9][0-9]{0,18}")
+                    || Long.parseLong(jwt.getSubject().substring(domain.prefix.length())) < 1
                     || !(version instanceof Long || version instanceof Integer) || ((Number) version).longValue() < 0
                     || issued == null || issued.isAfter(Instant.now().plusSeconds(30))
                     || expiry == null || !expiry.isAfter(issued) || jwt.getId() == null || jwt.getId().isBlank()) {
@@ -75,9 +101,13 @@ public final class AdminTokens implements AutoCloseable {
     }
 
     public static void requireScope(Jwt jwt) {
+        requireScope(jwt, Domain.STAFF);
+    }
+
+    public static void requireScope(Jwt jwt, Domain domain) {
         Object scope = jwt.getClaims().get("scope");
-        boolean granted = scope instanceof Collection<?> entries ? entries.contains("admin.access")
-                : scope instanceof String text && Arrays.asList(text.split(" ")).contains("admin.access");
+        boolean granted = scope instanceof Collection<?> entries ? entries.contains(domain.scope)
+                : scope instanceof String text && Arrays.asList(text.split(" ")).contains(domain.scope);
         if (!granted) {
             throw new OAuth2AuthenticationException("insufficient_scope");
         }
@@ -93,7 +123,7 @@ public final class AdminTokens implements AutoCloseable {
         }
         refreshAfter = now.plusSeconds(1);
         failed = true;
-        var request = HttpRequest.newBuilder(URI.create(ISSUER + "/oauth2/jwks"))
+        var request = HttpRequest.newBuilder(URI.create(domain.issuer + "/oauth2/jwks"))
                 .header(TraceId.HEADER, traceId).timeout(Duration.ofSeconds(2)).GET().build();
         try {
             var result = http.send(request, HttpResponse.BodyHandlers.ofString());

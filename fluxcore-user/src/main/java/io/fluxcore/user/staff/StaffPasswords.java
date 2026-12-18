@@ -45,7 +45,7 @@ public final class StaffPasswords {
         return length >= 15 && length <= 128;
     }
 
-    static boolean matches(String password, String hash) {
+    public static boolean matches(String password, String hash) {
         return validLength(password) && ENCODER.matches(password, hash);
     }
 }

@@ -35,7 +35,10 @@ final class SessionPages {
     static final String SIGNED_OUT = ADMIN + "/signed-out";
     private final StaffGrants grants;
 
-    SessionPages(StaffGrants grants) {
+    private final Realm realm;
+
+    SessionPages(StaffGrants grants, Realm realm) {
+        this.realm = realm;
         this.grants = grants;
     }
 
@@ -44,7 +47,8 @@ final class SessionPages {
             <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
             """;
 
-    private static String page(String title, String content) {
+    static String page(Realm realm, String title, String content) {
+        String label = realm == Realm.MALL ? "<small>FLUXCORE MALL</small>精选商城" : "<small>FLUXCORE ADMIN</small>运营管理平台";
         return """
                 <!doctype html>
                 <html lang="zh-CN"><head>
@@ -54,41 +58,42 @@ final class SessionPages {
                 <title>%s · FluxCore</title>
                 <link rel="stylesheet" href="/session/session.css">
                 <script defer src="/session/session.js"></script>
-                </head><body><main>
+                </head><body class="%s"><main>
                 <aside>
                   <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true">
                     <path d="M1 13 9 2h24l-8 11zm0 14 8-11h17L14 32H1l4-5z"/>
                   </svg>FluxCore</div>
-                  <img class="art" alt="" src="/session/core.svg">
-                  <div class="platform"><small>FLUXCORE ADMIN</small>运营管理平台</div>
+                  <img class="art" alt="" src="/session/%s.svg">
+                  <div class="platform">%s</div>
                 </aside>
                 <section>%s</section></main></body></html>
-                """.formatted(title, content);
+                """.formatted(title, realm.site(), realm == Realm.MALL ? "mall" : "core", label, content);
     }
 
-    static String notice(String title, String detail) {
-        return page(title, """
+    static String notice(Realm realm, String title, String detail) {
+        return page(realm, title, """
                 <div class="symbol warning"><svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4v-.4"/></svg></div>
                 <h1>%s</h1><p role="alert">%s</p>
-                <a class="primary" href="%s/">返回运营后台</a>
-                """.formatted(HtmlUtils.htmlEscape(title), HtmlUtils.htmlEscape(detail), ADMIN));
+                <a class="primary" href="%s/">返回%s</a>
+                """.formatted(HtmlUtils.htmlEscape(title), HtmlUtils.htmlEscape(realm == Realm.MALL ? detail.replace("运营后台", "商城").replace("后台", "商城") : detail), realm.origin(), realm == Realm.MALL ? "商城" : "运营后台"));
     }
 
-    static void failure(HttpServletResponse response, int status, String title, String detail) throws IOException {
+    static void failure(Realm realm, HttpServletResponse response, int status, String title, String detail) throws IOException {
         response.setStatus(status);
         response.setContentType("text/html;charset=UTF-8");
-        response.getWriter().write(notice(title, detail));
+        response.getWriter().write(notice(realm, title, detail));
     }
 
-    @GetMapping(value = "/login", produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = "/login", produces = "text/html;charset=UTF-8")
     @ResponseBody
-    String login(CsrfToken csrf, @RequestParam(required = false) String error) {
-        return page("员工登录", """
+    String login(CsrfToken csrf, @RequestParam(required = false) String error, HttpServletRequest request) {
+        boolean mall = realm == Realm.MALL;
+        return page(realm, mall ? "商城登录" : "员工登录", """
                 <h1>欢迎回来</h1>
-                <p>请使用员工账号登录运营后台</p>
+                <p>%s</p>
                 %s
-                <form method="post" action="/login">
+                <form method="post" action="%s/login">
                   <input type="hidden" name="_csrf" value="%s">
                   <label for="username">登录名</label>
                   <div class="field">%s
@@ -111,15 +116,17 @@ final class SessionPages {
                   </button>
                 </form>
                 <p class="note"><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>仅限已授权员工访问</p>
-                """.formatted(error == null ? "" : "<p class='alert' role='alert'>账号或密码不正确，或当前不可用</p>",
-                csrf.getToken(), USER_ICON));
+                <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>%s</p>
+                """.formatted(mall ? (request.getParameter("registered") == null ? "登录 FluxCore 商城" : "注册成功，请登录商城") : "请使用员工账号登录运营后台",
+                error == null ? "" : "<p class='alert' role='alert'>账号或密码不正确，或当前不可用</p>",
+                realm.prefix(), csrf.getToken(), USER_ICON,
+                mall ? "<a href='/mall/register'>注册账号</a> · <a href='" + realm.origin() + "/'>返回商城</a>" : "仅限已授权员工访问"));
     }
 
     @PostMapping(SESSION_LOGOUT)
     void endSession(HttpServletRequest request, HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
-        if (!java.util.Collections.list(request.getHeaders("Origin")).equals(java.util.List.of(ADMIN)) || request.getHeader("Cookie") != null
+        if (!java.util.Collections.list(request.getHeaders("Origin")).equals(java.util.List.of(realm.origin())) || request.getHeader("Cookie") != null
                 || request.getQueryString() != null) {
             response.setStatus(403);
             return;
@@ -134,40 +141,40 @@ final class SessionPages {
         response.setStatus(204);
     }
 
-    @GetMapping(value = "/connect/logout", produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = "/connect/logout", produces = "text/html;charset=UTF-8")
     @ResponseBody
     String confirm(@RequestParam("client_id") String client,
                    @RequestParam("post_logout_redirect_uri") String redirect,
                    @RequestParam String state, Authentication auth, CsrfToken csrf,
                    HttpServletRequest request, HttpServletResponse response) {
-        if (!CLIENT.equals(client) || !SIGNED_OUT.equals(redirect) || !state.matches("[A-Za-z0-9._~-]{1,256}")
+        if (!realm.client().equals(client) || !(realm.origin() + "/signed-out").equals(redirect) || !state.matches("[A-Za-z0-9._~-]{1,256}")
                 || request.getParameterMap().values().stream().anyMatch(values -> values.length != 1)) {
             response.setStatus(400);
-            return notice("退出请求无效", "请返回运营后台，重新发起退出。");
+            return notice(realm, "退出请求无效", "请返回运营后台，重新发起退出。");
         }
         var login = (StaffSession) auth.getPrincipal();
         if (!login.active(Instant.now())) {
             response.setStatus(401);
-            return notice("登录已过期", "请返回运营后台重新登录。");
+            return notice(realm, "登录已过期", "请返回运营后台重新登录。");
         }
         String challenge = UUID.randomUUID().toString();
         var session = request.getSession();
         session.setAttribute("logoutChallenge", challenge);
         session.setAttribute("logoutState", state);
         session.setAttribute("logoutPrincipal", login);
-        return page("退出登录", """
+        return page(realm, "退出登录", """
                 <div class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg></div>
                 <h1>确认退出账号？</h1>
-                <p>确认后将结束当前浏览器的登录会话。下次访问后台时，需要重新登录。</p>
+                <p>确认后将结束当前浏览器的登录会话。下次访问%s时，需要重新登录。</p>
                 <div class="account">%s 当前账号 <span>%s</span></div>
-                <form method="post" action="/connect/logout">
+                <form method="post" action="%s/connect/logout">
                   <input type="hidden" name="_csrf" value="%s">
                   <input type="hidden" name="challenge" value="%s">
                   <button class="primary" type="submit">确认退出</button>
                   <a class="secondary" href="%s">取消退出</a>
                 </form>
-                """.formatted(USER_ICON, HtmlUtils.htmlEscape(login.loginName()), csrf.getToken(), challenge, SIGNED_OUT));
+                """.formatted(realm == Realm.MALL ? "商城" : "后台", USER_ICON, HtmlUtils.htmlEscape(login.loginName()), realm.prefix(), csrf.getToken(), challenge, realm.origin() + "/signed-out"));
     }
 
     @PostMapping("/connect/logout")
@@ -177,13 +184,13 @@ final class SessionPages {
         var login = (StaffSession) auth.getPrincipal();
         if (session == null || session.getAttribute("logoutPrincipal") != login
                 || !challenge.equals(session.getAttribute("logoutChallenge")) || !login.active(Instant.now())) {
-            failure(response, 400, "退出未完成", "登录状态已变化，请返回运营后台确认当前账号。");
+            failure(realm, response, 400, "退出未完成", "登录状态已变化，请返回运营后台确认当前账号。");
             return;
         }
         String state = (String) session.getAttribute("logoutState");
         grants.revoke(login);
         new SecurityContextLogoutHandler().logout(request, response, auth);
-        response.addHeader("Set-Cookie", "FCAUTH_LOCAL=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
-        response.sendRedirect(SIGNED_OUT + "?state=" + state);
+        response.addHeader("Set-Cookie", (realm == Realm.MALL ? "FCMALL_LOCAL=; Path=/mall" : "FCAUTH_LOCAL=; Path=/") + "; HttpOnly; SameSite=Lax; Max-Age=0");
+        response.sendRedirect(realm.origin() + "/signed-out" + "?state=" + state);
     }
 }

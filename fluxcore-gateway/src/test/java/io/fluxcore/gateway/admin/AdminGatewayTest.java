@@ -31,7 +31,11 @@ class AdminGatewayTest {
     private final ObjectMapper json = new ObjectMapper();
 
     private MockServerWebExchange exchange() {
-        var request = MockServerHttpRequest.get("/api/admin/me")
+        return exchange("/api/admin/me");
+    }
+
+    private MockServerWebExchange exchange(String path) {
+        var request = MockServerHttpRequest.get(path)
                 .header("Authorization", "Bearer example")
                 .header("Cookie", "unexpected")
                 .header("X-Staff-Id", "100")
@@ -40,6 +44,25 @@ class AdminGatewayTest {
         var exchange = MockServerWebExchange.from(request);
         exchange.getAttributes().put(TraceId.KEY, "m4");
         return exchange;
+    }
+
+    @Test
+    void mallRejectsStaffScopeAndOwnershipOverrides() {
+        var mall = new AdminGateway().mallAccess(tokens, json);
+        var staff = Jwt.withTokenValue("example").header("alg", "RS256").claim("scope", "admin.access").build();
+        var buyer = Jwt.withTokenValue("example").header("alg", "RS256").claim("scope", "mall.access").build();
+        when(tokens.verify("example", "m4")).thenReturn(staff, buyer);
+        var wrong = exchange("/api/mall/me");
+        mall.filter(wrong, ignored -> fail("员工权限不可访问商城")).block();
+        assertEquals(403, wrong.getResponse().getStatusCode().value());
+        assertTrue(wrong.getResponse().getHeaders().getFirst("WWW-Authenticate").contains("mall.access"));
+        var override = exchange("/api/mall/me?ownerId=1");
+        mall.filter(override, ignored -> fail("不允许指定归属")).block();
+        assertEquals(400, override.getResponse().getStatusCode().value());
+        mall.filter(exchange("/api/mall/me"), downstream -> {
+            assertEquals(Set.of("Authorization", "Accept", TraceId.HEADER), downstream.getRequest().getHeaders().keySet());
+            return Mono.empty();
+        }).block();
     }
 
     @Test

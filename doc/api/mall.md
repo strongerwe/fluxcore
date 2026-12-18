@@ -1,6 +1,6 @@
-# Mall 本人信息接口 · 待评审
+# Mall 本人信息接口 · 本机 v1
 
-当前网关未开放商城接口，请求仍返回 404。以下是[消费者身份方案](../../openspec/changes/add-mall-identity/design.md)拟定的首个业务操作，字段定义见 [Mall OpenAPI](mall.openapi.yaml)。登录、注册和退出由 Auth 托管，独立于本契约。
+启用 [商城身份联调](../local-infrastructure.md#商城身份联调)后开放本人查询。见[消费者身份方案](../../openspec/changes/archive/2026-12-18-add-mall-identity/design.md)，字段定义见 [Mall OpenAPI](mall.openapi.yaml)。登录、注册和退出由 Auth 托管，独立于本契约。
 
 ## GET /api/mall/me
 

@@ -334,3 +334,67 @@ input,
     margin-bottom: 8px;
   }
 }
+
+.tools .member {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  span {
+    max-width: 9em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.message {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #fff1e5;
+  padding: 14px 18px;
+  border-radius: 14px;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+  button {
+    color: #a13913;
+    text-decoration: underline;
+  }
+}
+.summary {
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+  b {
+    font-size: 21px;
+    color: #292722;
+  }
+}
+.el-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 20px;
+  .cta {
+    margin: 0;
+    padding: 12px 18px;
+    font-size: 14px;
+  }
+}
+.el-dialog p {
+  line-height: 1.7;
+}
+@media (max-width: 720px) {
+  .tools {
+    gap: 12px;
+  }
+  .tools .member {
+    font-size: 13px;
+    svg {
+      display: none;
+    }
+    span {
+      max-width: 6em;
+    }
+  }
+}

@@ -14,7 +14,6 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Set;
 
-import static io.fluxcore.auth.staff.SessionPages.*;
 
 /**
  * 限定授权协议入口并在复用会话及兑换授权码前复核员工状态。
@@ -31,7 +30,10 @@ final class ProtocolGuard extends OncePerRequestFilter {
     private final StaffGrants grants;
     private final StaffDirectory directory;
 
-    ProtocolGuard(StaffGrants grants, StaffDirectory directory) {
+    private final Realm realm;
+
+    ProtocolGuard(StaffGrants grants, StaffDirectory directory, Realm realm) {
+        this.realm = realm;
         this.grants = grants;
         this.directory = directory;
     }
@@ -120,9 +122,9 @@ final class ProtocolGuard extends OncePerRequestFilter {
     private boolean validRequest(HttpServletRequest r) {
         var scopes = r.getParameter("scope");
         String challenge = r.getParameter("code_challenge");
-        return "GET".equals(r.getMethod()) && CLIENT.equals(r.getParameter("client_id"))
-                && CALLBACK.equals(r.getParameter("redirect_uri")) && "code".equals(r.getParameter("response_type"))
-                && scopes != null && Arrays.asList(scopes.split(" ")).containsAll(Set.of("openid", "admin.access"))
+        return "GET".equals(r.getMethod()) && realm.client().equals(r.getParameter("client_id"))
+                && realm.callback().equals(r.getParameter("redirect_uri")) && "code".equals(r.getParameter("response_type"))
+                && scopes != null && Arrays.asList(scopes.split(" ")).containsAll(Set.of("openid", realm.scope()))
                 && "S256".equals(r.getParameter("code_challenge_method"))
                 && challenge != null && challenge.matches("[a-zA-Z0-9_-]{43}")
                 && r.getParameter("state") != null && !r.getParameter("state").isBlank()
@@ -136,9 +138,9 @@ final class ProtocolGuard extends OncePerRequestFilter {
     private void exchange(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         if (!form(request) || request.getHeader("Authorization") != null
-                || !CLIENT.equals(request.getParameter("client_id"))
+                || !realm.client().equals(request.getParameter("client_id"))
                 || !"authorization_code".equals(request.getParameter("grant_type"))
-                || !CALLBACK.equals(request.getParameter("redirect_uri"))
+                || !realm.callback().equals(request.getParameter("redirect_uri"))
                 || request.getParameter("code_verifier") == null
                 || !request.getParameter("code_verifier").matches("[A-Za-z0-9._~-]{43,128}")) {
             error(response, 400, "invalid_request");

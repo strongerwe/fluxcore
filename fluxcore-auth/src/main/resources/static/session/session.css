@@ -332,3 +332,20 @@ button:disabled {
     margin-top: 20px;
   }
 }
+
+body.mall {
+  color: #222925;
+  background: radial-gradient(ellipse at top left, #fbe5d4, transparent 68%), #f7f6f1;
+}
+.mall main { box-shadow: 0 28px 78px -36px #673b164d; }
+.mall aside { color: #202723; background: linear-gradient(140deg, #faeadd, #f5d5bc); }
+.mall .brand svg { fill: #ed5c23; }
+.mall .platform small, .mall .note a { color: #a53810; }
+.mall .note a { text-underline-offset: 4px; }
+.mall .art { width: 94%; left: 3%; mask-image: none; }
+.mall .primary { background: #202723; }
+.mall .primary:hover { background: #38443d; }
+.mall .field:focus-within { border-color: #d9551e; box-shadow: 0 0 0 3px #ee5e231a; }
+@media (max-width: 700px) {
+  .mall .art { width: 114px; left: auto; right: 1%; }
+}

@@ -28,6 +28,12 @@ import java.util.concurrent.ConcurrentHashMap;
 final class StaffGrants implements OAuth2AuthorizationService {
     private final Map<String, OAuth2Authorization> grants = new ConcurrentHashMap<>();
 
+    private final Realm realm;
+
+    StaffGrants(Realm realm) {
+        this.realm = realm;
+    }
+
     static StaffSession session(OAuth2Authorization grant) {
         Authentication login = grant.getAttribute(Principal.class.getName());
         return (StaffSession) login.getPrincipal();
@@ -56,8 +62,8 @@ final class StaffGrants implements OAuth2AuthorizationService {
 
     boolean revokeAccessSession(String token) {
         var grant = findByToken(token, OAuth2TokenType.ACCESS_TOKEN);
-        if (grant == null || !"admin-web".equals(grant.getRegisteredClientId())
-                || !grant.getAuthorizedScopes().contains("admin.access")) {
+        if (grant == null || !(realm.site() + "-web").equals(grant.getRegisteredClientId())
+                || !grant.getAuthorizedScopes().contains(realm.scope())) {
             return false;
         }
         var login = session(grant);

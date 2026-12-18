@@ -26,7 +26,7 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 
 /**
- * 只转发已登记的后台本人查询与人员管理请求并在网关独立验证员工令牌。
+ * 按端登记本人查询和人员管理路由，分别验证员工与消费者令牌。
  *
  * <p>类型：class；源文件：AdminGateway.java</p>
  * <p>创建时间：2026-12-18 13:20:32</p>
@@ -52,7 +52,23 @@ class AdminGateway {
         return List.of();
     }
 
+    private static final String MALL_ME = "/api/mall/me";
+
     @Bean
+    @Profile("mall-local")
+    WebFilter mallAccess(@org.springframework.beans.factory.annotation.Qualifier("mallVerifier") AdminTokens verifier,
+                         ObjectMapper json) {
+        return access(verifier, json, true);
+    }
+
+    @Bean
+    @Profile("mall-local")
+    AdminTokens mallVerifier() {
+        return new AdminTokens(AdminTokens.Domain.MALL);
+    }
+
+    @Bean
+    @org.springframework.context.annotation.Primary
     AdminTokens gatewayVerifier() {
         return new AdminTokens();
     }
@@ -60,8 +76,19 @@ class AdminGateway {
     @Bean
     RouteLocator adminRoutes(RouteLocatorBuilder builder, Optional<NamingService> naming,
                              @Value("${fluxcore.discovery.user-ports:18082}") Set<Integer> ports) {
-        return builder.routes().route("admin-staff", r -> r
-                .predicate(exchange -> allowed(exchange.getRequest().getURI().getRawPath())
+        return routes(builder, naming, ports, false);
+    }
+
+    @Bean
+    @Profile("mall-local")
+    RouteLocator mallRoutes(RouteLocatorBuilder builder, Optional<NamingService> naming,
+                            @Value("${fluxcore.discovery.user-ports:18082}") Set<Integer> ports) {
+        return routes(builder, naming, ports, true);
+    }
+
+    private RouteLocator routes(RouteLocatorBuilder builder, Optional<NamingService> naming, Set<Integer> ports, boolean mall) {
+        return builder.routes().route(mall ? "mall-me" : "admin-staff", r -> r
+                .predicate(exchange -> methods(exchange.getRequest().getURI().getRawPath(), mall)
                         .contains(exchange.getRequest().getMethod()))
                 .filters(f -> {
                     f.removeResponseHeader("Set-Cookie");
@@ -74,9 +101,19 @@ class AdminGateway {
 
     @Bean
     WebFilter adminAccess(AdminTokens verifier, ObjectMapper json) {
+        return access(verifier, json, false);
+    }
+
+    private List<HttpMethod> methods(String path, boolean mall) {
+        if (!mall) return allowed(path);
+        return MALL_ME.equals(path) ? List.of(HttpMethod.GET) : List.of();
+    }
+
+    private WebFilter access(AdminTokens verifier, ObjectMapper json, boolean mall) {
+        var domain = mall ? AdminTokens.Domain.MALL : AdminTokens.Domain.STAFF;
         return (exchange, chain) -> {
             var request = exchange.getRequest();
-            var methods = allowed(request.getURI().getRawPath());
+            var methods = methods(request.getURI().getRawPath(), mall);
             if (methods.isEmpty()) {
                 return chain.filter(exchange);
             }
@@ -95,9 +132,13 @@ class AdminGateway {
                 return Mono.empty();
             });
             // 公钥缓存未命中时需访问 Auth，避免在 Netty 事件循环执行阻塞操作。
-            return Mono.fromCallable(() -> verify(headers, verifier, trace))
+            return Mono.fromCallable(() -> verify(headers, verifier, trace, domain))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMap(value -> {
+                        if (mall && (request.getURI().getRawQuery() != null || request.getHeaders().getContentLength() > 0
+                                || request.getHeaders().containsKey("Transfer-Encoding"))) {
+                            return failure(exchange, json, new AdminFailure(400, io.fluxcore.common.ApiError.INVALID_ARGUMENT, null));
+                        }
                         var clean = request.mutate().headers(out -> {
                             out.clear();
                             if (request.getMethod() != HttpMethod.GET) {
@@ -112,22 +153,22 @@ class AdminGateway {
                         return chain.filter(exchange.mutate().request(clean).build());
                     })
                     .onErrorResume(OAuth2AuthenticationException.class, error ->
-                            failure(exchange, json, AdminFailure.from(error, !headers.isEmpty())))
+                            failure(exchange, json, AdminFailure.from(error, !headers.isEmpty(), domain)))
                     .onErrorResume(error -> response.isCommitted() ? Mono.error(error)
                             : failure(exchange, json, AdminFailure.from(AdminTokens.unavailable(), false)))
-                    .doFinally(signal -> LOG.info("traceId={} stage=gateway.admin result={} status={} elapsedMs={}",
-                            trace, signal, response.getStatusCode() == null ? 0 : response.getStatusCode().value(),
+                    .doFinally(signal -> LOG.info("traceId={} stage=gateway.{} result={} status={} elapsedMs={}",
+                            trace, mall ? "mall" : "admin", signal, response.getStatusCode() == null ? 0 : response.getStatusCode().value(),
                             (System.nanoTime() - start) / 1_000_000));
         };
     }
 
-    private String verify(List<String> headers, AdminTokens verifier, String trace) {
+    private String verify(List<String> headers, AdminTokens verifier, String trace, AdminTokens.Domain domain) {
         if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw AdminTokens.invalid();
         }
         String value = headers.getFirst();
         var jwt = verifier.verify(value.substring(7), trace);
-        AdminTokens.requireScope(jwt);
+        AdminTokens.requireScope(jwt, domain);
         return value;
     }
 

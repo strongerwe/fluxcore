@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { ElDialog } from "element-plus";
 import {
   ArrowRight,
@@ -10,6 +10,23 @@ import {
   Search,
 } from "@element-plus/icons-vue";
 import BrandLogo from "../BrandLogo.vue";
+import { useSession } from "../auth/session";
+const session = useSession();
+const account = ref(false);
+const confirmExit = ref(false);
+watch(
+  () => session.profile,
+  (profile) => {
+    if (!profile) {
+      account.value = false;
+      confirmExit.value = false;
+    }
+  },
+);
+function exit() {
+  confirmExit.value = false;
+  void session.leave();
+}
 const collections = [
   {
     key: "sound",
@@ -70,13 +87,64 @@ function show(name: string) {
         <button aria-label="搜索" @click="show('搜索分类')"><Search /></button
         ><button aria-label="购物车" @click="show('购物车')">
           <ShoppingBag /></button
-        ><button aria-label="个人中心" @click="show('个人中心')">
-          <User />
+        ><button
+          class="member"
+          :disabled="session.busy"
+          @click="session.profile ? (account = true) : session.login()"
+        >
+          <User /><span>{{
+            session.busy
+              ? session.leaving
+                ? "退出中…"
+                : "登录中…"
+              : session.profile?.displayName || "登录 / 注册"
+          }}</span>
         </button>
       </div>
     </div>
   </header>
   <main id="top" class="wrap">
+    <div v-if="session.message" class="message" role="status">
+      <span>{{ session.message }}</span>
+      <button v-if="session.pendingLogout" @click="session.retryLogout">
+        核对退出状态
+      </button>
+      <button v-else-if="session.active" @click="session.refresh">
+        重新查询
+      </button>
+    </div>
+    <ElDialog v-model="account" title="个人中心" width="380px" align-center>
+      <div v-if="session.profile" class="summary">
+        <b>{{ session.profile.displayName }}</b>
+        <p>登录名 {{ session.profile.login }}</p>
+        <p>会员编号 {{ session.profile.id }}</p>
+      </div>
+      <template #footer
+        ><button
+          class="cta"
+          @click="
+            account = false;
+            confirmExit = true;
+          "
+        >
+          退出登录
+        </button></template
+      >
+    </ElDialog>
+    <ElDialog
+      v-model="confirmExit"
+      title="确认退出商城？"
+      width="380px"
+      align-center
+    >
+      <p>退出后仍可浏览商品。此浏览器中的其他商城标签页也会退出。</p>
+      <template #footer>
+        <button class="cancel" autofocus @click="confirmExit = false">
+          取消
+        </button>
+        <button class="cta" @click="exit">确认退出</button>
+      </template>
+    </ElDialog>
     <section
       class="hero"
       :style="{ backgroundColor: current.color }"

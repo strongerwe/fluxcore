@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: FluxCore Mall · 消费者本人信息
-  version: 0.1.0-draft
-  description: 评审草案，尚未开放
+  version: 0.1.0
+  description: 仅在本机 staff-local 和 mall-local 同时启用时开放
 servers:
   - url: http://127.0.0.1:18080
 security:
