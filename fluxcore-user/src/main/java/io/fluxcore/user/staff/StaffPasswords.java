@@ -13,13 +13,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * @version 1.0.0
  * @since 2026-12-18
  */
-final class StaffPasswords {
+public final class StaffPasswords {
     private static final PasswordEncoder ENCODER = new Argon2PasswordEncoder(16, 32, 1, 19456, 2);
 
     private StaffPasswords() {}
 
-    static String hash(String password) {
-        if (!validLength(password) || password.isBlank()) {
+    public static String hash(String password) {
+        if (!validLength(password) || password.isBlank() || weak(password)) {
             throw new IllegalArgumentException("初始口令不符合要求");
         }
         String encoded = ENCODER.encode(password);
@@ -27,6 +27,14 @@ final class StaffPasswords {
             throw new IllegalStateException("哈希超出字段长度");
         }
         return encoded;
+    }
+
+    private static boolean weak(String password) {
+        String normalized = password.strip().toLowerCase(java.util.Locale.ROOT);
+        return normalized.matches("(?s)(.{1,10})\\1+")
+                || normalized.matches("(password|qwerty|admin|letmein|welcome|fluxcore|123456)[0-9!@#$%^&*._-]*")
+                || "012345678901234567890123456789".contains(normalized)
+                || "abcdefghijklmnopqrstuvwxyz".contains(normalized);
     }
 
     static boolean validLength(String password) {

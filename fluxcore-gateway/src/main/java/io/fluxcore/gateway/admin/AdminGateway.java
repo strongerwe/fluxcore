@@ -21,7 +21,7 @@ import reactor.core.scheduler.Schedulers;
 import java.util.List;
 
 /**
- * 只转发已登记的后台本人查询并在网关独立验证员工令牌。
+ * 只转发已登记的后台本人查询与人员管理请求并在网关独立验证员工令牌。
  *
  * <p>类型：class；源文件：AdminGateway.java</p>
  * <p>创建时间：2026-12-18 13:20:32</p>
@@ -35,6 +35,17 @@ import java.util.List;
 class AdminGateway {
     private static final String ME = "/api/admin/me";
 
+    private static final String STAFF = "/api/admin/staff";
+    private static final java.util.regex.Pattern CHANGE =
+            java.util.regex.Pattern.compile(STAFF + "/[a-zA-Z0-9_-]+/(profile|role|status)");
+
+    static List<HttpMethod> allowed(String path) {
+        if (ME.equals(path)) return List.of(HttpMethod.GET);
+        if (STAFF.equals(path)) return List.of(HttpMethod.GET, HttpMethod.POST);
+        if (CHANGE.matcher(path).matches()) return List.of(HttpMethod.PUT);
+        return List.of();
+    }
+
     @Bean
     AdminTokens gatewayVerifier() {
         return new AdminTokens();
@@ -42,9 +53,9 @@ class AdminGateway {
 
     @Bean
     RouteLocator adminRoutes(RouteLocatorBuilder builder) {
-        return builder.routes().route("admin-me", r -> r
-                .predicate(exchange -> ME.equals(exchange.getRequest().getURI().getRawPath()))
-                .and().method(HttpMethod.GET)
+        return builder.routes().route("admin-staff", r -> r
+                .predicate(exchange -> allowed(exchange.getRequest().getURI().getRawPath())
+                        .contains(exchange.getRequest().getMethod()))
                 .filters(f -> f.removeResponseHeader("Set-Cookie"))
                 .uri("http://127.0.0.1:18082")).build();
     }
@@ -53,13 +64,14 @@ class AdminGateway {
     WebFilter adminAccess(AdminTokens verifier, ObjectMapper json) {
         return (exchange, chain) -> {
             var request = exchange.getRequest();
-            if (!ME.equals(request.getURI().getRawPath())) {
+            var methods = allowed(request.getURI().getRawPath());
+            if (methods.isEmpty()) {
                 return chain.filter(exchange);
             }
             var response = exchange.getResponse();
-            if (request.getMethod() != HttpMethod.GET) {
+            if (!methods.contains(request.getMethod())) {
                 response.setRawStatusCode(405);
-                response.getHeaders().set("Allow", "GET");
+                response.getHeaders().setAllow(new java.util.LinkedHashSet<>(methods));
                 return response.setComplete();
             }
             String trace = exchange.getRequiredAttribute(TraceId.KEY);
@@ -75,6 +87,11 @@ class AdminGateway {
                     .flatMap(value -> {
                         var clean = request.mutate().headers(out -> {
                             out.clear();
+                            if (request.getMethod() != HttpMethod.GET) {
+                                out.setContentType(request.getHeaders().getContentType());
+                                long length = request.getHeaders().getContentLength();
+                                if (length >= 0) out.setContentLength(length);
+                            }
                             out.set("Authorization", value);
                             out.set(TraceId.HEADER, trace);
                             out.setAccept(List.of(MediaType.APPLICATION_JSON));

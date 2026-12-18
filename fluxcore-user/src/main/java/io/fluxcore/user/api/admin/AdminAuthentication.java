@@ -85,8 +85,10 @@ final class AdminAuthentication implements AuthenticationManager, AutoCloseable 
             String role = row.get("roleCode");
             var permissions = AdminIdentity.permissionsFor(role);
             var identity = new AdminIdentity(id, row.get("login"), row.get("displayName"), role, permissions);
-            return UsernamePasswordAuthenticationToken.authenticated(identity, null,
+            var result = UsernamePasswordAuthenticationToken.authenticated(identity, null,
                     permissions.stream().map(SimpleGrantedAuthority::new).toList());
+            result.setDetails(version);
+            return result;
         } catch (DataAccessException unavailable) {
             throw AdminTokens.unavailable();
         }

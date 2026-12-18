@@ -10,6 +10,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import reactor.core.publisher.Mono;
 
 import java.util.Set;
+import java.util.List;
+import org.springframework.http.HttpMethod;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -38,6 +40,20 @@ class AdminGatewayTest {
         var exchange = MockServerWebExchange.from(request);
         exchange.getAttributes().put(TraceId.KEY, "m4");
         return exchange;
+    }
+
+    @Test
+    void routesOnlyRegisteredStaffMethods() {
+        String root = "/api/admin/staff";
+        assertEquals(List.of(HttpMethod.GET, HttpMethod.POST),
+                AdminGateway.allowed(root));
+        for (String field : new String[]{"role", "profile", "status"}) {
+            assertEquals(List.of(HttpMethod.PUT), AdminGateway.allowed(root + "/1/" + field));
+        }
+        for (String suffix : new String[]{"/1", "/1/password", "/1/role/", "/../role", "/1%2F2/role"}) {
+            assertTrue(AdminGateway.allowed(root + suffix).isEmpty());
+        }
+        assertTrue(AdminGateway.allowed("/api/mall/staff").isEmpty());
     }
 
     @Test

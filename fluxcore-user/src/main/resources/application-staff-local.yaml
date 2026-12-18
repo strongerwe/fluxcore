@@ -10,6 +10,8 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+      fail-on-reading-dup-tree-key: true
+      fail-on-trailing-tokens: true
 mybatis-plus:
   configuration:
     local-cache-scope: statement

@@ -2,6 +2,7 @@ package io.fluxcore.user.api.admin;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.fluxcore.common.ApiResponse;
+import io.fluxcore.common.ApiError;
 import io.fluxcore.common.TraceId;
 import io.fluxcore.security.AdminFailure;
 import io.fluxcore.security.AdminTokens;
@@ -19,7 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import java.util.Collections;
 
 /**
- * 隔离员工Bearer令牌与内部服务身份并校验本人读取权限。
+ * 隔离员工Bearer令牌与内部服务身份并校验后台接口权限。
  *
  * <p>类型：class；源文件：AdminSecurity.java</p>
  * <p>创建时间：2026-12-18 13:20:13</p>
@@ -47,12 +48,27 @@ class AdminSecurity {
             json.writeValue(response.getOutputStream(),
                     ApiResponse.failure(failure.error(), (String) request.getAttribute(TraceId.KEY)));
         };
-        return http.securityMatcher("/api/admin/me")
+        String staff = "/api/admin/staff";
+        return http.securityMatcher("/api/admin/me", staff, staff + "/*/profile", staff + "/*/role", staff + "/*/status")
+                .csrf(csrf -> csrf.disable())
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/admin/me")
-                        .hasAuthority("self:read").anyRequest().denyAll())
-                .exceptionHandling(config -> config.authenticationEntryPoint(errors))
+                        .hasAuthority("self:read")
+                        .requestMatchers(HttpMethod.GET, staff).hasAuthority("staff:read")
+                        .requestMatchers(HttpMethod.POST, staff).hasAuthority("staff:create")
+                        .requestMatchers(HttpMethod.PUT, staff + "/*/profile").hasAuthority("staff:edit")
+                        .requestMatchers(HttpMethod.PUT, staff + "/*/role").hasAuthority("staff:role")
+                        .requestMatchers(HttpMethod.PUT, staff + "/*/status").hasAuthority("staff:status")
+                        .anyRequest().denyAll())
+                .exceptionHandling(config -> config.authenticationEntryPoint(errors)
+                        .accessDeniedHandler((request, response, error) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json");
+                            response.setHeader("Cache-Control", "no-store");
+                            json.writeValue(response.getOutputStream(), ApiResponse.failure(ApiError.ACCESS_DENIED,
+                                    (String) request.getAttribute(TraceId.KEY)));
+                        }))
                 .oauth2ResourceServer(server -> server.authenticationManagerResolver(request -> authentication)
                         .authenticationEntryPoint(errors)
                         .bearerTokenResolver(request -> {
