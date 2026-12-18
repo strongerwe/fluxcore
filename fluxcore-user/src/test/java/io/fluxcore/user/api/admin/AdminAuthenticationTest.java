@@ -48,6 +48,22 @@ class AdminAuthenticationTest {
     @SuppressWarnings("unchecked")
     private final HttpResponse<byte[]> response = mock(HttpResponse.class);
 
+    @Test
+    void productProfileOnlyExpandsMeAndPreservesStaffPermissions() {
+        var env = new org.springframework.mock.env.MockEnvironment();
+        for (String role : java.util.List.of("READ_ONLY", "ADMIN")) {
+            var original = new AdminIdentity("12", "staff", "员工", role, AdminIdentity.permissionsFor(role));
+            env.setActiveProfiles("staff-local");
+            assertEquals(original, new AdminMeController(env).me(original, "m2").getBody().data());
+            env.setActiveProfiles("staff-local", "product-local");
+            var expanded = new AdminMeController(env).me(original, "m2").getBody().data().permissions();
+            var expected = new java.util.ArrayList<>(original.permissions());
+            expected.add("product:read");
+            if (role.equals("ADMIN")) expected.addAll(java.util.List.of("product:write", "product:publish"));
+            assertEquals(expected, expanded);
+        }
+    }
+
     private Jwt jwt(String scope) {
         return Jwt.withTokenValue("test").header("typ", "at+jwt").subject("staff:12")
                 .expiresAt(Instant.ofEpochSecond(1000)).claim("session_version", 7).claim("scope", scope).build();

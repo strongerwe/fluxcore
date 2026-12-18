@@ -203,3 +203,28 @@ lsof -nP -iTCP:3306 -sTCP:LISTEN  # 按需替换端口
 | User 调 Auth 内省 | mall/user.password | mall/user.properties |
 
 该配置仅限本机回环 HTTP。生产部署需单独评审 TLS、域名、持久密钥及授权存储、分布式限流与账号恢复。
+
+## 商品中心联调
+
+商品中心 v1 默认关闭。[Admin 接口](api/product-admin.md)和 [Mall 接口](api/product-mall.md)仅在显式启用后提供。先按上节配置双端身份，再在 IDEA 的运行配置中设置下表。保留已有 Auth、User 私有设置。使用 Nacos 时可在 User 与 Gateway 继续启用 discovery，商品请求始终发往固定的本机 Product。
+
+| IDEA 入口 | SPRING_PROFILES_ACTIVE | 补充设置 |
+| --- | --- | --- |
+| AuthApplication | staff-local,mall-local | 复用现有双端身份配置 |
+| UserApplication | staff-local,mall-local,product-local | 额外返回当前员工的商品权限 |
+| ProductApplication | product-local | FLUXCORE_PRODUCT_SETTINGS 指向 .fluxcore/product-private.properties 的绝对路径 |
+| GatewayApplication | staff-local,mall-local,product-local | 商品路由只转发到 127.0.0.1 的 18083 端口 |
+
+Product 通过本机 3306 连接独占库 fluxcore_product。私有文件仅设置 spring.datasource.username 和 spring.datasource.password，权限 0600，使用受限运行账号。初次搭建时先确认无同名数据，再按[迁移记录](../openspec/changes/add-product-catalog/verification.md)由独立身份执行 V1 并核对授权。应用启动不执行 DDL。商品服务要求 User 本人查询在 18082 端口可用，持锁复核等待上限 1500 毫秒。
+
+联调启动后可以检查健康、匿名列表及后台未登录拒绝，依次预期 200、200、401。
+
+```sh
+curl -i http://127.0.0.1:18083/actuator/health
+curl -i 'http://127.0.0.1:18080/api/mall/products?page=1&size=20'
+curl -i http://127.0.0.1:18080/api/admin/products
+```
+
+无需启动日常服务即可在仓库根目录运行 `python3 scripts/check-product-schema.py --service`。需要 JDK 25、Maven 离线依赖、Docker 及本地 mysql:8.4 镜像。该命令新建临时容器，随机端口仅映射回环，使用独立测试库和临时凭据，完成后停止容器。测试使用受控身份响应，真实双端身份和网关验收另行执行。
+
+回退时先关闭页面入口及 Gateway 的 product-local，再停用 Product 的该配置，最后撤去 User 的 product-local。保留数据库和审计。

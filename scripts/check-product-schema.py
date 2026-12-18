@@ -1,6 +1,8 @@
 """在隔离的 MySQL 8.4 临时实例中校验 Product V1 迁移，不连接项目数据库。"""
 
+import argparse
 import os
+import tempfile
 from pathlib import Path
 import secrets
 import subprocess
@@ -11,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "fluxcore-product/src/main/resources/db/migration/V1__product_catalog.sql"
 
 
-def verify(container):
+def verify(container, service):
     def query(sql, error=None):
         result = subprocess.run(
             ["docker", "exec", "-i", container, "sh", "-c",
@@ -81,15 +83,58 @@ def verify(container):
     query(use + ddl, 1050)
     print(f"Product V1 passed: draft defaults, price bounds, {len(cases)} rejections, duplicate DDL")
 
+    if service:
+        check_service(container, query, ddl)
+
+
+def check_service(container, query, ddl):
+    """使用独立的非管理账号，限定 JDBC 连接到本次临时容器。"""
+    name = "catalog_service_test"
+    password = secrets.token_hex(32)
+    query(f"CREATE DATABASE {name};\nUSE {name};\n" + ddl)
+    query(f"CREATE USER 'catalog_test'@'%' IDENTIFIED BY '{password}';")
+    for table, columns in {
+        "category": "name,enabled,version,updated_at",
+        "brand": "name,enabled,version,updated_at",
+        "product_spu": "name,category_id,brand_id,status,version,updated_at",
+        "product_sku": "price_cent,enabled,updated_at",
+        "product_audit": None,
+    }.items():
+        insert = query("SELECT GROUP_CONCAT(column_name ORDER BY ordinal_position) "
+                       "FROM information_schema.columns "
+                       f"WHERE table_schema='{name}' AND table_name='{table}' AND column_name<>'id';")
+        rights = f"INSERT ({insert})"
+        if columns:
+            rights += f", SELECT, UPDATE ({columns})"
+        query(f"GRANT {rights} ON {name}.{table} TO 'catalog_test'@'%';")
+    address = subprocess.check_output(["docker", "port", container, "3306/tcp"], text=True).strip()
+    host, port = address.split(":")
+    if host != "127.0.0.1" or not port.isdigit():
+        raise RuntimeError("Unexpected Docker binding")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "test.properties"
+        path.write_text(f"spring.datasource.url=jdbc:mysql://{address}/{name}?sslMode=REQUIRED"
+                        "&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true\n"
+                        f"spring.datasource.username=catalog_test\nspring.datasource.password={password}\n")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("SPRING_")}
+        env.update(FLUXCORE_PRODUCT_TEST="isolated", FLUXCORE_PRODUCT_SETTINGS=str(path))
+        subprocess.run(["mvn", "-o", "-pl", "fluxcore-product", "-am",
+                        "-Dtest=CatalogDatabaseTest", "-Dsurefire.failIfNoSpecifiedTests=false",
+                        "test"], cwd=ROOT, env=env, check=True)
+
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--service", action="store_true", help="同时通过 MockMvc 验证服务和真实 MySQL 事务")
+    args = parser.parse_args()
+    network = ["-p", "127.0.0.1::3306"] if args.service else ["--network", "none"]
     container = subprocess.check_output(
-        ["docker", "run", "--rm", "-d", "--pull=never", "--network", "none",
+        ["docker", "run", "--rm", "-d", "--pull=never", *network,
          "--tmpfs", "/var/lib/mysql:rw,size=768m", "-e", "MYSQL_ROOT_PASSWORD", "mysql:8.4"],
         env={**os.environ, "MYSQL_ROOT_PASSWORD": secrets.token_hex(32)}, text=True,
     ).strip()
     try:
-        verify(container)
+        verify(container, args.service)
     finally:
         subprocess.run(["docker", "stop", container], check=True, stdout=subprocess.DEVNULL)
 

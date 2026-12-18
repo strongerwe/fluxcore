@@ -105,4 +105,33 @@ class AdminGatewayTest {
             assertTrue(body.get("data").isNull());
         }
     }
+
+    @Test
+    void productRoutesAreExactAndAnonymousDoesNotForwardCredentials() {
+        var filter = new AdminGateway().catalogAccess(tokens, tokens, json);
+        var req = MockServerHttpRequest.get("/api/mall/products?keyword=audio")
+                .header("Cookie", "secret").header("X-Role", "ADMIN").header("Forwarded", "for=test").build();
+        var publicRead = MockServerWebExchange.from(req);
+        publicRead.getAttributes().put(TraceId.KEY, "m2");
+        filter.filter(publicRead, downstream -> {
+            assertEquals(Set.of("Accept", TraceId.HEADER), downstream.getRequest().getHeaders().keySet());
+            assertEquals("keyword=audio", downstream.getRequest().getURI().getRawQuery());
+            return Mono.empty();
+        }).block();
+        verifyNoInteractions(tokens);
+        when(tokens.verify("example", "m4")).thenThrow(AdminTokens.invalid());
+        var invalid = exchange("/api/mall/products/1");
+        filter.filter(invalid, ignored -> fail("无效令牌不能匿名降级")).block();
+        assertEquals(401, invalid.getResponse().getStatusCode().value());
+        var wrong = exchange("/api/admin/products/1/status");
+        filter.filter(wrong, ignored -> fail("不支持的动词")).block();
+        assertEquals(405, wrong.getResponse().getStatusCode().value());
+        for (String path : List.of("/api/admin/products/1/", "/api/mall/products/1/status",
+                "/api/mall/products%2F1", "/api/admin/brands/../products", "/api/mall/brands")) {
+            assertNull(io.fluxcore.security.CatalogRoute.match(path));
+        }
+        int operations = java.util.Arrays.stream(io.fluxcore.security.CatalogRoute.values())
+                .mapToInt(r -> r.methods.size()).sum();
+        assertEquals(13, operations);
+    }
 }

@@ -9,6 +9,7 @@ import java.util.Set;
 import io.fluxcore.common.ApiResponse;
 import io.fluxcore.common.TraceId;
 import io.fluxcore.security.AdminFailure;
+import io.fluxcore.security.CatalogRoute;
 import io.fluxcore.security.AdminTokens;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
@@ -104,16 +105,43 @@ class AdminGateway {
         return access(verifier, json, false);
     }
 
+    @Bean
+    @Profile("product-local & mall-local")
+    RouteLocator catalogRoutes(RouteLocatorBuilder builder) {
+        return builder.routes().route("product-catalog", r -> r.predicate(exchange -> {
+            var request = exchange.getRequest();
+            var route = CatalogRoute.match(request.getURI().getRawPath());
+            return route != null && route.methods.contains(request.getMethod().name());
+        }).filters(f -> f.removeResponseHeader("Set-Cookie")).uri("http://127.0.0.1:18083")).build();
+    }
+
+    @Bean
+    @Profile("product-local & mall-local")
+    WebFilter catalogAccess(AdminTokens staff,
+            @org.springframework.beans.factory.annotation.Qualifier("mallVerifier") AdminTokens customers,
+            ObjectMapper json) {
+        return (exchange, chain) -> {
+            var route = CatalogRoute.match(exchange.getRequest().getURI().getRawPath());
+            if (route == null) return chain.filter(exchange);
+            return access(route.mall() ? customers : staff, json, route.mall(), route).filter(exchange, chain);
+        };
+    }
+
     private List<HttpMethod> methods(String path, boolean mall) {
         if (!mall) return allowed(path);
         return MALL_ME.equals(path) ? List.of(HttpMethod.GET) : List.of();
     }
 
     private WebFilter access(AdminTokens verifier, ObjectMapper json, boolean mall) {
+        return access(verifier, json, mall, null);
+    }
+
+    private WebFilter access(AdminTokens verifier, ObjectMapper json, boolean mall, CatalogRoute route) {
         var domain = mall ? AdminTokens.Domain.MALL : AdminTokens.Domain.STAFF;
         return (exchange, chain) -> {
             var request = exchange.getRequest();
-            var methods = methods(request.getURI().getRawPath(), mall);
+            var methods = route == null ? methods(request.getURI().getRawPath(), mall)
+                    : route.methods.stream().map(HttpMethod::valueOf).toList();
             if (methods.isEmpty()) {
                 return chain.filter(exchange);
             }
@@ -121,6 +149,10 @@ class AdminGateway {
             if (!methods.contains(request.getMethod())) {
                 response.setRawStatusCode(405);
                 response.getHeaders().setAllow(new java.util.LinkedHashSet<>(methods));
+                if (route != null) {
+                    response.getHeaders().set("Cache-Control", "no-store");
+                    return failure(exchange, json, new AdminFailure(405, io.fluxcore.common.ApiError.INVALID_ARGUMENT, null));
+                }
                 return response.setComplete();
             }
             long start = System.nanoTime();
@@ -132,11 +164,14 @@ class AdminGateway {
                 return Mono.empty();
             });
             // 公钥缓存未命中时需访问 Auth，避免在 Netty 事件循环执行阻塞操作。
-            return Mono.fromCallable(() -> verify(headers, verifier, trace, domain))
+            boolean anonymous = route != null && mall && headers.isEmpty();
+            return Mono.fromCallable(() -> anonymous ? "" : verify(headers, verifier, trace, domain))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMap(value -> {
-                        if (mall && (request.getURI().getRawQuery() != null || request.getHeaders().getContentLength() > 0
-                                || request.getHeaders().containsKey("Transfer-Encoding"))) {
+                        boolean body = request.getHeaders().getContentLength() > 0
+                                || request.getHeaders().containsKey("Transfer-Encoding");
+                        if ((mall && route == null && request.getURI().getRawQuery() != null)
+                                || ((mall || route != null) && request.getMethod() == HttpMethod.GET && body)) {
                             return failure(exchange, json, new AdminFailure(400, io.fluxcore.common.ApiError.INVALID_ARGUMENT, null));
                         }
                         var clean = request.mutate().headers(out -> {
@@ -146,7 +181,7 @@ class AdminGateway {
                                 long length = request.getHeaders().getContentLength();
                                 if (length >= 0) out.setContentLength(length);
                             }
-                            out.set("Authorization", value);
+                            if (!anonymous) out.set("Authorization", value);
                             out.set(TraceId.HEADER, trace);
                             out.setAccept(List.of(MediaType.APPLICATION_JSON));
                         }).build();

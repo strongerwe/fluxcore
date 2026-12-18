@@ -13,6 +13,16 @@ import java.util.List;
  * @since 2026-12-18
  */
 public record AdminIdentity(String id, String login, String displayName, String role, List<String> permissions) {
+    AdminIdentity withProducts() {
+        var expanded = new java.util.ArrayList<>(permissions);
+        expanded.add("product:read");
+        if ("ADMIN".equals(role)) {
+            expanded.add("product:write");
+            expanded.add("product:publish");
+        }
+        return new AdminIdentity(id, login, displayName, role, List.copyOf(expanded));
+    }
+
     static List<String> permissionsFor(String role) {
         return switch (role) {
             case "ADMIN" -> List.of("self:read", "staff:read", "staff:create", "staff:edit", "staff:role", "staff:status");
