@@ -15,6 +15,8 @@ Admin 5174 ── /api/admin/… ──→ Gateway 18080 ── 原路径 ──
 
 ## 2. 接口与授权矩阵
 
+商品中心 v1 先扩展本人响应的权限枚举。默认模式保留原权限。启用[商品联调](product-admin.md)后，管理员增加 `product:read`、`product:write`、`product:publish`，只读人员仅增加 `product:read`。商品权限不能替代本人或人员管理权限。使用封闭枚举的客户端须在开启联调前更新。
+
 | 方法和完整路径 | 权限点 | 管理员 ADMIN | 只读 READ_ONLY | 成功 |
 | --- | --- | --- | --- | --- |
 | GET /api/admin/me | self:read | 本人 | 本人 | 200 当前身份 |

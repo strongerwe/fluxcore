@@ -640,6 +640,9 @@ components:
               - staff:edit
               - staff:role
               - staff:status
+              - product:read
+              - product:write
+              - product:publish
           uniqueItems: true
     Staff:
       type: object
