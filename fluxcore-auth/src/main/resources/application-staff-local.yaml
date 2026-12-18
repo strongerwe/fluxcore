@@ -1,5 +1,5 @@
 server:
-  address: 127.0.0.1
+  address: "::1"
   ssl:
     enabled: true
     key-store: ${FLUXCORE_AUTH_KEYSTORE}

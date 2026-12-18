@@ -64,7 +64,7 @@ class AuthFlowTest {
         tm.init(store);
         ssl = SSLContext.getInstance("TLS");
         ssl.init(null, tm.getTrustManagers(), null);
-        base = URI.create("https://auth.fluxcore.test:" + port);
+        base = URI.create("https://[::1]:" + port);
         assertTrue(InetAddress.getByName(base.getHost()).isLoopbackAddress());
         api = HttpClient.newBuilder().sslContext(ssl).proxy(HttpClient.Builder.NO_PROXY).build();
         password = Files.readString(dir.resolve("local-admin.password")).strip();
@@ -158,7 +158,7 @@ class AuthFlowTest {
     void sameSessionRevokedOtherDeviceUnaffected() throws Exception {
         try (var first = browser(); var second = browser()) {
             var discovery = json.readTree(get(api, "/.well-known/openid-configuration", 200).body());
-            assertEquals("https://auth.fluxcore.test:18081", discovery.path("issuer").asText());
+            assertEquals("https://[::1]:18081", discovery.path("issuer").asText());
             assertFalse(discovery.has("userinfo_endpoint"));
             assertEquals("authorization_code", discovery.get("grant_types_supported").get(0).asText());
             assertEquals(1, discovery.get("grant_types_supported").size());
@@ -275,7 +275,7 @@ class AuthFlowTest {
             try (var replacement = new SpringApplicationBuilder(AuthApplication.class)
                     .profiles("staff-local").run("--server.port=0")) {
                 int newPort = ((ServletWebServerApplicationContext) replacement).getWebServer().getPort();
-                base = URI.create("https://auth.fluxcore.test:" + newPort);
+                base = URI.create("https://[::1]:" + newPort);
                 assertFalse(inspect(token).get("active").asBoolean());
                 exchange(pending, verifier, 400);
                 assertTrue(location(get(browser, authorize(), 302)).endsWith("/login"));

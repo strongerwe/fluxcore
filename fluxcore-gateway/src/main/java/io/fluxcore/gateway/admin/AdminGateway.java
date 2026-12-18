@@ -48,7 +48,7 @@ class AdminGateway {
                 .predicate(exchange -> ME.equals(exchange.getRequest().getURI().getRawPath()))
                 .and().method(HttpMethod.GET)
                 .filters(f -> f.removeResponseHeader("Set-Cookie"))
-                .uri("https://user.fluxcore.test:18082")).build();
+                .uri("https://127.0.0.1:18082")).build();
     }
 
     @Bean

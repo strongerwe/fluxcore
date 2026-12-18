@@ -61,7 +61,7 @@ class StaffDirectory implements AutoCloseable {
         client = HttpClient.newBuilder().sslContext(ssl).proxy(HttpClient.Builder.NO_PROXY)
                 .connectTimeout(Duration.ofMillis(500)).followRedirects(HttpClient.Redirect.NEVER).build();
         this.json = json;
-        this.base = URI.create("https://user.fluxcore.test:" + port + "/internal/staff/");
+        this.base = URI.create("https://127.0.0.1:" + port + "/internal/staff/");
     }
 
     StaffSession authenticate(String login, String password) {

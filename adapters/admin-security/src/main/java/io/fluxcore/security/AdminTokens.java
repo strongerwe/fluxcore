@@ -31,7 +31,7 @@ import java.util.*;
  * @since 2026-12-18
  */
 public final class AdminTokens implements AutoCloseable {
-    public static final String ISSUER = "https://auth.fluxcore.test:18081";
+    public static final String ISSUER = "https://[::1]:18081";
     public static final String CLIENT = "fluxcore-admin-web";
     public static final String AUDIENCE = "fluxcore-admin-api";
     private final HttpClient http;

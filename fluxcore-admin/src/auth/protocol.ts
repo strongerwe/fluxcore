@@ -1,7 +1,7 @@
 import * as oauth from "oauth4webapi";
 
 import { RequestFailure } from "../api/client";
-const issuer = "https://auth.fluxcore.test:18081";
+const issuer = "https://[::1]:18081";
 const origin = "http://127.0.0.1:5174";
 const callback = origin + "/auth/callback";
 const client = {

@@ -1,6 +1,6 @@
 # M4 · Gateway 与 User 本人接口验证
 
-2026-12-18，在 0.0.1-SNAPSHOT 验证 AC-001、003、011、012 的后端部分。入口为 `GET http://127.0.0.1:18080/api/admin/me`，直连验证地址为 `GET https://user.fluxcore.test:18082/api/admin/me`。真实令牌来自 [M3](m3-verification.md) 的本机 Auth。浏览器回调与界面恢复留在 M5，人员写入留在 M6。
+2026-12-18，在 0.0.1-SNAPSHOT 验证 AC-001、003、011、012 的后端部分。入口为 `GET http://127.0.0.1:18080/api/admin/me`，直连验证地址为 `GET https://127.0.0.1:18082/api/admin/me`。真实令牌来自 [M3](m3-verification.md) 的本机 Auth。浏览器回调与界面恢复留在 M5，人员写入留在 M6。
 
 ## 设计落点
 

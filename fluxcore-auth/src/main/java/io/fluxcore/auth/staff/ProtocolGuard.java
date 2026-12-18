@@ -43,7 +43,7 @@ final class ProtocolGuard extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        if (!request.isSecure() || !request.getServerName().equals("auth.fluxcore.test")
+        if (!request.isSecure() || !request.getServerName().equals("[::1]")
                 || request.getServerPort() != request.getLocalPort()
                 || request.getParameterMap().values().stream().anyMatch(values -> values.length != 1)) {
             error(response, 400, "invalid_request");

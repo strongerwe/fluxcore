@@ -43,21 +43,21 @@ class UserTlsTest {
         factory.init(stores);
         var ssl = SSLContext.getInstance("TLS");
         ssl.init(null, factory.getTrustManagers(), null);
-        String endpoint = "https://user.fluxcore.test:" + port + "/internal/staff/session-check";
+        String endpoint = "https://127.0.0.1:" + port + "/internal/staff/session-check";
         String key = Files.readString(dir.resolve("auth-to-user.password")).strip();
         String credential = Base64.getEncoder().encodeToString(("fluxcore-auth:" + key).getBytes());
         var request = HttpRequest.newBuilder(URI.create(endpoint))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{\"sub\":\"customer:1\",\"sessionVersion\":0}"));
-        assertTrue(java.net.InetAddress.getByName("user.fluxcore.test").isLoopbackAddress());
-        assertTrue(java.net.InetAddress.getByName("auth.fluxcore.test").isLoopbackAddress());
+        assertTrue(java.net.InetAddress.getByName("127.0.0.1").isLoopbackAddress());
+        assertTrue(java.net.InetAddress.getByName("[::1]").isLoopbackAddress());
         try (var http = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).sslContext(ssl).build()) {
             var body = HttpResponse.BodyHandlers.ofString();
             assertEquals(401, http.send(request.build(), body).statusCode());
             var response = http.send(request.header("Authorization", "Basic " + credential).build(), body);
             assertEquals(200, response.statusCode());
             assertEquals("{\"active\":false}", response.body());
-            var wrongName = HttpRequest.newBuilder(URI.create(endpoint.replace("user.", "auth."))).GET().build();
+            var wrongName = HttpRequest.newBuilder(URI.create(endpoint.replace("127.0.0.1", "localhost"))).GET().build();
             assertThrows(SSLHandshakeException.class, () -> http.send(wrongName, body));
         }
     }
