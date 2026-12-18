@@ -14,6 +14,7 @@ import {
 import BrandLogo from "../BrandLogo.vue";
 import { useSession } from "../auth/session";
 
+import StaffDirectory from "./StaffDirectory.vue";
 import LogoutDialog from "./LogoutDialog.vue";
 const logoutDialog = ref<InstanceType<typeof LogoutDialog>>();
 const session = useSession();
@@ -130,14 +131,8 @@ watch(
           <button class="action" @click="session.refresh">重新查询</button>
         </section>
         <template v-else-if="route.path === '/system/staff'">
-          <h1>人员管理</h1>
-          <p>
-            {{
-              session.canRead
-                ? "已获得人员查看权限。人员列表尚未接入。"
-                : "无人员查看权限"
-            }}
-          </p>
+          <StaffDirectory v-if="session.canRead" />
+          <p v-else>无人员查看权限</p>
         </template>
         <template v-else>
           <section class="hero">

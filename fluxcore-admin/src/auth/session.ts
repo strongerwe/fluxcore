@@ -99,6 +99,38 @@ export const useSession = defineStore("admin", () => {
     });
     return refreshing;
   }
+  async function staffRequest<T>(
+    path: string,
+    method: "GET" | "POST" | "PUT",
+    data: unknown,
+  ) {
+    const epoch = generation;
+    if (
+      !canRead.value ||
+      !token ||
+      !(
+        path === "staff" ||
+        /^staff\/[1-9]\d*\/(profile|role|status)$/.test(path)
+      )
+    )
+      throw new RequestFailure("path");
+    try {
+      const response = await request<{ code: string; data: T }>(
+        path,
+        method,
+        data,
+      );
+      if (generation !== epoch || response.data.code !== "OK")
+        throw new RequestFailure("http");
+      return response.data.data;
+    } catch (error) {
+      if (epoch === generation && error instanceof RequestFailure) {
+        if (error.kind === "login") reset("登录已失效，请重新登录");
+        if (error.kind === "forbidden") await refresh();
+      }
+      throw error;
+    }
+  }
   async function login() {
     if (busy.value) return;
     reset("");
@@ -199,6 +231,8 @@ export const useSession = defineStore("admin", () => {
   return {
     profile,
     canRead,
+    // 创建请求包含初始密码，避免作为 Pinia action 的参数进入调试时间线。
+    staff: { request: staffRequest },
     active,
     busy,
     message,
