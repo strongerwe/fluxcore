@@ -20,6 +20,8 @@
 | 自己写提交说明 | `commit docs: 补充本地环境管理手册` |
 | 只推送此前的本地提交 | `push` |
 | 提交当前修改并推送 | `cp` |
+| 收尾并生成本地日报、学习笔记和面试题 | `retro` |
+| 汇总本周成果和技术成长 | `weekly` |
 | 整理今天的工作日报并发布到 GitHub Wiki | `wiki log` |
 | 检查基础设施是否可用 | `health` |
 
@@ -153,7 +155,8 @@ Java 构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行�
 | `done` | 验收当前任务，依据证据更新对应清单。未通过的项目保留未完成状态。 |
 | `summary` | 在对话中总结阶段成果、遗留问题及下一步。 |
 | `study <主题>` | 结合项目讲解技术原理、源码入口与可复现实验，例如 `study RocketMQ 消费重试`。 |
-| `retro` | 复盘当天工作，整理问题、解决办法、实验数据和学习笔记，写入本地 [工作日报](../Daily-Work-Report.md)，不发布。 |
+| `retro` | 更新本地[工作日报](../Daily-Work-Report.md)和[每日技术学习笔记](study/README.md)，附可复现实验及面试题。工程搭建日 3–5 题，技术实现日 8–10 题。不自动发布到 Wiki。 |
+| `weekly` | 汇总本周交付、风险和下周计划，按[周报约定](study/README.md)检查并补齐每日学习笔记，在周报中整理技术成长、复习题和下周实验。默认在对话中输出周报。 |
 | `wiki log [YYYY-MM-DD]` | 整理指定日期的工作日报，提交并推送到 GitHub Wiki 的 [DailyWorkReport](https://github.com/strongerwe/fluxcore/wiki/DailyWorkReport)。默认使用上海时间当天的日期。 |
 | `handoff` | 生成新会话可用的交接文档，记录关键决策、分支、验证结果、未完成项和下一步，排除凭据。 |
 
