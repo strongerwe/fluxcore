@@ -1,0 +1,813 @@
+openapi: 3.0.3
+info:
+  title: FluxCore Admin · 员工与人员权限
+  version: 0.1.0-draft
+  description: M1 评审稿。仅描述经 Gateway 到 User 的后台业务操作。认证协议与商城契约独立维护。
+servers:
+  - url: http://127.0.0.1:18080
+    description: 本地 Gateway
+security:
+  - AdminBearer: []
+paths:
+  /api/admin/me:
+    get:
+      operationId: adminGetMe
+      summary: 查询本人身份与当前权限
+      description: 仅返回令牌对应员工。
+      x-permission: self:read
+      x-roles:
+        - ADMIN
+        - READ_ONLY
+      parameters:
+        - $ref: "#/components/parameters/TraceId"
+      responses:
+        "200":
+          description: 成功
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/TraceId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResult"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AccessDenied"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/admin/staff:
+    get:
+      operationId: adminListStaff
+      summary: 分页查询员工
+      description: 按规范化登录名精确匹配，按 ID 降序排列。
+      x-permission: staff:read
+      x-roles:
+        - ADMIN
+        - READ_ONLY
+      parameters:
+        - $ref: "#/components/parameters/TraceId"
+        - in: query
+          name: login
+          schema:
+            $ref: "#/components/schemas/Login"
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: size
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: 成功
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/TraceId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffPageResult"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AccessDenied"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: adminCreateStaff
+      summary: 新建员工
+      description: 默认启用，初始版本为 0。超时后先查询，禁止自动重发。
+      x-permission: staff:create
+      x-roles:
+        - ADMIN
+      parameters:
+        - $ref: "#/components/parameters/TraceId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStaff"
+      responses:
+        "201":
+          description: 成功
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/TraceId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffResult"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AccessDenied"
+        "409":
+          $ref: "#/components/responses/Duplicate"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/admin/staff/{id}/profile:
+    put:
+      operationId: adminUpdateStaffProfile
+      summary: 修改显示名
+      description: 允许修改本人显示名。 版本匹配且值未变化时不递增版本。
+      x-permission: staff:edit
+      x-roles:
+        - ADMIN
+      parameters:
+        - $ref: "#/components/parameters/TraceId"
+        - $ref: "#/components/parameters/StaffId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfile"
+      responses:
+        "200":
+          description: 成功
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/TraceId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffResult"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AccessDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Stale"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/admin/staff/{id}/role:
+    put:
+      operationId: adminUpdateStaffRole
+      summary: 调整角色
+      description: 禁止自降级。新角色从下次请求开始生效。 版本匹配且值未变化时不递增版本。
+      x-permission: staff:role
+      x-roles:
+        - ADMIN
+      parameters:
+        - $ref: "#/components/parameters/TraceId"
+        - $ref: "#/components/parameters/StaffId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRole"
+      responses:
+        "200":
+          description: 成功
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/TraceId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffResult"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AccessDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/admin/staff/{id}/status:
+    put:
+      operationId: adminUpdateStaffStatus
+      summary: 启用或停用员工
+      description: 禁止自停用。停用撤销所有旧会话，启用后须重新登录。 版本匹配且值未变化时不递增版本。
+      x-permission: staff:status
+      x-roles:
+        - ADMIN
+      parameters:
+        - $ref: "#/components/parameters/TraceId"
+        - $ref: "#/components/parameters/StaffId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStatus"
+      responses:
+        "200":
+          description: 成功
+          headers:
+            X-Trace-Id:
+              $ref: "#/components/headers/TraceId"
+            Cache-Control:
+              $ref: "#/components/headers/CacheControl"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffResult"
+        "400":
+          $ref: "#/components/responses/InvalidArgument"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AccessDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+components:
+  securitySchemes:
+    AdminBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: aud=fluxcore-admin-api，client_id=fluxcore-admin-web，sub=staff:<id>，scope 包含 admin.access。User
+        逐请求内省并检查当前账号、会话版本与权限。
+  parameters:
+    TraceId:
+      name: X-Trace-Id
+      in: header
+      description: 1–64 位字母、数字、下划线或连字符，非法或缺失时重新生成
+      schema:
+        type: string
+    StaffId:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/StaffId"
+  headers:
+    TraceId:
+      description: 与响应体 traceId 相同
+      schema:
+        $ref: "#/components/schemas/TraceId"
+    CacheControl:
+      schema:
+        type: string
+        enum:
+          - no-store
+  responses:
+    InvalidArgument:
+      description: 请求字段或取值不合法
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - INVALID_ARGUMENT
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    Unauthenticated:
+      description: 缺少有效后台身份、令牌失效或账号停用
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+        WWW-Authenticate:
+          description: 缺少凭据时仅返回 Bearer，令牌无效时附带 error="invalid_token"
+          schema:
+            type: string
+          example: Bearer
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - UNAUTHENTICATED
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    AccessDenied:
+      description: 缺少范围或当前权限
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+        WWW-Authenticate:
+          description: 仅在缺少业务 scope 时返回此挑战，角色不足不要求申请新 scope
+          schema:
+            type: string
+          example: 'Bearer error="insufficient_scope", scope="admin.access"'
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - ACCESS_DENIED
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    NotFound:
+      description: 已授权但目标员工不存在
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - STAFF_NOT_FOUND
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    Duplicate:
+      description: 登录名已存在
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - LOGIN_EXISTS
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    Stale:
+      description: 目标版本过期
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - STALE_VERSION
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    Conflict:
+      description: 目标版本过期或操作会锁定本人
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - STALE_VERSION
+                  - SELF_LOCKOUT
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    InternalError:
+      description: 服务内部错误
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - INTERNAL_ERROR
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+    Unavailable:
+      description: 依赖不可用，禁止按旧权限放行
+      headers:
+        X-Trace-Id:
+          $ref: "#/components/headers/TraceId"
+        Cache-Control:
+          $ref: "#/components/headers/CacheControl"
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - DEPENDENCY_UNAVAILABLE
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                $ref: "#/components/schemas/TraceId"
+  schemas:
+    StaffId:
+      type: string
+      pattern: ^[1-9][0-9]*$
+      example: "102"
+    TraceId:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{1,64}$
+    Login:
+      type: string
+      pattern: ^[a-z0-9_-]{3,64}$
+      description: 去首尾空白并转小写后的登录名
+    DisplayName:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: 去首尾空白后的显示名
+    Role:
+      type: string
+      enum:
+        - ADMIN
+        - READ_ONLY
+    Me:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - login
+        - displayName
+        - role
+        - permissions
+      properties:
+        id:
+          $ref: "#/components/schemas/StaffId"
+        login:
+          $ref: "#/components/schemas/Login"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        role:
+          $ref: "#/components/schemas/Role"
+        permissions:
+          type: array
+          items:
+            type: string
+            enum:
+              - self:read
+              - staff:read
+              - staff:create
+              - staff:edit
+              - staff:role
+              - staff:status
+          uniqueItems: true
+    Staff:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - login
+        - displayName
+        - role
+        - enabled
+        - rowVersion
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/StaffId"
+        login:
+          $ref: "#/components/schemas/Login"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        role:
+          $ref: "#/components/schemas/Role"
+        enabled:
+          type: boolean
+        rowVersion:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+          description: UTC 时间
+          pattern: Z$
+        updatedAt:
+          type: string
+          format: date-time
+          description: UTC 时间
+          pattern: Z$
+    StaffPage:
+      type: object
+      additionalProperties: false
+      required:
+        - page
+        - size
+        - total
+        - items
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        size:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Staff"
+    CreateStaff:
+      type: object
+      additionalProperties: false
+      required:
+        - login
+        - displayName
+        - initialPassword
+      properties:
+        login:
+          $ref: "#/components/schemas/Login"
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        initialPassword:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 15
+          maxLength: 128
+          description: 拒绝常见弱口令，禁止截断、去空格或记录
+        role:
+          type: string
+          enum:
+            - ADMIN
+            - READ_ONLY
+          default: READ_ONLY
+    UpdateProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - displayName
+        - rowVersion
+      properties:
+        displayName:
+          $ref: "#/components/schemas/DisplayName"
+        rowVersion:
+          type: integer
+          minimum: 0
+    UpdateRole:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+        - rowVersion
+      properties:
+        role:
+          $ref: "#/components/schemas/Role"
+        rowVersion:
+          type: integer
+          minimum: 0
+    UpdateStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - rowVersion
+      properties:
+        enabled:
+          type: boolean
+        rowVersion:
+          type: integer
+          minimum: 0
+    MeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+        - traceId
+      properties:
+        code:
+          type: string
+          enum:
+            - OK
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Me"
+        traceId:
+          $ref: "#/components/schemas/TraceId"
+    StaffResult:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+        - traceId
+      properties:
+        code:
+          type: string
+          enum:
+            - OK
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/Staff"
+        traceId:
+          $ref: "#/components/schemas/TraceId"
+    StaffPageResult:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+        - traceId
+      properties:
+        code:
+          type: string
+          enum:
+            - OK
+        message:
+          type: string
+        data:
+          $ref: "#/components/schemas/StaffPage"
+        traceId:
+          $ref: "#/components/schemas/TraceId"

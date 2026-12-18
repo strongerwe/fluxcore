@@ -26,6 +26,10 @@
 ## 工程
 JDK 25、Maven 多模块、统一 BOM；每服务可独立构建部署。建议模块 gateway、auth、user、product、inventory、order、payment、marketing、common、reliable-message-starter；搜索与 AI 模块按阶段加入。禁止循环依赖及共享业务实体。使用 MyBatis-Plus，数据库迁移脚本版本化；迁移工具待确认。
 
+## 双端 API 设计规范
+
+新增业务接口先按 [Admin 与 Mall API 边界规范](doc/api/README.md)明确所属端和数据范围。后台使用 `/api/admin/**`，商城使用 `/api/mall/**`。两端分别维护入口、请求与响应字段、权限校验、OpenAPI 和越权测试。认证协议与内部接口单独管理。
+
 ## 前端开发规范
 
 - Mall 和 Admin 使用 Vue 3、TypeScript 严格模式、Vite、Vue Router、Pinia、Axios、Element Plus 和 SCSS。组件采用单文件组件与 `<script setup lang="ts">`，按业务功能组织。ECharts 按后台报表需求引入。
