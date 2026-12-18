@@ -2,6 +2,7 @@ package io.fluxcore.user;
 
 import io.fluxcore.mvc.MvcTraceFilter;
 import io.fluxcore.web.ApiExceptionHandler;
+import io.fluxcore.discovery.LocalDiscovery;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
@@ -17,7 +18,7 @@ import org.springframework.context.annotation.Import;
  * @since 2026-12-18
  */
 @SpringBootApplication
-@Import({ApiExceptionHandler.class, MvcTraceFilter.class})
+@Import({ApiExceptionHandler.class, MvcTraceFilter.class, LocalDiscovery.class})
 public class UserApplication {
 
     public static void main(String[] args) {

@@ -154,3 +154,20 @@ lsof -nP -iTCP:3306 -sTCP:LISTEN  # 按需替换端口
 | Redis 无法读取配置 | 检查启动命令是否将 `/tmp/redis.conf` 的所有者设为 `redis:redis` |
 | Broker 启动后退出 | 检查 `docker compose logs --tail 100 broker`，若存储目录不可写，按第 4 节修复项目卷权限后再启动 |
 | Nacos 无法登录 | 区分控制台 8080 与 API 8848，检查 MySQL 健康状态、管理员角色和首次设置的密码 |
+
+## 后台接入本机 Nacos 服务发现
+
+默认启动无需注册中心。需要联调时，先确认 MySQL、Nacos 健康，宿主机可访问 8848 和 9848。8080 是控制台端口。这里只使用注册发现，Auth 保持原有固定地址。
+
+1. 在项目根目录的 `.fluxcore/discovery/settings.properties` 私有文件填入以下配置，限制权限为 `chmod 600 .fluxcore/discovery/settings.properties`。本机已配置时请保留原文件，不要提交或打印凭据。
+
+   ```properties
+   fluxcore.discovery.username=<本机 Nacos 用户名>
+   fluxcore.discovery.password=<本机 Nacos 密码>
+   fluxcore.discovery.user-ports=18082
+   ```
+
+2. 保留已有员工联调配置，尤其是 User 的 `FLUXCORE_USER_SETTINGS`。在 IDEA 的 UserApplication 和 GatewayApplication 运行配置分别设置 `SPRING_PROFILES_ACTIVE=staff-local,discovery` 和 `FLUXCORE_DISCOVERY_SETTINGS`，后者填写上述文件的绝对路径。AuthApplication 仅用 `staff-local`。若 IDEA 找不到入口类，重新加载 Maven 并构建项目。
+3. 启动 User、Auth 和 Gateway。在 Nacos 默认命名空间的 `FLUXCORE_LOCAL` 分组检查临时实例 `fluxcore-user` 和 `fluxcore-gateway`，默认端口分别为 18082、18080。登录 Admin 读取员工列表，核对响应及三个服务的 TraceId。
+4. 网关每次只选择健康、启用、权重大于零且地址为 127.0.0.1 的许可实例。端口仅填写由本项目 User 独占的端口，多个端口用逗号分隔。没有合格实例或发现超时会返回 503，先核查注册分组、端口和服务健康。写入结果不明时先查询确认，避免重复写入。
+5. 回到固定地址模式时，将 Gateway、User 的活动配置改回 `staff-local` 并重启。无需删除注册中心数据。该配置只适用于本机回环联调。

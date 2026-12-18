@@ -1,6 +1,11 @@
 package io.fluxcore.gateway.admin;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.alibaba.nacos.api.naming.NamingService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.gateway.filter.RouteToRequestUrlFilter;
+import java.util.Optional;
+import java.util.Set;
 import io.fluxcore.common.ApiResponse;
 import io.fluxcore.common.TraceId;
 import io.fluxcore.security.AdminFailure;
@@ -53,12 +58,18 @@ class AdminGateway {
     }
 
     @Bean
-    RouteLocator adminRoutes(RouteLocatorBuilder builder) {
+    RouteLocator adminRoutes(RouteLocatorBuilder builder, Optional<NamingService> naming,
+                             @Value("${fluxcore.discovery.user-ports:18082}") Set<Integer> ports) {
         return builder.routes().route("admin-staff", r -> r
                 .predicate(exchange -> allowed(exchange.getRequest().getURI().getRawPath())
                         .contains(exchange.getRequest().getMethod()))
-                .filters(f -> f.removeResponseHeader("Set-Cookie"))
-                .uri("http://127.0.0.1:18082")).build();
+                .filters(f -> {
+                    f.removeResponseHeader("Set-Cookie");
+                    naming.ifPresent(client -> f.filter(new DiscoveredUserRoute(client, ports),
+                            RouteToRequestUrlFilter.ROUTE_TO_URL_FILTER_ORDER + 1));
+                    return f;
+                })
+                .uri(naming.isPresent() ? "http://fluxcore-user.invalid" : "http://127.0.0.1:18082")).build();
     }
 
     @Bean

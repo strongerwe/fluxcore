@@ -13,6 +13,17 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.alibaba.nacos</groupId>
+            <artifactId>nacos-client</artifactId>
+            <exclusions>
+                <!-- 本项目使用 Logback 1.5，不加载 1.2 的适配器。 -->
+                <exclusion>
+                    <groupId>com.alibaba.nacos</groupId>
+                    <artifactId>nacos-logback-adapter-12</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <groupId>io.fluxcore</groupId>
             <artifactId>fluxcore-common</artifactId>
         </dependency>
@@ -69,6 +80,7 @@
                         <goals><goal>add-source</goal></goals>
                         <configuration>
                             <sources>
+                                <source>${project.basedir}/../adapters/discovery/src/main/java</source>
                                 <source>${project.basedir}/../adapters/admin-security/src/main/java</source>
                             </sources>
                         </configuration>
