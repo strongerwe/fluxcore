@@ -154,3 +154,11 @@ Chrome 实连 IDEA 服务。后台 1280×840 新建音频设备类目、声屿�
 [Bug 防复发清单](../../../doc/FluxCore-Bug防复发清单.md)记录 BUG-001 和 BUG-002 的适用场景及例外。用 openspec instructions design 和 apply 确认设计与实施均读取新规则。修正复审状态，开发验证通过不代表用户验收。
 
 通过 pnpm exec eslint --stdin --stdin-filename src/FeedbackProbe.vue 向两端分别传入含 globalThis.confirm、window.alert 和 prompt 的 script setup。改动前未命中 no-alert，改动后每端均命中 3 次。现有退出弹窗的局部同名函数通过。两端均通过 pnpm install --offline --frozen-lockfile、lint、format:check、typecheck、test:unit 和启用商品配置的 build，Admin 48 项、Mall 33 项通过。本次仅改规范及静态检查，交互验证沿用 6.1、6.2。回退可单独撤销本次规范和 ESLint 变更，不影响已修复的页面。
+
+### 6.4 商城搜索栏 · BUG-003
+
+本机 Mall 开启商品功能并监听 127.0.0.1:5173。使用已有 Chrome 和 Playwright，通过 NODE_PATH 指向安装 Playwright 的 node_modules，执行 `node scripts/check-mall-search.cjs`。可用 SHOTS 指向已存在的截图目录。脚本只操作本地商城和公开查询，不写入业务数据。
+
+修复前 375、720、768、1280px 共 16 处均测得中心偏差 5px 和输入框描边冲突。修复后增加 320、721px 和插画间距检查，6 个宽度各 3 张 Banner 及商品列表共 24 处通过。检查中心偏差不超过 0.5px、容器聚焦轮廓、按钮 Tab 焦点、页面无水平溢出、首页回车与列表按钮更新查询参数。见[截图与复审](review-v3.md)。未覆盖手机真机和其他浏览器引擎。
+
+Mall 使用 Node 24.22.3、pnpm 11.25.0，执行 pnpm install --offline --frozen-lockfile、pnpm lint、pnpm format:check、pnpm typecheck、pnpm test:unit 和 VITE_PRODUCT_LOCAL=true pnpm build，全部通过，单测 33/33。

@@ -7,13 +7,22 @@
   padding: 5px;
   max-width: 100%;
   width: 340px;
+  &:focus-within {
+    outline: 2px solid #ab380d;
+    outline-offset: 2px;
+  }
   input {
     min-width: 0;
     flex: 1;
+    margin: 0;
+    height: 40px;
     padding: 6px 14px;
     border: 0;
     background: none;
     border-radius: 22px;
+    &:focus-visible {
+      outline: none;
+    }
   }
   button {
     display: grid;
@@ -28,9 +37,18 @@
   button:hover {
     background: #952e06;
   }
+  button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: -4px;
+  }
 }
 .intro .shop-search {
   margin: 24px 0 14px;
+}
+@media (min-width: 721px) {
+  .hero .intro:has(.shop-search) {
+    width: 43%;
+  }
 }
 .shop-link {
   display: inline-flex;
