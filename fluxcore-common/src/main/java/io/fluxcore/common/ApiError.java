@@ -11,6 +11,9 @@ package io.fluxcore.common;
  * @since 2026-12-18
  */
 public enum ApiError {
+    UNAUTHENTICATED("请重新登录"),
+    ACCESS_DENIED("没有访问权限"),
+    DEPENDENCY_UNAVAILABLE("依赖服务暂不可用"),
     INVALID_ARGUMENT("请求参数错误"),
     INTERNAL_ERROR("服务内部错误");
 

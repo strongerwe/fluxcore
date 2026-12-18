@@ -1,0 +1,69 @@
+package io.fluxcore.gateway.admin;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.fluxcore.common.TraceId;
+import io.fluxcore.security.AdminTokens;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.security.oauth2.jwt.Jwt;
+import reactor.core.publisher.Mono;
+
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * 验证网关只向下游转发白名单请求头及准确的认证错误。
+ *
+ * <p>类型：class；源文件：AdminGatewayTest.java</p>
+ * <p>创建时间：2026-12-18 13:22:17</p>
+ *
+ * @author stronger
+ * @version 1.0.0
+ * @since 2026-12-18
+ */
+class AdminGatewayTest {
+    private final AdminTokens tokens = mock(AdminTokens.class);
+    private final ObjectMapper json = new ObjectMapper();
+
+    private MockServerWebExchange exchange() {
+        var request = MockServerHttpRequest.get("/api/admin/me")
+                .header("Authorization", "Bearer example")
+                .header("Cookie", "unexpected")
+                .header("X-Staff-Id", "100")
+                .header("X-Role", "ADMIN")
+                .header("X-Forwarded-For", "192.0.2.1").build();
+        var exchange = MockServerWebExchange.from(request);
+        exchange.getAttributes().put(TraceId.KEY, "m4");
+        return exchange;
+    }
+
+    @Test
+    void forwardsOnlyRequiredHeaders() {
+        var jwt = Jwt.withTokenValue("example").header("alg", "RS256").claim("scope", "admin.access").build();
+        when(tokens.verify("example", "m4")).thenReturn(jwt);
+        new AdminGateway().adminAccess(tokens, json).filter(exchange(), downstream -> {
+            var headers = downstream.getRequest().getHeaders();
+            assertEquals(Set.of("Authorization", "Accept", TraceId.HEADER), headers.keySet());
+            assertEquals("m4", headers.getFirst(TraceId.HEADER));
+            return Mono.empty();
+        }).block();
+    }
+
+    @Test
+    void distinguishesMissingScopeFromUnavailableAuth() throws Exception {
+        var jwt = Jwt.withTokenValue("example").header("alg", "RS256").claim("scope", "openid").build();
+        when(tokens.verify("example", "m4")).thenReturn(jwt).thenThrow(AdminTokens.unavailable());
+        for (int expected : new int[]{403, 503}) {
+            var test = exchange();
+            new AdminGateway().adminAccess(tokens, json).filter(test, ignored -> fail("不应转发")).block();
+            assertEquals(expected, test.getResponse().getStatusCode().value());
+            var body = json.readTree(test.getResponse().getBodyAsString().block());
+            assertEquals("m4", body.get("traceId").textValue());
+            assertEquals(expected == 403 ? "ACCESS_DENIED" : "DEPENDENCY_UNAVAILABLE", body.get("code").textValue());
+            assertTrue(body.get("data").isNull());
+        }
+    }
+}

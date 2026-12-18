@@ -1,0 +1,66 @@
+package io.fluxcore.user.api.admin;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.fluxcore.common.ApiResponse;
+import io.fluxcore.common.TraceId;
+import io.fluxcore.security.AdminFailure;
+import io.fluxcore.security.AdminTokens;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+
+import java.util.Collections;
+
+/**
+ * 隔离员工Bearer令牌与内部服务身份并校验本人读取权限。
+ *
+ * <p>类型：class；源文件：AdminSecurity.java</p>
+ * <p>创建时间：2026-12-18 13:20:13</p>
+ *
+ * @author stronger
+ * @version 1.0.0
+ * @since 2026-12-18
+ */
+@Configuration(proxyBeanMethods = false)
+@Profile("staff-local")
+class AdminSecurity {
+    @Bean
+    @Order(1)
+    SecurityFilterChain adminChain(HttpSecurity http, AdminAuthentication authentication, ObjectMapper json)
+            throws Exception {
+        var bearer = new DefaultBearerTokenResolver();
+        AuthenticationEntryPoint errors = (request, response, error) -> {
+            var failure = AdminFailure.from(error, request.getHeader("Authorization") != null);
+            response.setStatus(failure.status());
+            response.setContentType("application/json");
+            response.setHeader("Cache-Control", "no-store");
+            if (failure.challenge() != null) {
+                response.setHeader("WWW-Authenticate", failure.challenge());
+            }
+            json.writeValue(response.getOutputStream(),
+                    ApiResponse.failure(failure.error(), (String) request.getAttribute(TraceId.KEY)));
+        };
+        return http.securityMatcher("/api/admin/me")
+                .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(cache -> cache.disable())
+                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/admin/me")
+                        .hasAuthority("self:read").anyRequest().denyAll())
+                .exceptionHandling(config -> config.authenticationEntryPoint(errors))
+                .oauth2ResourceServer(server -> server.authenticationManagerResolver(request -> authentication)
+                        .authenticationEntryPoint(errors)
+                        .bearerTokenResolver(request -> {
+                            if (!request.isSecure() || Collections.list(request.getHeaders("Authorization")).size() > 1) {
+                                throw AdminTokens.invalid();
+                            }
+                            return bearer.resolve(request);
+                        }))
+                .build();
+    }
+}

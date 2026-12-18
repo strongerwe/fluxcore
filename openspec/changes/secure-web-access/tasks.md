@@ -12,7 +12,7 @@
 
 ## 3. Gateway 与 User M4
 
-- [ ] 3.1 Gateway、User AC-001、003、011、012 显式路由、独立验签、内省、本人权限、TraceId 及绕过网关拒绝测试
+- [x] 3.1 Gateway、User AC-001、003、011、012 显式路由、独立验签、内省、本人权限、TraceId 及绕过网关拒绝测试
 
 ## 4. Admin M5
 

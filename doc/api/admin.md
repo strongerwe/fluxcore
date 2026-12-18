@@ -1,6 +1,6 @@
 # Admin API 设计 · 员工身份与人员权限
 
-**M1 评审稿，尚未实现。** 先读[双端边界规范](README.md)。本页是首版后台业务接口的人工评审入口，[OpenAPI 3.0.3 文件](admin.openapi.yaml)可供接口工具导入。商城接口、商品管理与订单管理另行设计。
+**M4 进度**　已在联调配置下验证本人查询，见 [M4 报告](../../openspec/changes/secure-web-access/m4-verification.md)。其余 5 项人员操作待 M6 实施。 先读[双端边界规范](README.md)。本页是首版后台业务接口的人工评审入口，[OpenAPI 3.0.3 文件](admin.openapi.yaml)可供接口工具导入。商城接口、商品管理与订单管理另行设计。
 
 ## 1. 调用关系
 

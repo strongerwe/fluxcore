@@ -21,6 +21,12 @@ public interface StaffCredentialMapper {
     Map<String, Object> credentials(String login);
 
     @Select("""
+            SELECT login, display_name AS displayName, role_code AS roleCode
+            FROM staff_account WHERE id = #{id} AND enabled = 1 AND session_version = #{version}
+            """)
+    Map<String, String> currentStaff(long id, long version);
+
+    @Select("""
             SELECT EXISTS(SELECT 1 FROM staff_account
                           WHERE id = #{id} AND enabled = 1 AND session_version = #{version})
             """)
