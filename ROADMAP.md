@@ -12,14 +12,14 @@
 
 ## Day 1（2–3 小时）
 - [x] 建立 GitHub 仓库 `strongerwe/fluxcore`。
-- [ ] 在根目录初始化 OpenSpec 并配置 Codex。
-- [ ] 创建 `initialize-project`，明确需求、设计、任务和验收标准。
-- [ ] 校验版本矩阵，记录官方依据和最小构建结果。
-- [ ] 完成提案与版本评审，确认后开始编码。
-- [ ] 创建 Maven 父工程与服务骨架、健康接口。
-- [ ] Compose 配置 MySQL、Redis、Nacos、RocketMQ、ES；分批启动。
-- [ ] 基础响应、异常、日志、消息信封；不做完整 Starter。
-- [ ] 构建、健康检查、记录失败项；验收后归档 OpenSpec 变更并按授权提交。
+- [x] 在根目录初始化 OpenSpec 并配置 Codex。
+- [x] 创建 `initialize-project`，明确需求、设计、任务和验收标准。
+- [x] 校验版本矩阵，记录官方依据和最小构建结果。
+- [x] 完成提案与版本评审，确认后开始编码。
+- [x] 创建 Maven 父工程与服务骨架、健康接口。
+- [x] Compose 配置 MySQL、Redis、Nacos、RocketMQ、ES；分批启动。
+- [x] 基础响应、异常、日志、消息信封；不做完整 Starter。
+- [x] 构建、健康检查、记录失败项；验收后归档 OpenSpec 变更并按授权提交。
 
 ## 学习实验
 每个实验记录假设、环境、故障注入、指标、方案、源码入口、结果、局限。重点：RocketMQ CommitLog/ConsumeQueue/回查/重试；Redis Lua、锁续期与失效；Sentinel 限流与熔断；ES Lucene/倒排/Refresh/Merge；HTTP 代理、连接池及虚拟线程；Spring Security 过滤器链。
