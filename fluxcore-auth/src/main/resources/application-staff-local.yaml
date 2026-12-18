@@ -1,0 +1,22 @@
+server:
+  address: 127.0.0.1
+  ssl:
+    enabled: true
+    key-store: ${FLUXCORE_AUTH_KEYSTORE}
+    key-store-type: PKCS12
+    key-store-password: ${FLUXCORE_AUTH_KEYSTORE_PASSWORD}
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: __Host-FCAUTH
+        path: /
+        http-only: true
+        secure: true
+        same-site: lax
+spring:
+  config:
+    import: file:${FLUXCORE_AUTH_SETTINGS}
+  mvc:
+    log-request-details: false

@@ -73,9 +73,10 @@ class LocalStaffTest {
         String check = "/internal/staff/session-check";
         String auth = "/internal/staff/authenticate";
         for (String credential : new String[]{"Bearer invalid", "Basic YTpi", ""}) {
-            int status = mvc.perform(post(check).secure(true).header("Authorization", credential)
-                    .contentType("application/json").content("{}")).andReturn().getResponse().getStatus();
-            assertEquals(401, status);
+            var rejected = mvc.perform(post(check).secure(true).header("Authorization", credential)
+                    .contentType("application/json").content("{}")).andReturn().getResponse();
+            assertEquals(401, rejected.getStatus());
+            assertNotNull(rejected.getHeader("WWW-Authenticate"));
         }
         var login = Map.of("login", "local_admin", "password", Files.readString(dir.resolve("local-admin.password")).strip());
         var response = mvc.perform(post(auth).secure(true).header("Authorization", basic)

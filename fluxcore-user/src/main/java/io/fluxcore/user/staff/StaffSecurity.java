@@ -50,7 +50,10 @@ class StaffSecurity {
                             return new org.springframework.security.authorization.AuthorizationDecision(service);
                         })
                         .anyRequest().denyAll())
-                .httpBasic(basic -> basic.authenticationEntryPoint((request, response, error) -> response.setStatus(401)))
+                .httpBasic(basic -> basic.authenticationEntryPoint((request, response, error) -> {
+                    response.setHeader("WWW-Authenticate", "Basic realm=\"internal\"");
+                    response.setStatus(401);
+                }))
                 .build();
     }
 }
