@@ -1,6 +1,6 @@
 # User 人员权限数据库详细设计
 
-**v3.2 已确认**　[确认记录](design-confirmation.md) · [总体设计](../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md) · [Admin 契约](../../../doc/api/admin.md)
+**v3.2 已确认**　[确认记录](design-confirmation.md) · [总体设计](../../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md) · [Admin 契约](../../../../doc/api/admin.md)
 
 首版建议只建两张表。每名员工在 `staff_account` 中只有一个当前角色，`staff_audit` 记录每次已提交的人员变更。两个版本号解决不同问题，角色调整后原令牌按新权限继续使用，停用后原令牌永久失效。仅适用于已确认的隔离本机环境。
 
@@ -69,7 +69,7 @@ login、role_code、action、trace_id 建议采用区分大小写且不忽略尾
 | 内部认证 | 按 login 读取 id、password_hash、enabled、session_version | 仅 Auth 可调用，成功只返回 sub 与 sessionVersion。未知账号走等成本模拟验证，统一失败提示 |
 | 内部会话检查 | 按 id 查询 enabled、session_version | 比对原版本，禁止把旧会话升级到新版本 |
 | GET /api/admin/me | 账号状态与版本校验后返回 id、login、displayName、role、permissions | 两角色有 self:read。权限点按当前角色推导 |
-| GET /api/admin/staff | 只查 [Staff 的八个公开字段](../../../doc/api/admin.md)，不查密码及会话版本 | 两角色有 staff:read，含停用账号 |
+| GET /api/admin/staff | 只查 [Staff 的八个公开字段](../../../../doc/api/admin.md)，不查密码及会话版本 | 两角色有 staff:read，含停用账号 |
 | POST /api/admin/staff | 创建账号和 CREATE 审计 | 仅 ADMIN 有 staff:create |
 | PUT profile、role、status | 每个入口只修改一个业务字段和相应版本、时间、审计 | ADMIN 分别需要 staff:edit、staff:role、staff:status，禁止自降级、自停用 |
 
@@ -85,7 +85,7 @@ login、role_code、action、trace_id 建议采用区分大小写且不忽略尾
 4. **落库**　更新按主键和旧 row_version 同时匹配，实际变更必须影响一行，版本仅递增一次。零行时回滚并核实冲突，禁止盲目覆盖。创建由唯一键仲裁，仅登录名键冲突映射为 409 LOGIN_EXISTS。审计必须在同一事务成功追加，提交成功后才返回事务中的人员结果。
 5. **异常**　审计失败整体回滚并返回 500。死锁或锁等待超时显式回滚整个事务，按暂时不可用返回 503，禁止自动重放。MySQL 默认锁等待超时可能仅回滚当前语句，见 [InnoDB 错误处理](https://dev.mysql.com/doc/refman/8.4/en/innodb-error-handling.html)。提交时连接中断可能结果未知，按登录名或目标重新查状态并用 TraceId 核对审计，不把断线视为已回滚。
 
-**并发演练**　A、B 都是管理员。A 先锁定两行并停用 B，B 等待后取得锁，发现自己已停用，返回 401。若 A 仅降级 B，B 的写入返回 403。保留至少一名可用管理员的条件是引导成功、禁止自锁、无删除入口、所有写入都遵守同一锁序。Auth 注销对已通过内省的在途操作保留[总体设计第 6 节](../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md)的边界。
+**并发演练**　A、B 都是管理员。A 先锁定两行并停用 B，B 等待后取得锁，发现自己已停用，返回 401。若 A 仅降级 B，B 的写入返回 403。保留至少一名可用管理员的条件是引导成功、禁止自锁、无删除入口、所有写入都遵守同一锁序。Auth 注销对已通过内省的在途操作保留[总体设计第 6 节](../../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md)的边界。
 
 ## 5. 查询与索引
 
@@ -145,4 +145,4 @@ login、role_code、action、trace_id 建议采用区分大小写且不忽略尾
 
 ### 角色扩展边界
 
-首版不增加角色关联表。需要第三种角色或多角色时，先评审 Admin 枚举兼容、权限叠加规则和数据范围，再按[总体设计第 4 节](../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md)迁移。回填时保持 role_code 为唯一授权来源，冻结角色写入后对照新旧权限全集。差异清零、撤权与回退演练通过后才能切换。多角色生效后无法无损写回单枚举，启用前必须确定恢复方案。
+首版不增加角色关联表。需要第三种角色或多角色时，先评审 Admin 枚举兼容、权限叠加规则和数据范围，再按[总体设计第 4 节](../../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md)迁移。回填时保持 role_code 为唯一授权来源，冻结角色写入后对照新旧权限全集。差异清零、撤权与回退演练通过后才能切换。多角色生效后无法无损写回单枚举，启用前必须确定恢复方案。

@@ -1,6 +1,6 @@
 # User 人员权限数据库详细设计
 
-**M1 · v3.1 配套评审稿**　[总体设计第 6 节](FluxCore-认证中心与用户权限体系总体设计方案.md) · [Admin 契约](api/admin.md) · [OpenSpec v2 对照稿](../openspec/changes/secure-web-access/database-design.md)
+**M1 · v3.1 配套评审稿**　[总体设计第 6 节](FluxCore-认证中心与用户权限体系总体设计方案.md) · [Admin 契约](api/admin.md) · [OpenSpec v2 对照稿](../openspec/changes/archive/2026-12-18-secure-web-access/database-design.md)
 
 首版建议只建两张表。每名员工在 `staff_account` 中只有一个当前角色，`staff_audit` 记录每次已提交的人员变更。两个版本号解决不同问题，角色调整后原令牌按新权限继续使用，停用后原令牌永久失效。本文不授权建库或迁移。
 

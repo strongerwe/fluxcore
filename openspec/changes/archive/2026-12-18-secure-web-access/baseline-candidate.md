@@ -25,9 +25,9 @@
 | [design.md](design.md) | 替换旧 HTTP 发行方。员工主体为 `staff:<id>`，客户端 fluxcore-admin-web，受众 fluxcore-admin-api，业务范围 admin.access。所有令牌仅在前端内存使用。退出按同一登录会话撤销全部关联授权 |
 | [specs/admin-access/spec.md](specs/admin-access/spec.md) | 修订 AC-001 至 AC-012，尤其 AC-006 由三类扩为四类写入。追加 AC-013、AC-014，见下表 |
 | [database-design.md](database-design.md) | 增加 display_name、EDIT_PROFILE、引导操作者可空约束及索引。密码验证后用新事务复查，禁止沿用旧快照。补充审计版本连续性验证 |
-| [Admin OpenAPI](../../../doc/api/admin.openapi.yaml) | 当前候选契约包含六个操作。正十进制字符串 ID 上限 9223372036854775807，rowVersion 上限 9007199254740991。保留四个写入入口的独立字段白名单 |
+| [Admin OpenAPI](../../../../doc/api/admin.openapi.yaml) | 当前候选契约包含六个操作。正十进制字符串 ID 上限 9223372036854775807，rowVersion 上限 9007199254740991。保留四个写入入口的独立字段白名单 |
 
-详细依据为[总体设计](../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md)、[双端规范](../../../doc/api/README.md)、[Admin 接口](../../../doc/api/admin.md)及[数据库专项评审](../../../doc/FluxCore-User人员权限数据库详细设计.md)。v2 保留作对照，确认后先核对差异再统一版本。发生新增范围或冲突时不直接套用旧设计。
+详细依据为[总体设计](../../../../doc/FluxCore-认证中心与用户权限体系总体设计方案.md)、[双端规范](../../../../doc/api/README.md)、[Admin 接口](../../../../doc/api/admin.md)及[数据库专项评审](../../../../doc/FluxCore-User人员权限数据库详细设计.md)。v2 保留作对照，确认后先核对差异再统一版本。发生新增范围或冲突时不直接套用旧设计。
 
 ## 3. 验收对照表
 

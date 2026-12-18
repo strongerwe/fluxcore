@@ -1,6 +1,6 @@
 # Admin API 设计 · 员工身份与人员权限
 
-**M6.2 进度**　已在联调配置下验证本人查询，见 [M4 报告](../../openspec/changes/secure-web-access/m4-verification.md)。其余 5 项人员接口已完成[真实会话与数据库验证](../../openspec/changes/secure-web-access/m6.1-verification.md)，Admin 页面已完成[双会话验收](../../openspec/changes/secure-web-access/m6.2-verification.md)。先读[双端边界规范](README.md)。本页是首版后台业务接口的人工评审入口，[OpenAPI 3.0.3 文件](admin.openapi.yaml)可供接口工具导入。商城接口、商品管理与订单管理另行设计。
+**M6.2 进度**　已在联调配置下验证本人查询，见 [M4 报告](../../openspec/changes/archive/2026-12-18-secure-web-access/m4-verification.md)。其余 5 项人员接口已完成[真实会话与数据库验证](../../openspec/changes/archive/2026-12-18-secure-web-access/m6.1-verification.md)，Admin 页面已完成[双会话验收](../../openspec/changes/archive/2026-12-18-secure-web-access/m6.2-verification.md)。先读[双端边界规范](README.md)。本页是首版后台业务接口的人工评审入口，[OpenAPI 3.0.3 文件](admin.openapi.yaml)可供接口工具导入。商城接口、商品管理与订单管理另行设计。
 
 ## 1. 调用关系
 

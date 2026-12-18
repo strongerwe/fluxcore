@@ -4,9 +4,9 @@
 
 ## 设计落点
 
-- [Gateway](../../../fluxcore-gateway/src/main/java/io/fluxcore/gateway/admin/AdminGateway.java) 只登记本人查询。按原始路径和方法匹配，重建转发请求头，仅传入 Bearer、TraceId 与 JSON 接收类型。清除响应 Cookie。验签和公钥加载在 boundedElastic 调度器上执行。
-- [后台校验适配器](../../../adapters/admin-security/src/main/java/io/fluxcore/security/AdminTokens.java)仅由 Gateway、User 编译，两个服务分别加载公钥、验签和判定身份。限定 RS256、at+jwt、固定发行方、单一后台受众、后台客户端、员工主体、时间、会话版本及 admin.access。公钥按 kid 缓存 5 分钟，刷新间隔至少 1 秒。未缓存人员权限或内省成功结果。参照 [RFC 9068 第 4 节](https://www.rfc-editor.org/rfc/rfc9068.html#section-4)。
-- [User 认证](../../../fluxcore-user/src/main/java/io/fluxcore/user/api/admin/AdminAuthentication.java)用独立服务身份在每次请求中调用 Auth 内省。核对 active、sub、client_id、aud 和 exp，再以员工 ID、启用状态和 session_version 查询主库，实时推导角色权限。参照 [RFC 7662 第 2.2 节](https://www.rfc-editor.org/rfc/rfc7662.html#section-2.2)。[本人接口](../../../fluxcore-user/src/main/java/io/fluxcore/user/api/admin/AdminMeController.java)仅返回 id、login、displayName、role 和 permissions。
+- [Gateway](../../../../fluxcore-gateway/src/main/java/io/fluxcore/gateway/admin/AdminGateway.java) 只登记本人查询。按原始路径和方法匹配，重建转发请求头，仅传入 Bearer、TraceId 与 JSON 接收类型。清除响应 Cookie。验签和公钥加载在 boundedElastic 调度器上执行。
+- [后台校验适配器](../../../../adapters/admin-security/src/main/java/io/fluxcore/security/AdminTokens.java)仅由 Gateway、User 编译，两个服务分别加载公钥、验签和判定身份。限定 RS256、at+jwt、固定发行方、单一后台受众、后台客户端、员工主体、时间、会话版本及 admin.access。公钥按 kid 缓存 5 分钟，刷新间隔至少 1 秒。未缓存人员权限或内省成功结果。参照 [RFC 9068 第 4 节](https://www.rfc-editor.org/rfc/rfc9068.html#section-4)。
+- [User 认证](../../../../fluxcore-user/src/main/java/io/fluxcore/user/api/admin/AdminAuthentication.java)用独立服务身份在每次请求中调用 Auth 内省。核对 active、sub、client_id、aud 和 exp，再以员工 ID、启用状态和 session_version 查询主库，实时推导角色权限。参照 [RFC 7662 第 2.2 节](https://www.rfc-editor.org/rfc/rfc7662.html#section-2.2)。[本人接口](../../../../fluxcore-user/src/main/java/io/fluxcore/user/api/admin/AdminMeController.java)仅返回 id、login、displayName、role 和 permissions。
 - 首次离线构建发现 Spring Security JOSE 默认选择 9.37.4，本机未缓存。已将 Nimbus JOSE JWT 版本在项目 BOM 中对齐到 M3 授权服务器的 9.47，复查三个应用的打包依赖一致。
 
 ## 复验环境
@@ -27,7 +27,7 @@ IDEA 依次启动 UserApplication、AuthApplication、GatewayApplication。三�
 | 通过 IDEA 恢复 Auth | 旧令牌两条路径均为 401，重新登录后均为 200，注销后再次为 401 |
 | 请求追踪 | 样本 m4-c18fa91985df1d5a 同时出现在 Gateway、User 和 Auth 内省日志，响应头和响应体一致。本人结果均含 no-store |
 
-[临时签名密钥测试](../../../fluxcore-gateway/src/test/java/io/fluxcore/security/AdminTokensTest.java)覆盖错误发行方、跨端受众、双受众、客户端、主体和时效。[网关测试](../../../fluxcore-gateway/src/test/java/io/fluxcore/gateway/admin/AdminGatewayTest.java)和 [User 测试](../../../fluxcore-user/src/test/java/io/fluxcore/user/api/admin/AdminAuthenticationTest.java)覆盖缺少 scope 返回 403、内省错误和角色变化。首版 Auth 仅登记 Admin，缺 scope 与商城身份使用受控测试输入，未签发真实商城令牌。真实员工状态变更、人员写入期间内省中断和浏览器跨端行为尚待后续验收。
+[临时签名密钥测试](../../../../fluxcore-gateway/src/test/java/io/fluxcore/security/AdminTokensTest.java)覆盖错误发行方、跨端受众、双受众、客户端、主体和时效。[网关测试](../../../../fluxcore-gateway/src/test/java/io/fluxcore/gateway/admin/AdminGatewayTest.java)和 [User 测试](../../../../fluxcore-user/src/test/java/io/fluxcore/user/api/admin/AdminAuthenticationTest.java)覆盖缺少 scope 返回 403、内省错误和角色变化。首版 Auth 仅登记 Admin，缺 scope 与商城身份使用受控测试输入，未签发真实商城令牌。真实员工状态变更、人员写入期间内省中断和浏览器跨端行为尚待后续验收。
 
 回退时先关闭网关联调入口，再恢复兼容版本。默认配置下核验健康检查，保留人员库及审计。联调密钥、证书与真实令牌均不入库。
 

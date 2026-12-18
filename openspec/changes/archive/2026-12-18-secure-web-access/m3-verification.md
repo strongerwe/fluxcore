@@ -4,7 +4,7 @@
 
 ## 运行方式
 
-IDEA 的 UserApplication 和 AuthApplication 依次以 `staff-local` 启动，仅绑定回环。User 的参数见 [M2 记录](m2-verification.md)。IDEA 本次启动覆盖不会永久修改默认配置。Auth 的配置入口是 [application-staff-local.yaml](../../../fluxcore-auth/src/main/resources/application-staff-local.yaml)。
+IDEA 的 UserApplication 和 AuthApplication 依次以 `staff-local` 启动，仅绑定回环。User 的参数见 [M2 记录](m2-verification.md)。IDEA 本次启动覆盖不会永久修改默认配置。Auth 的配置入口是 [application-staff-local.yaml](../../../../fluxcore-auth/src/main/resources/application-staff-local.yaml)。
 
 | 配置 | 用途 |
 | --- | --- |
@@ -15,15 +15,15 @@ IDEA 的 UserApplication 和 AuthApplication 依次以 `staff-local` 启动，�
 
 ## 关键约束和证据
 
-- Boot 3.5.11 BOM 实际解析 Spring Authorization Server 1.5.6。使用 [Spring 的公开客户端与 PKCE 机制](https://docs.spring.io/spring-authorization-server/reference/guides/how-to-pkce.html)，再在 [协议入口](../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/ProtocolGuard.java) 严格校验 5174 回调、S256、state 和 nonce。OIDC 发现仅公布本轮启用的授权方式。
-- [授权记录](../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/StaffGrants.java)以登录会话对象区分设备，同一授权码串行兑换。访问令牌签名密钥与授权记录仅在实例内有效。会话最长 8 小时、空闲 30 分钟，内省不续期。授权码 60 秒，访问令牌 600 秒。初版在内存中查找令牌，每分钟清理过期记录，未做分布式存储和容量压测。
-- [登录校验](../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/StaffLogin.java)使用进程内 10 分钟固定窗口，同一来源和登录名连续 5 次失败后限速，来源总量每窗口 100 次，计数表限制 4096 项。窗口边界会清零。联调仅用本机地址，多个本地客户端共享来源上限。
+- Boot 3.5.11 BOM 实际解析 Spring Authorization Server 1.5.6。使用 [Spring 的公开客户端与 PKCE 机制](https://docs.spring.io/spring-authorization-server/reference/guides/how-to-pkce.html)，再在 [协议入口](../../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/ProtocolGuard.java) 严格校验 5174 回调、S256、state 和 nonce。OIDC 发现仅公布本轮启用的授权方式。
+- [授权记录](../../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/StaffGrants.java)以登录会话对象区分设备，同一授权码串行兑换。访问令牌签名密钥与授权记录仅在实例内有效。会话最长 8 小时、空闲 30 分钟，内省不续期。授权码 60 秒，访问令牌 600 秒。初版在内存中查找令牌，每分钟清理过期记录，未做分布式存储和容量压测。
+- [登录校验](../../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/StaffLogin.java)使用进程内 10 分钟固定窗口，同一来源和登录名连续 5 次失败后限速，来源总量每窗口 100 次，计数表限制 4096 项。窗口边界会清零。联调仅用本机地址，多个本地客户端共享来源上限。
 - User 的服务身份认证失败返回 Basic 挑战，员工凭据错误不带服务挑战。Auth 区分服务不可用与员工登录失败，避免用服务错误消耗账号失败次数。
 - 首轮失败发现同一登录被两次调用、部分换码错误缺少跨域头。改为单一 ProviderManager，协议检查置于跨域过滤后。复测包含五次失败后第六次限速及旧码错误响应的来源头。
 
 ## 验证结果
 
-JDK 25.0.2，Maven 离线联合 verify，Common 4、Auth 15、User 6，共 25 项，失败 0、错误 0、跳过 0。核心测试见 [AuthFlowTest](../../../fluxcore-auth/src/test/java/io/fluxcore/auth/staff/AuthFlowTest.java) 与 [StaffSessionTest](../../../fluxcore-auth/src/test/java/io/fluxcore/auth/staff/StaffSessionTest.java)。
+JDK 25.0.2，Maven 离线联合 verify，Common 4、Auth 15、User 6，共 25 项，失败 0、错误 0、跳过 0。核心测试见 [AuthFlowTest](../../../../fluxcore-auth/src/test/java/io/fluxcore/auth/staff/AuthFlowTest.java) 与 [StaffSessionTest](../../../../fluxcore-auth/src/test/java/io/fluxcore/auth/staff/StaffSessionTest.java)。
 
 | 场景 | 方法与结果 |
 | --- | --- |
