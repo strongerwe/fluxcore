@@ -30,11 +30,22 @@
 
 **5. 区分服务就绪与外部依赖可用。** [启动检查脚本](scripts/check-services.py)验证应用可独立启动，并模拟端口冲突。第二个实例退出后，原网关仍返回 UP。另行检查 ES 时匿名请求返回 401，认证请求返回 200 且集群为 green。后续故障排查应分别记录应用状态、认证结果和业务请求结果。
 
+### IDEA 后端调试验证
+
+2026-12-18 提前完成 Day 2 的开发环境验证。在 IDEA 中以 Debug 模式分别启动两个 Spring Boot 配置，启动日志均显示 Java 25.0.2。向各自的 `/actuator/health` 发送带 `X-Trace-Id` 的 GET 请求，在过滤器日志行设置仅暂停当前线程的一次性断点。
+
+| IDEA 配置 | 端口 | 断点与栈顶方法 | 局部变量 id |
+| --- | ---: | --- | --- |
+| GatewayApplication | 18080 | [GatewayTraceFilter.filter](fluxcore-gateway/src/main/java/io/fluxcore/gateway/GatewayTraceFilter.java#L40) | `idea-day1-gateway` |
+| AuthApplication | 18081 | [MvcTraceFilter.doFilterInternal](adapters/mvc/src/main/java/io/fluxcore/mvc/MvcTraceFilter.java#L47) | `idea-day1-auth` |
+
+两次均观察到目标线程暂停，另一个服务保持运行。恢复后原请求完成，后续请求使用新的标识。两个服务各验证断点前、断点命中并恢复、恢复后三次请求，合计 6 次均返回 HTTP 200 和 `{"status":"UP"}`，响应头仅有一个追踪标识，与请求及日志一致。共享 MVC 源码断点生效，临时断点已清除。本次为分别直连两个服务，未验证网关转发或真实认证。
+
 ### 2026-12-19 · Day 2 建议待办
 
 Day 1 验收范围内无未完成项。以下顺序依据[第一周路线图](ROADMAP.md)拟定，待评审后实施。
 
-- [ ] **优先验证 IDEA 开发环境。** 用 JDK 25 导入 Maven 工程，检查共享适配源码是否被正确识别。分别启动 Gateway 和一个 MVC 应用，验证健康端点及断点调试。
+- [x] **验证 IDEA 开发环境（12 月 18 日提前完成）。** 用 JDK 25 导入 Maven 工程，检查共享适配源码是否被正确识别。分别启动 Gateway 和一个 MVC 应用，验证健康端点及断点调试。
 - [ ] **准备认证授权变更提案。** 明确认证中心、网关、资源服务的职责，设计授权码 + PKCE 流程。验收场景至少覆盖合法访问、无令牌返回 401、权限不足返回 403。
 - [ ] **规划真实调用链验证。** 选定一个受保护的测试资源，明确网关路由、下游 TraceId 透传及 Nacos 注册发现的验证方式，保留现有独立启动能力。
 - [ ] **梳理基础交易模型。** 列出订单、库存、支付各自拥有的数据、状态与事件边界。把 RocketMQ 版本对比和消费幂等实验纳入后续消息变更，不与认证实现混在同一提案中。

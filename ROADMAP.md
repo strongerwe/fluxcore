@@ -24,7 +24,7 @@
 
 ## Day 2 建议安排（约 4 小时）
 
-2026-12-18 已提前完成表中第 2 至 4 项，见[双前端验收报告](openspec/changes/archive/2026-12-18-initialize-web-apps/review.md)。IDEA 调试、认证与领域设计仍待验证。
+2026-12-18 已提前完成表中第 1 至 4 项，见 [IDEA 调试记录](Daily-Work-Report.md#idea-后端调试验证)和[双前端验收报告](openspec/changes/archive/2026-12-18-initialize-web-apps/review.md)。认证提案、真实网关路由和交易领域草图待完成。
 
 | 时间 | 工作 | 完成依据 |
 | --- | --- | --- |
