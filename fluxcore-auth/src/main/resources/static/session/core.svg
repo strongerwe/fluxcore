@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 380" fill="none">
+  <defs>
+    <linearGradient id="edge">
+      <stop stop-color="#0b806e"/><stop offset=".46" stop-color="#32c2a8"/>
+      <stop offset=".5" stop-color="#8affe1"/><stop offset=".54" stop-color="#0fae96"/><stop offset="1" stop-color="#045553"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".75" y2="1">
+      <stop stop-color="#6ef7d2"/><stop offset=".55" stop-color="#14c0a4"/><stop offset="1" stop-color="#058775"/>
+    </linearGradient>
+    <linearGradient id="base" x2="1" y2="1">
+      <stop stop-color="#0e7168"/><stop offset="1" stop-color="#032d36"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#3fffd2" stop-opacity=".76"/><stop offset="1" stop-color="#23ffd6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="84" height="48" patternUnits="userSpaceOnUse">
+      <path d="M0 0 84 48M84 0 0 48" stroke="#a0f8e0" stroke-opacity=".14" stroke-width=".7"/>
+    </pattern>
+    <filter id="blur" x="-60%" y="-80%" width="220%" height="260%"><feGaussianBlur stdDeviation="6"/></filter>
+    <path id="face" d="M-126-8-15-71Q0-79 15-71L126-8Q140 0 126 8L15 71Q0 79-15 71L-126 8Q-140 0-126-8Z"/>
+    <g id="side">
+      <path d="M-133 0V16Q-133 20-126 24L-15 87Q0 95 15 87L126 24Q133 20 133 16V0" fill="url(#edge)" stroke="#66e6c6" stroke-width=".7"/>
+      <path d="M-124 17-15 79Q0 87 15 79L124 17" stroke="#caffef" opacity=".45"/>
+    </g>
+    <g id="layer">
+      <use href="#side" opacity=".7"/>
+      <use href="#face" fill="url(#base)" stroke="#8fffdf"/>
+      <use href="#face" transform="scale(.92)" fill="url(#light)" stroke="#50efd3" stroke-opacity=".4"/>
+      <path d="m-88 34 20 11m6 4 5 3" stroke="#aaffec" stroke-linecap="round" stroke-width="3"/>
+    </g>
+    <g id="node">
+      <ellipse rx="13" ry="8" fill="#0b4845" stroke="#47dabc"/>
+      <ellipse rx="6" ry="3.5" fill="#baffec"/>
+      <circle r="9" fill="#60ffce" filter="url(#blur)"/>
+    </g>
+  </defs>
+  <path fill="url(#grid)" d="M0 0h500v380H0z"/>
+  <g stroke="#60e9cd" stroke-opacity=".65">
+    <path d="m-12 280 95-54h68l134-77M375 220l54 31v37l88 50M0 120l69 39h78l102 58M510 69l-75 43h-52l-81 46M328 180l61-35 111 64M217 241l-112 64v28l-66 38M288 260v57l74 42"/>
+    <path d="m250 290-156-89V94M250 290l156-89V64M250 104v-64" stroke-dasharray="3 5"/>
+  </g>
+  <use href="#node" x="69" y="159"/><use href="#node" x="429" y="251"/>
+  <use href="#node" x="105" y="305"/><use href="#node" x="383" y="112"/>
+  <g transform="translate(250 144)">
+    <ellipse cy="64" rx="201" ry="144" fill="url(#light)" opacity=".55"/>
+    <use href="#layer" y="99"/>
+    <use href="#face" y="80" fill="#41f9c7" opacity=".55" filter="url(#blur)"/>
+    <use href="#layer" y="51"/>
+    <use href="#face" y="32" fill="#41f9c7" opacity=".65" filter="url(#blur)"/>
+    <use href="#side"/>
+    <use href="#face" fill="url(#glass)" stroke="#cefff1" stroke-width="1.5"/>
+    <use href="#face" transform="scale(.93)" stroke="#d4fff3" stroke-opacity=".5"/>
+    <path transform="matrix(3 1.7 -3 1.7 0 -57)" d="M1 13 9 2h24l-8 11zm0 14 8-11h17L14 32H1l4-5z" fill="#edfffa"/>
+  </g>
+</svg>

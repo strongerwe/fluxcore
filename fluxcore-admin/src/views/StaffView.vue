@@ -1,13 +1,29 @@
 <script setup lang="ts">
-import { watch } from "vue";
+import { computed, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { Grid, User, Right } from "@element-plus/icons-vue";
+import {
+  Grid,
+  User,
+  Right,
+  SwitchButton,
+  CircleCheck,
+  Warning,
+  Lock,
+  Loading,
+} from "@element-plus/icons-vue";
 import BrandLogo from "../BrandLogo.vue";
 import { useSession } from "../auth/session";
 
 const session = useSession();
 const router = useRouter(),
   route = useRoute();
+const heading = computed(() => {
+  if (session.busy) return "正在验证身份";
+  if (session.signedOut) return "已退出登录";
+  if (session.pendingLogout) return "退出尚未确认";
+  if (session.active) return "暂时无法访问";
+  return "运营后台";
+});
 watch(
   () => [
     route.path,
@@ -36,13 +52,25 @@ watch(
   <main v-if="!session.profile" class="entry">
     <section>
       <BrandLogo />
-      <h1>{{ session.busy ? "正在验证身份" : "运营后台" }}</h1>
+      <div
+        class="badge"
+        :class="{ warn: session.message && !session.signedOut }"
+        aria-hidden="true"
+      >
+        <Loading v-if="session.busy" class="spin" />
+        <CircleCheck v-else-if="session.signedOut" />
+        <Warning v-else-if="session.message" />
+        <Lock v-else />
+      </div>
+      <h1>{{ heading }}</h1>
       <p role="status">
         {{
-          session.message ||
-          (session.busy
-            ? "请稍候…"
-            : "请使用员工账号登录，账号和密码仅在认证中心填写。")
+          session.busy
+            ? "正在获取你的后台权限，请稍候。"
+            : session.signedOut
+              ? "当前浏览器的会话已结束。你可以关闭此页，或重新登录。"
+              : session.message ||
+                "请使用员工账号登录，账号和密码仅在认证中心填写。"
         }}
       </p>
       <template v-if="!session.busy">
@@ -53,12 +81,19 @@ watch(
         >
           重试退出
         </button>
-        <button v-if="!session.active" class="action" @click="session.login">
+        <button
+          v-if="!session.active"
+          class="action"
+          :class="{ secondary: session.pendingLogout }"
+          @click="session.login"
+        >
           前往认证中心登录 <Right />
         </button>
         <template v-else>
           <button class="action" @click="session.refresh">重新查询</button>
-          <button @click="session.leave">退出登录</button>
+          <button class="exit" @click="session.leave">
+            <SwitchButton aria-hidden="true" />退出登录
+          </button>
         </template>
       </template>
     </section>
@@ -79,7 +114,9 @@ watch(
         <b>{{ session.profile.displayName }}</b><span>{{
           session.profile.role === "ADMIN" ? "管理员" : "只读人员"
         }}</span
-        ><button @click="session.leave">退出登录</button>
+        ><button class="exit" @click="session.leave">
+          <SwitchButton aria-hidden="true" />退出登录
+        </button>
       </header>
       <div class="content">
         <section v-if="session.message" role="alert">
@@ -115,22 +152,99 @@ watch(
   display: grid;
   place-items: center;
   min-height: 100svh;
-  background: #eff7f5;
   padding: 20px;
+  background:
+    radial-gradient(ellipse at 0 0, #def5ed, transparent 54%),
+    radial-gradient(ellipse at 100% 100%, #d8efe9, transparent 56%), #f3f7f7;
   section {
-    width: min(420px, 100%);
-    padding: clamp(20px, 5vw, 44px);
+    width: min(448px, 100%);
+    padding: clamp(24px, 5vw, 44px);
     background: white;
-    border-radius: 20px;
-    box-shadow: 0 14px 44px #103f3910;
+    text-align: center;
+    border-radius: 24px;
+    box-shadow:
+      0 32px 84px -28px #12494536,
+      0 2px 10px #19493e09;
+  }
+  .logo {
+    padding: 0;
+    color: #006759;
+    font-size: 22px;
+  }
+  .badge {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    margin: 42px auto 20px;
+    border-radius: 50%;
+    background: #def6ee;
+    color: #007566;
+    box-shadow: 0 0 0 9px #f2fbf8;
+    svg {
+      width: 36px;
+    }
+    &.warn {
+      color: #ab5813;
+      background: #fff1dc;
+      box-shadow: 0 0 0 9px #fffbf4;
+    }
+  }
+  h1 {
+    font-size: 28px;
+    color: #102f30;
   }
   p {
-    color: #516662;
-    margin: 12px 0;
+    color: #597071;
+    margin: 10px auto;
+    max-width: 310px;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
   }
   button {
     width: 100%;
-    margin-top: 16px;
+    min-height: 50px;
+  }
+  .secondary,
+  .exit {
+    margin-top: 12px;
+    background: white;
+    border: 1px solid #d6e0de;
+    color: #264c47;
+    border-radius: 10px;
+  }
+  .secondary:hover,
+  .exit:hover {
+    background: #eff7f5;
+  }
+}
+.exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border-radius: 9px;
+  font-weight: 500;
+  color: #305752;
+  border: 1px solid #d6e0de;
+  svg {
+    width: 17px;
+  }
+  &:hover {
+    color: #a3372a;
+    background: #fff4f0;
+    border-color: #f5caba;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: turn 1.2s linear infinite;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
   }
 }
 .action {

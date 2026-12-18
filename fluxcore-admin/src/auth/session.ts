@@ -34,6 +34,7 @@ export const useSession = defineStore("admin", () => {
   const message = ref(""),
     busy = ref(false),
     pendingLogout = ref(false),
+    signedOut = ref(false),
     active = ref(false);
   const destination = ref("/");
   const canRead = computed(
@@ -50,7 +51,7 @@ export const useSession = defineStore("admin", () => {
     refreshing = undefined;
     token = subject = "";
     profile.value = undefined;
-    active.value = busy.value = pendingLogout.value = false;
+    active.value = busy.value = pendingLogout.value = signedOut.value = false;
     message.value = reason;
     sessionStorage.removeItem(resumeKey);
     protocol.clearTransactions();
@@ -141,6 +142,7 @@ export const useSession = defineStore("admin", () => {
     ) {
       const success = pathname === "/signed-out" && protocol.confirmed(params);
       reset(success ? "已退出登录" : uncertain);
+      signedOut.value = success;
       pendingLogout.value = !success;
     } else if (pathname === "/auth/callback") {
       await handleCallback(params);
@@ -183,6 +185,7 @@ export const useSession = defineStore("admin", () => {
     active,
     busy,
     message,
+    signedOut,
     pendingLogout,
     destination,
     initialize,

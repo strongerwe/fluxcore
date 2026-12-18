@@ -19,7 +19,7 @@ class StaffSessionTest {
     @Test
     void checksDoNotExtendIdleLifeOrReviveExpiredSession() {
         var now = Instant.EPOCH;
-        var login = new StaffSession("staff:1", 0, now);
+        var login = new StaffSession("staff:1", "test_user", 0, now);
         assertTrue(login.active(now.plusSeconds(1799)));
         login.interact(now.plusSeconds(1800));
         assertFalse(login.active(now.plusSeconds(1800)));
@@ -28,8 +28,8 @@ class StaffSessionTest {
     @Test
     void interactiveLoginHasHardLimitAndSeparateLifetime() {
         var now = Instant.EPOCH;
-        var first = new StaffSession("staff:1", 0, now);
-        var other = new StaffSession("staff:1", 0, now);
+        var first = new StaffSession("staff:1", "test_user", 0, now);
+        var other = new StaffSession("staff:1", "test_user", 0, now);
         first.revoke();
         assertFalse(first.active(now));
         for (int minute = 20; minute < 480; minute += 20) {

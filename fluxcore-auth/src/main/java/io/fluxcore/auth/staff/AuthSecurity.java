@@ -137,12 +137,21 @@ class AuthSecurity {
         saved.setDefaultTargetUrl(ADMIN + "/");
         return http.authenticationManager(new ProviderManager(provider))
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/login", "/actuator/health").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/session/session.css",
+                                "/session/session.js", "/session/core.svg").permitAll()
                         .requestMatchers("/connect/logout").authenticated().anyRequest().denyAll())
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
                 .headers(headers -> headers.contentSecurityPolicy(csp ->
-                        csp.policyDirectives("default-src 'none'; form-action 'self' http://127.0.0.1:5174; frame-ancestors 'none'")))
-                .exceptionHandling(config -> config.authenticationEntryPoint((r, s, e) -> s.setStatus(401)))
+                        csp.policyDirectives("default-src 'none'; style-src 'self'; img-src 'self'; "
+                                + "script-src 'self'; base-uri 'none'; form-action 'self' http://127.0.0.1:5174; frame-ancestors 'none'")))
+                .exceptionHandling(config -> config.authenticationEntryPoint((r, s, e) -> {
+                    if ("/connect/logout".equals(r.getServletPath())) {
+                        failure(s, 401, "登录已过期", "请返回运营后台重新登录。");
+                    } else {
+                        s.setStatus(401);
+                    }
+                }).accessDeniedHandler((r, s, e) -> failure(s, 403, "请求已失效", "请返回运营后台重试。")))
                 .formLogin(form -> form.loginPage("/login")
                         .successHandler((request, response, authentication) -> {
                             request.getSession().setAttribute("staffLogin", authentication.getPrincipal());
@@ -150,14 +159,10 @@ class AuthSecurity {
                         })
                         .failureHandler((request, response, failure) -> {
                             if (failure instanceof LockedException) {
-                                response.setStatus(429);
                                 response.setHeader("Retry-After", "600");
-                                response.setContentType("text/plain;charset=UTF-8");
-                                response.getWriter().write("登录尝试过于频繁（429），请等待 600 秒后从后台重新登录。");
+                                SessionPages.failure(response, 429, "登录尝试过于频繁", "请等待 600 秒后从后台重新登录。");
                             } else if (failure instanceof AuthenticationServiceException) {
-                                response.setStatus(503);
-                                response.setContentType("text/plain;charset=UTF-8");
-                                response.getWriter().write("认证服务暂不可用（503），请稍后从后台重新登录。");
+                                SessionPages.failure(response, 503, "认证服务暂不可用", "请稍后从后台重新登录。");
                             } else {
                                 response.sendRedirect("/login?error");
                             }

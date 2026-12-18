@@ -19,12 +19,14 @@ import java.time.Instant;
  */
 final class StaffSession implements Principal, HttpSessionBindingListener {
     private final String subject;
+    private final String loginName;
     private final long version;
     private final Instant deadline;
     private Instant idleDeadline;
     private boolean revoked;
 
-    StaffSession(String subject, long version, Instant created) {
+    StaffSession(String subject, String loginName, long version, Instant created) {
+        this.loginName = loginName;
         this.subject = subject;
         this.version = version;
         this.deadline = created.plus(Duration.ofHours(8));
@@ -34,6 +36,10 @@ final class StaffSession implements Principal, HttpSessionBindingListener {
     @Override
     public String getName() {
         return subject;
+    }
+
+    String loginName() {
+        return loginName;
     }
 
     long version() {

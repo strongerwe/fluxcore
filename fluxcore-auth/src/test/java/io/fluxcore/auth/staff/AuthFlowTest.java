@@ -146,6 +146,23 @@ class AuthFlowTest {
     }
 
     @Test
+    void sessionPagesUseOnlyLocalResources() throws Exception {
+        try (var browser = browser()) {
+            var login = get(browser, "/login?error", 200);
+            assertTrue(login.body().contains("账号或密码不正确"));
+            assertTrue(login.body().contains("autocomplete=\"current-password\""));
+            assertTrue(login.headers().firstValue("Content-Security-Policy").orElseThrow()
+                    .contains("script-src 'self'"));
+            for (String file : List.of("session.css", "session.js", "core.svg")) {
+                assertTrue(login.body().contains("/session/" + file));
+                assertFalse(get(browser, "/session/" + file, 200).body().isBlank());
+            }
+            get(browser, "/session/other.js", 401);
+            assertTrue(get(browser, "/connect/logout", 401).body().contains("登录已过期"));
+        }
+    }
+
+    @Test
     void sameSessionRevokedOtherDeviceUnaffected() throws Exception {
         try (var first = browser(); var second = browser()) {
             var discovery = json.readTree(get(api, "/.well-known/openid-configuration", 200).body());
@@ -189,7 +206,9 @@ class AuthFlowTest {
             String logout = "/connect/logout?client_id=" + CLIENT + "&post_logout_redirect_uri=" + enc(SIGNED_OUT) + "&state=end";
             get(first, logout.replace("5174", "5173"), 400);
             String page = get(first, logout, 200).body();
-            post(first, "/connect/logout", "challenge=test", 403);
+            assertTrue(page.contains("local_admin"));
+            assertTrue(page.contains("确认退出") && page.contains("取消退出"));
+            assertTrue(post(first, "/connect/logout", "challenge=test", 403).body().contains("请求已失效"));
             var result = post(first, "/connect/logout", "_csrf=" + enc(field(page, "_csrf"))
                     + "&challenge=" + enc(field(page, "challenge")), 302);
             assertEquals(SIGNED_OUT + "?state=end", location(result));

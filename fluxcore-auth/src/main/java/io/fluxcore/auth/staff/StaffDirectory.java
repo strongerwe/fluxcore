@@ -66,7 +66,7 @@ class StaffDirectory implements AutoCloseable {
                 || !version.canConvertToLong() || version.longValue() < 0) {
             throw unavailable();
         }
-        return new StaffSession(subject, version.longValue(), Instant.now());
+        return new StaffSession(subject, login, version.longValue(), Instant.now());
     }
 
     boolean active(StaffSession session) {

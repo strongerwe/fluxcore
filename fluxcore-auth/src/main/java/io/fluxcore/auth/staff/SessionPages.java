@@ -38,18 +38,81 @@ final class SessionPages {
         this.grants = grants;
     }
 
+    private static final String USER_ICON = """
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/>
+            <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+            """;
+
+    private static String page(String title, String content) {
+        return """
+                <!doctype html>
+                <html lang="zh-CN"><head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta name="referrer" content="no-referrer">
+                <title>%s · FluxCore</title>
+                <link rel="stylesheet" href="/session/session.css">
+                <script defer src="/session/session.js"></script>
+                </head><body><main>
+                <aside>
+                  <div class="brand"><svg viewBox="0 0 34 34" aria-hidden="true">
+                    <path d="M1 13 9 2h24l-8 11zm0 14 8-11h17L14 32H1l4-5z"/>
+                  </svg>FluxCore</div>
+                  <img class="art" alt="" src="/session/core.svg">
+                  <div class="platform"><small>FLUXCORE ADMIN</small>运营管理平台</div>
+                </aside>
+                <section>%s</section></main></body></html>
+                """.formatted(title, content);
+    }
+
+    static String notice(String title, String detail) {
+        return page(title, """
+                <div class="symbol warning"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4v-.4"/></svg></div>
+                <h1>%s</h1><p role="alert">%s</p>
+                <a class="primary" href="%s/">返回运营后台</a>
+                """.formatted(HtmlUtils.htmlEscape(title), HtmlUtils.htmlEscape(detail), ADMIN));
+    }
+
+    static void failure(HttpServletResponse response, int status, String title, String detail) throws IOException {
+        response.setStatus(status);
+        response.setContentType("text/html;charset=UTF-8");
+        response.getWriter().write(notice(title, detail));
+    }
+
     @GetMapping(value = "/login", produces = MediaType.TEXT_HTML_VALUE)
     @ResponseBody
     String login(CsrfToken csrf, @RequestParam(required = false) String error) {
-        return """
-                <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>FluxCore 员工登录</title>
-                <h1>FluxCore 员工登录</h1><p role="alert">%s</p>
+        return page("员工登录", """
+                <h1>欢迎回来</h1>
+                <p>请使用员工账号登录运营后台</p>
+                %s
                 <form method="post" action="/login">
-                <input type="hidden" name="_csrf" value="%s">
-                <label>登录名 <input autofocus required maxlength="64" autocomplete="username" name="username"></label>
-                <label>密码 <input required type="password" autocomplete="current-password" name="password"></label>
-                <button>登录</button></form></html>
-                """.formatted(error == null ? "" : "账号或密码不正确，或当前不可用", csrf.getToken());
+                  <input type="hidden" name="_csrf" value="%s">
+                  <label for="username">登录名</label>
+                  <div class="field">%s
+                    <input id="username" autofocus required maxlength="64" autocomplete="username"
+                           autocapitalize="none" spellcheck="false" placeholder="请输入登录名" name="username">
+                  </div>
+                  <label for="password">密码</label>
+                  <div class="field">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/>
+                    <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></svg>
+                    <input id="password" required type="password" autocomplete="current-password"
+                           placeholder="请输入密码" name="password">
+                    <button type="button" class="eye" hidden aria-label="显示密码" aria-pressed="false" aria-controls="password">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/>
+                      <circle cx="12" cy="12" r="3"/><path class="strike" d="M3 3l18 18"/></svg>
+                    </button>
+                  </div>
+                  <button class="primary" type="submit">登录
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+                  </button>
+                </form>
+                <p class="note"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>仅限已授权员工访问</p>
+                """.formatted(error == null ? "" : "<p class='alert' role='alert'>账号或密码不正确，或当前不可用</p>",
+                csrf.getToken(), USER_ICON));
     }
 
     @GetMapping(value = "/connect/logout", produces = MediaType.TEXT_HTML_VALUE)
@@ -61,25 +124,31 @@ final class SessionPages {
         if (!CLIENT.equals(client) || !SIGNED_OUT.equals(redirect) || !state.matches("[A-Za-z0-9._~-]{1,256}")
                 || request.getParameterMap().values().stream().anyMatch(values -> values.length != 1)) {
             response.setStatus(400);
-            return "退出请求无效";
+            return notice("退出请求无效", "请返回运营后台，重新发起退出。");
         }
         var login = (StaffSession) auth.getPrincipal();
         if (!login.active(Instant.now())) {
             response.setStatus(401);
-            return "登录已过期";
+            return notice("登录已过期", "请返回运营后台重新登录。");
         }
         String challenge = UUID.randomUUID().toString();
         var session = request.getSession();
         session.setAttribute("logoutChallenge", challenge);
         session.setAttribute("logoutState", state);
         session.setAttribute("logoutPrincipal", login);
-        return """
-                <!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>退出后台</title>
-                <h1>确认退出账号 %s？</h1><form method="post" action="/connect/logout">
-                <input type="hidden" name="_csrf" value="%s">
-                <input type="hidden" name="challenge" value="%s">
-                <button>确认退出</button></form></html>
-                """.formatted(HtmlUtils.htmlEscape(login.getName()), csrf.getToken(), challenge);
+        return page("退出登录", """
+                <div class="symbol"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg></div>
+                <h1>确认退出账号？</h1>
+                <p>确认后将结束当前浏览器的登录会话。下次访问后台时，需要重新登录。</p>
+                <div class="account">%s 当前账号 <span>%s</span></div>
+                <form method="post" action="/connect/logout">
+                  <input type="hidden" name="_csrf" value="%s">
+                  <input type="hidden" name="challenge" value="%s">
+                  <button class="primary" type="submit">确认退出</button>
+                  <a class="secondary" href="%s">取消退出</a>
+                </form>
+                """.formatted(USER_ICON, HtmlUtils.htmlEscape(login.loginName()), csrf.getToken(), challenge, SIGNED_OUT));
     }
 
     @PostMapping("/connect/logout")
@@ -89,7 +158,7 @@ final class SessionPages {
         var login = (StaffSession) auth.getPrincipal();
         if (session == null || session.getAttribute("logoutPrincipal") != login
                 || !challenge.equals(session.getAttribute("logoutChallenge")) || !login.active(Instant.now())) {
-            response.setStatus(400);
+            failure(response, 400, "退出未完成", "登录状态已变化，请返回运营后台确认当前账号。");
             return;
         }
         String state = (String) session.getAttribute("logoutState");
