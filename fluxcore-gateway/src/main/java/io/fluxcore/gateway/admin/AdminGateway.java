@@ -33,6 +33,7 @@ import java.util.List;
 @Configuration(proxyBeanMethods = false)
 @Profile("staff-local")
 class AdminGateway {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AdminGateway.class);
     private static final String ME = "/api/admin/me";
 
     private static final String STAFF = "/api/admin/staff";
@@ -74,6 +75,7 @@ class AdminGateway {
                 response.getHeaders().setAllow(new java.util.LinkedHashSet<>(methods));
                 return response.setComplete();
             }
+            long start = System.nanoTime();
             String trace = exchange.getRequiredAttribute(TraceId.KEY);
             var headers = request.getHeaders().getOrEmpty("Authorization");
             response.beforeCommit(() -> {
@@ -101,7 +103,10 @@ class AdminGateway {
                     .onErrorResume(OAuth2AuthenticationException.class, error ->
                             failure(exchange, json, AdminFailure.from(error, !headers.isEmpty())))
                     .onErrorResume(error -> response.isCommitted() ? Mono.error(error)
-                            : failure(exchange, json, AdminFailure.from(AdminTokens.unavailable(), false)));
+                            : failure(exchange, json, AdminFailure.from(AdminTokens.unavailable(), false)))
+                    .doFinally(signal -> LOG.info("traceId={} stage=gateway.admin result={} status={} elapsedMs={}",
+                            trace, signal, response.getStatusCode() == null ? 0 : response.getStatusCode().value(),
+                            (System.nanoTime() - start) / 1_000_000));
         };
     }
 

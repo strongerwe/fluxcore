@@ -53,14 +53,16 @@ class StaffService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page list(Actor actor, String login, int page, int size) {
-        var current = credentials.currentStaff(actor.id(), actor.sessionVersion());
+        var current = StaffTiming.query("db.reader",
+                () -> credentials.currentStaff(actor.id(), actor.sessionVersion()));
         if (current == null) {
             throw new StaffProblem(401, ApiError.UNAUTHENTICATED);
         }
         require(current.get("roleCode"), "staff:read");
-        long total = staff.count(login);
+        long total = StaffTiming.query("db.count", () -> staff.count(login));
         long offset = (page - 1L) * size;
-        return new Page(page, size, total, offset >= total ? List.of() : staff.page(login, size, offset));
+        return new Page(page, size, total, offset >= total ? List.of()
+                : StaffTiming.query("db.page", () -> staff.page(login, size, offset)));
     }
 
     Person create(Actor actor, String login, String name, String password, String role, String trace) {

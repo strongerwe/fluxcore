@@ -27,6 +27,7 @@ import static io.fluxcore.auth.staff.SessionPages.*;
  * @since 2026-12-18
  */
 final class ProtocolGuard extends OncePerRequestFilter {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ProtocolGuard.class);
     private final StaffGrants grants;
     private final StaffDirectory directory;
 
@@ -39,6 +40,24 @@ final class ProtocolGuard extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         String path = request.getServletPath();
+        if (!"/oauth2/introspect".equals(path)) {
+            handle(request, response, chain, path);
+            return;
+        }
+        long start = System.nanoTime();
+        boolean completed = false;
+        try {
+            handle(request, response, chain, path);
+            completed = true;
+        } finally {
+            LOG.info("traceId={} stage=auth.introspect result={} status={} elapsedMs={}",
+                    request.getAttribute(io.fluxcore.common.TraceId.KEY), completed ? "complete" : "error",
+                    response.getStatus(), (System.nanoTime() - start) / 1_000_000);
+        }
+    }
+
+    private void handle(HttpServletRequest request, HttpServletResponse response, FilterChain chain, String path)
+            throws IOException, ServletException {
         if ("OPTIONS".equals(request.getMethod())) {
             chain.doFilter(request, response);
             return;

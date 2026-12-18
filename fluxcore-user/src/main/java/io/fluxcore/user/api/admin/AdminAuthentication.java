@@ -77,7 +77,7 @@ final class AdminAuthentication implements AuthenticationManager, AutoCloseable 
         String id = jwt.getSubject().substring(6);
         long version = ((Number) jwt.getClaims().get("session_version")).longValue();
         try {
-            var row = mapper.currentStaff(Long.parseLong(id), version);
+            var row = StaffTiming.query("db.identity", () -> mapper.currentStaff(Long.parseLong(id), version));
             if (row == null) {
                 throw invalid();
             }
@@ -100,16 +100,21 @@ final class AdminAuthentication implements AuthenticationManager, AutoCloseable 
                 .header("Authorization", basic).header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString("token=" + URLEncoder.encode(jwt.getTokenValue(), StandardCharsets.UTF_8)))
                 .build();
+        long start = System.nanoTime();
+        String outcome = "io_error";
         try {
             var reply = verifier.authClient().send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (reply.statusCode() != 200) {
+                outcome = "http_" + reply.statusCode();
                 throw unavailable();
             }
+            outcome = "invalid_response";
             JsonNode result = json.readTree(reply.body());
             if (result == null || !result.path("active").isBoolean()) {
                 throw unavailable();
             }
             if (!result.get("active").booleanValue()) {
+                outcome = "inactive";
                 throw invalid();
             }
             var aud = result.path("aud");
@@ -122,11 +127,21 @@ final class AdminAuthentication implements AuthenticationManager, AutoCloseable 
                     || jwt.getExpiresAt().getEpochSecond() != result.get("exp").longValue()) {
                 throw invalid();
             }
+            outcome = "ok";
+        } catch (HttpTimeoutException timeout) {
+            outcome = "timeout";
+            throw unavailable();
+        } catch (java.net.ConnectException failure) {
+            outcome = "connect_error";
+            throw unavailable();
         } catch (InterruptedException interrupted) {
+            outcome = "interrupted";
             Thread.currentThread().interrupt();
             throw unavailable();
         } catch (IOException error) {
             throw unavailable();
+        } finally {
+            StaffTiming.finish(trace, "user.introspect", outcome, start);
         }
     }
 

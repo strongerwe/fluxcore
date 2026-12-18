@@ -1,6 +1,6 @@
 ## Why
 
-[撤权回归](../archive/2026-12-18-secure-web-access/review-v2.md)后一次读取 503 只有入口日志。[本次实验](investigation.md)在并发下定位到内省超时，原请求仍无法区分内省、连接等待和查询失败。需要按追踪号定位后续故障。
+[撤权回归](../2026-12-18-secure-web-access/review-v2.md)后一次读取 503 只有入口日志。[本次实验](investigation.md)在并发下定位到内省超时，原请求仍无法区分内省、连接等待和查询失败。需要按追踪号定位后续故障。
 
 ## What Changes
 

@@ -27,7 +27,18 @@ import static org.mockito.Mockito.*;
  * @version 1.0.0
  * @since 2026-12-18
  */
+@org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class AdminAuthenticationTest {
+    @Test
+    void timeoutStopsBeforeDatabase(org.springframework.boot.test.system.CapturedOutput output) throws Exception {
+        when(client.send(any(), any())).thenThrow(new HttpTimeoutException("never-log-this"));
+        denied(503);
+        verifyNoInteractions(mapper);
+        verify(client).send(any(), any());
+        assertTrue(output.getAll().contains("stage=user.introspect result=timeout"));
+        assertFalse(output.getAll().contains("never-log-this"));
+    }
+
     private final ObjectMapper json = new ObjectMapper();
     private final StaffCredentialMapper mapper = mock(StaffCredentialMapper.class);
     private final AdminTokens verifier = mock(AdminTokens.class);
