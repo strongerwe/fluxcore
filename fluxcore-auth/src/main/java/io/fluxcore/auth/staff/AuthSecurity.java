@@ -13,6 +13,8 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.core.*;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.oauth2.server.authorization.authentication.ClientSecretAuthenticationProvider;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.client.*;
@@ -98,7 +100,10 @@ class AuthSecurity {
 
     @Bean
     @Order(1)
-    SecurityFilterChain protocol(HttpSecurity http, StaffGrants grants, StaffDirectory directory) throws Exception {
+    SecurityFilterChain protocol(HttpSecurity http, StaffGrants grants, StaffDirectory directory,
+                                 @Value("${fluxcore.introspection-hash}") String hash) throws Exception {
+        var machine = new MachineSecretEncoder("{bcrypt}" + hash,
+                PasswordEncoderFactories.createDelegatingPasswordEncoder(), System::nanoTime);
         var server = OAuth2AuthorizationServerConfigurer.authorizationServer();
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(ADMIN));
@@ -112,7 +117,11 @@ class AuthSecurity {
         cache.setRequestMatcher(r -> "/oauth2/authorize".equals(r.getServletPath()));
         return http.securityMatcher("/oauth2/authorize", "/oauth2/token", "/oauth2/introspect",
                         "/oauth2/jwks", "/.well-known/openid-configuration")
-                .with(server, config -> config.oidc(oidc -> oidc.providerConfigurationEndpoint(endpoint ->
+                .with(server, config -> config.clientAuthentication(client -> client.authenticationProviders(providers ->
+                        providers.stream().filter(ClientSecretAuthenticationProvider.class::isInstance)
+                                .map(ClientSecretAuthenticationProvider.class::cast)
+                                .forEach(provider -> provider.setPasswordEncoder(machine))))
+                        .oidc(oidc -> oidc.providerConfigurationEndpoint(endpoint ->
                         endpoint.providerConfigurationCustomizer(metadata -> metadata.claims(values -> {
                             values.keySet().removeIf(key -> key.startsWith("revocation_endpoint")
                                     || key.startsWith("device_authorization_endpoint")
