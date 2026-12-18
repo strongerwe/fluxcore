@@ -148,3 +148,9 @@ Chrome 实连 IDEA 服务。后台 1280×840 新建音频设备类目、声屿�
 ## 6. 后台验收反馈
 
 6.1、6.2 的复测命令、结果、截图与限制见[第二轮评审](review-v2.md)。
+
+### 6.3 同类缺陷预防
+
+[Bug 防复发清单](../../../doc/FluxCore-Bug防复发清单.md)记录 BUG-001 和 BUG-002 的适用场景及例外。用 openspec instructions design 和 apply 确认设计与实施均读取新规则。修正复审状态，开发验证通过不代表用户验收。
+
+通过 pnpm exec eslint --stdin --stdin-filename src/FeedbackProbe.vue 向两端分别传入含 globalThis.confirm、window.alert 和 prompt 的 script setup。改动前未命中 no-alert，改动后每端均命中 3 次。现有退出弹窗的局部同名函数通过。两端均通过 pnpm install --offline --frozen-lockfile、lint、format:check、typecheck、test:unit 和启用商品配置的 build，Admin 48 项、Mall 33 项通过。本次仅改规范及静态检查，交互验证沿用 6.1、6.2。回退可单独撤销本次规范和 ESLint 变更，不影响已修复的页面。

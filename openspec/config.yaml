@@ -23,6 +23,7 @@ rules:
     - 异步写入按需覆盖 Outbox、幂等、重试与死信、乱序、补偿和对账，不承诺端到端 exactly-once。
     - 涉及表、索引、约束或数据迁移时，按 openspec/schemas/fluxcore-java/templates/database-design.md 编写变更目录内的 database-design.md 并链接它。
     - 涉及前端业务时按 templates/frontend-design.md 输出 frontend-design.md，在 design.md 汇总各端页面示意、交互、权限、接口、数据和验收场景，与后端及数据库同版一次确认。未涉及端说明原因。
+    - 对照 doc/FluxCore-Bug防复发清单.md，按根因识别相同操作及入口，将适用 BUG 编号关联到 AC 与预防措施。
   design-confirmation:
     - 仅记录对当前版本的明确确认及其依据，核对规格、设计、适用的前端附件、接口契约和 SQL，列出未验证项。
   tasks:
@@ -35,6 +36,7 @@ operations:
       - Maven 使用 JDK 25。记录命令、测试数、结果、失败及替代环境，未通过的任务保持开放。
       - 前端按受影响应用核验锁文件安装、格式、静态检查、类型、单测、构建及页面交互，跨端权限需服务端证据。
       - 在变更目录写 review.md，按 AC 核对实际差异。后续报告用 review-v2.md 等，沿用问题编号，将修复、回归、复审加入 tasks.md。
+      - 按 doc/FluxCore-Bug防复发清单.md 复查同类入口，记录关联 BUG、回归证据及未验证项。用户确认验收后再关闭。
   archive:
     guidance:
       - 核对任务、场景证据、未解决问题和规格同步情况。验收通过后归档，摘要引用最近评审报告和遗留事项。
