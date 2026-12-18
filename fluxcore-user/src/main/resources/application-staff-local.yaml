@@ -1,0 +1,22 @@
+server:
+  address: 127.0.0.1
+  ssl:
+    enabled: true
+    key-store: ${FLUXCORE_USER_KEYSTORE}
+    key-store-type: PKCS12
+    key-store-password: ${FLUXCORE_USER_KEYSTORE_PASSWORD}
+spring:
+  config:
+    import: file:${FLUXCORE_USER_SETTINGS}
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/fluxcore_user?sslMode=REQUIRED&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    hikari:
+      connection-timeout: 3000
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+mybatis-plus:
+  configuration:
+    local-cache-scope: statement
+    cache-enabled: false
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
