@@ -79,3 +79,60 @@ Maven 构建成功。常规执行中 Common 4 项、Gateway 15 项、User 12 项
 | 3.5 | 空格键选绿色款显示 ¥229.00，返回列表聚焦原卡片。刷新时橙色款失效自动改选，404 后移除旧价格和选项。六类关键页面在两个宽度下均无整页横向溢出。 |
 
 本轮未启动 IDEA 日常服务，未修改本机登录凭据或 Vite 私有配置。真实 OAuth 回跳、Gateway 转发、数据库写入和跨端同步需按 M4 复核。回退时移除两端商品开关并重启 Vite。
+
+## M4 联调与回归（2026-12-18）
+
+### 4.1 并发、事务与查询成本
+
+Product 连接隔离的 MySQL 8.4.13，业务联调用 fluxcore_product，基准数据单独放入 bench。临时容器使用内存卷，切回日常配置后已停止并清理。
+
+- 两次并发新建同名品牌分别返回 201、409。上架与停用关联资料竞争，停用成功，上架返回 409。
+- 预先写入下一版本的冲突审计记录，经网关同时更新商品与规格返回 409。直连重查，商品和规格都保持原值。
+- 创建后丢弃 201 的响应体，按编码查到唯一一条记录，重发返回 409。该用例只模拟客户端未读取响应体。隔离库离线时网关公开查询、直连后台写入分别返回 503，恢复后查询 200，数据未变。
+
+在隔离空库 bench 执行 Product V1 迁移后，在 [evidence/m4](evidence/m4/) 中运行下列命令。mysql 客户端需已指向该隔离实例并能读取 performance_schema。生成 1000 个类目、1000 个品牌、1 万款商品（9000 款在线）、10 万个规格（每款启用 9 个）。
+
+```sh
+mysql --default-character-set=utf8mb4 bench < benchmark.sql
+python3 measure.py | mysql --default-character-set=utf8mb4 -NBr bench
+```
+
+单连接执行与 CatalogMapper 对应的 SQL，每页 20 条。每组 33 次，去掉编号 0–2 的预热，剩余 30 次升序取第 29 个值。耗时来自 events_statements_history.TIMER_WAIT，单位换算为毫秒。见[原始样本](evidence/m4/samples.csv)和[执行计划](evidence/m4/plans.txt)。
+
+| 场景 | 计数 ROWS_EXAMINED | 计数 P95（ms） | 列表 ROWS_EXAMINED | 列表 P95（ms） |
+| --- | ---: | ---: | ---: | ---: |
+| 首页 | 28000 | 10.224 | 220 | 14.889 |
+| 偏移 8000 | 28000 | 11.283 | 220 | 12.345 |
+| 包含“音箱”，命中 100 款 | 10200 | 4.972 | 220 | 4.800 |
+
+列表的 220 不能代表全部工作量。EXPLAIN ANALYZE 显示先扫描 1000 个类目，通过 idx_spu_category_status 关联商品并检查品牌与规格。无关键词时内层排序接收 9000 条，深页需保留前 8020 条，关键词场景接收 100 条。外层通过 idx_sku_min_price 取每款 9 个启用规格计算起价。扩大数据规模前应重测深分页和包含匹配。以上为单机 SQL 耗时，无法推算并发下的 API P95。
+
+### 4.2 双入口鉴权与锁后复核
+
+通过真实 OAuth 登录员工和买家，双端本人接口均为 200。网关 18080 与直连 18083 分别验证员工后台查询、商城匿名及买家查询均为 200。跨端令牌、伪造身份头匿名访问后台、商城无效凭据均为 401，重复查询参数为 400，商城 POST 为 405。核对响应追踪号及 no-store。
+
+在隔离库持有类目行锁，通过 performance_schema.data_lock_waits 确认写入等待后，由另一管理员降级操作者。超时场景短暂暂停本次启动的 User 约 2.1 秒并定时恢复，释放行锁触发 1500 ms 复核时限。
+
+| 场景 | 网关 | Product 直连 | 数据库结果 |
+| --- | --- | --- | --- |
+| 等锁期间撤权 | 403，167 ms | 403，88 ms | 版本 0，审计 1 条 |
+| 复核超时 | 503，1642 ms | 503，1630 ms | 版本 0，审计 1 条 |
+| 同版本竞争 | 409，25 ms | 200，23 ms | 版本 1，审计 2 条 |
+
+创建与成功更新的追踪号分别为 `cat_0dfd79441f2575`、`cat_40b559424228d7`，均与审计一致。测试员工已在 User 停用，保留人员和审计记录。锁后复核仍无法消除复核成功到本地事务提交之间的跨服务时间窗。
+
+### 4.3 双端浏览器
+
+Chrome 实连 IDEA 服务。后台 1280×840 新建音频设备类目、声屿品牌和随行音箱，草稿在商城返回 404。[后台上架](evidence/m4/published.png)后，375×840 下匿名搜索显示[起价 199 元](evidence/m4/starting-price.png)，空格键[选中绿色款 229 元](evidence/m4/green.png)。买家登录后回到详情。
+
+两个管理员会话从同一版本编辑，先保存 209 元，后提交收到 409，保留本地 218 元并显示服务端 209 元。停用橙色款后刷新提示改选，列表[起价变为 229 元](evidence/m4/final-price.png)。下架后返回 404 并清空旧价格，重新上架恢复 229 元。商品最终版本 5，对应 6 条独立追踪号审计。延迟放行上一次真实搜索响应，结果未覆盖新查询。检查了 39 个 API 响应，公开商品请求未携带令牌。
+
+375px 下长追踪号挤占错误标题，已移到独立小字区域。切回日常库后使用不存在的商品编号复测[不可见提示](evidence/m4/unavailable.png)、重查和返回空列表。
+
+### 4.4 运行、回归与回退
+
+- IDEA 核对八服务健康状态均为 UP。沿用已运行的 Auth，验证后停止本轮临时启动的 Inventory、Order、Payment、Marketing。保留 Gateway、Auth、User、Product 和两个 Vite 服务。
+- Node 24.22.3、pnpm 11.25.0。双端执行 `pnpm install --offline --frozen-lockfile`、`pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm test:unit` 和开启商品功能的 `pnpm build`。Admin 47 项、Mall 33 项通过，样式修改后已复跑 Mall。双端登录退出、人员查询、商城本人信息及退出后匿名浏览通过。关闭两个开关的独立预览首页无 API 请求，商品路由不可用。
+- 移除前端商品开关，Gateway、Product、User 去掉 product-local 后重启，双端入口隐藏，人员权限保留，商品权限移除，网关与直连公开列表均为 404。隔离库回退前后均为 3 类目、3 品牌、3 款商品、5 个规格、21 条审计（含故障注入），版本合计 26。
+- 按[本地环境说明](../../../doc/local-infrastructure.md)恢复商品开关与日常库。网关及直连查询均为 200，公开列表总数为 0。未向日常商品库导入测试商品。
+- JDK 25 下启用本地 Auth、User 配置及 FLUXCORE_MALL_TEST，执行 `mvn -o -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.17.0/mockito-core-5.17.0.jar verify`，68 项中通过 63 项，条件跳过 5 项。另用 `python3 scripts/check-product-schema.py --service` 在新隔离库补跑 4 项 CatalogDatabaseTest，全部通过，14 项非法写入均被拒绝。剩余 StaffTransactionTest 会在日常 User 库新增员工和审计，本轮未开启 FLUXCORE_STAFF_WRITE_TEST。

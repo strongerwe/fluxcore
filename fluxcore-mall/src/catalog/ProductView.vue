@@ -28,6 +28,7 @@ const page = ref<Page>(),
   keyword = ref(""),
   notice = ref(""),
   error = ref(""),
+  traceId = ref(""),
   loading = ref(false),
   missing = ref(false);
 const id = computed(() => String(route.params.id ?? ""));
@@ -66,7 +67,7 @@ async function load() {
     prior = detail.value?.id === key ? selected.value?.id : undefined;
   keyword.value = String(route.query.keyword ?? "");
   page.value = detail.value = selected.value = undefined;
-  notice.value = error.value = "";
+  notice.value = error.value = traceId.value = "";
   loading.value = true;
   missing.value = false;
   try {
@@ -91,15 +92,12 @@ async function load() {
     if (ticket !== generation) return;
     missing.value =
       !!key && e instanceof RequestFailure && e.kind === "missing";
-    error.value =
-      (missing.value
-        ? "商品暂不可见"
-        : e instanceof RequestFailure && ["login", "forbidden"].includes(e.kind)
-          ? "当前请求未获授权"
-          : "商品加载失败，请稍后重试") +
-      (e instanceof RequestFailure && e.traceId
-        ? " · 追踪号 " + e.traceId
-        : "");
+    error.value = missing.value
+      ? "商品暂不可见"
+      : e instanceof RequestFailure && ["login", "forbidden"].includes(e.kind)
+        ? "当前请求未获授权"
+        : "商品加载失败，请稍后重试";
+    if (e instanceof RequestFailure && e.traceId) traceId.value = e.traceId;
   } finally {
     if (ticket === generation) {
       loading.value = false;
@@ -154,6 +152,9 @@ onUnmounted(() => generation++);
       <h2>{{ error }}</h2>
       <p v-if="missing">这款商品可能已下架，去看看其他商品吧。</p>
       <button class="shop-link" @click="load">重新查询</button>
+      <small v-if="traceId" class="trace"
+        >追踪号 <bdi>{{ traceId }}</bdi></small
+      >
     </div>
     <template v-else-if="page">
       <div v-if="!page.items.length" class="shop-empty">

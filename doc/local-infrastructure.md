@@ -231,7 +231,7 @@ curl -i http://127.0.0.1:18080/api/admin/products
 
 ### 前端商品入口
 
-在 IDEA 的两个 pnpm dev 运行配置中分别设置下列环境变量。Vite 启动时读取，修改后需重新启动对应开发服务。仅打开这两个前端开关不会自动启用后端商品服务。
+在 `fluxcore-admin/.env.development.local` 和 `fluxcore-mall/.env.development.local` 中分别设置下表变量，每行一项，保留已有配置。这两个文件仅供本机使用。IDEA MCP 启动 npm 配置时不支持临时覆盖环境变量，修改文件后请在 IDEA 重启对应的开发服务，让 Vite 重新读取。仅打开前端开关不会自动启用后端商品服务。
 
 | 运行配置 | 环境变量 | 本地页面 |
 | --- | --- | --- |
