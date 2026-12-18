@@ -1,0 +1,113 @@
+name: fluxcore
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${LOCAL_PASSWORD:?}
+      MYSQL_DATABASE: nacos_config
+      MYSQL_USER: nacos
+      MYSQL_PASSWORD: ${LOCAL_PASSWORD:?}
+    ports: ["127.0.0.1:3306:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./.fluxcore/mysql-schema.sql:/docker-entrypoint-initdb.d/01-nacos.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -unacos nacos_config -e 'SELECT 1 FROM users LIMIT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDISCLI_AUTH: ${LOCAL_PASSWORD:?}
+    command: ["sh", "-ec", "umask 077; echo \"requirepass $$REDISCLI_AUTH\" > /tmp/redis.conf; chown redis:redis /tmp/redis.conf; exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+  namesrv:
+    image: apache/rocketmq:5.3.2
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+    ports: ["127.0.0.1:9876:9876"]
+  broker:
+    image: apache/rocketmq:5.3.2
+    depends_on: [namesrv]
+    environment:
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=512m"
+      MQ_SECRET: ${LOCAL_PASSWORD:?}
+    ports:
+      - "127.0.0.1:10909:10909"
+      - "127.0.0.1:10911:10911"
+    volumes: ["broker-data:/home/rocketmq/store"]
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        cat > ../conf/plain_acl.yml <<ACL
+        globalWhiteRemoteAddresses: []
+        accounts:
+          - accessKey: fluxcore
+            secretKey: "$$MQ_SECRET"
+            admin: true
+            defaultTopicPerm: PUB|SUB
+            defaultGroupPerm: PUB|SUB
+        ACL
+        printf 'accessKey: fluxcore\nsecretKey: "%s"\n' "$$MQ_SECRET" > ../conf/tools.yml
+        printf 'brokerIP1=127.0.0.1\nbrokerName=fluxcore-broker\nbrokerId=0\naclEnable=true\nnamesrvAddr=namesrv:9876\n' > ../conf/fluxcore.conf
+        exec sh mqbroker -c "$$ROCKETMQ_HOME/conf/fluxcore.conf"
+  nacos:
+    image: nacos/nacos-server:v3.0.3-slim
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+      - "127.0.0.1:8080:8080"
+    environment:
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mysql
+      MYSQL_SERVICE_DB_NAME: nacos_config
+      MYSQL_SERVICE_USER: nacos
+      MYSQL_SERVICE_PASSWORD: ${LOCAL_PASSWORD:?}
+      MYSQL_SERVICE_DB_PARAM: characterEncoding=utf8&connectTimeout=3000&socketTimeout=10000&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: ${NACOS_TOKEN:?}
+      NACOS_AUTH_IDENTITY_KEY: fluxcore
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_ID:?}
+      JVM_XMS: 512m
+      JVM_XMX: 512m
+  elasticsearch:
+    image: elasticsearch:8.19.26
+    mem_limit: 2g
+    environment:
+      discovery.type: single-node
+      cluster.name: fluxcore
+      node.name: fluxcore-es
+      xpack.security.enabled: "true"
+      xpack.security.autoconfiguration.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${LOCAL_PASSWORD:?}
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: ["elasticsearch-data:/usr/share/elasticsearch/data"]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS -u "elastic:$$ELASTIC_PASSWORD"
+          'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=4s'
+          | grep -Eq '"status"[ ]*:[ ]*"(green|yellow)"'
+      interval: 10s
+      timeout: 6s
+      start_period: 45s
+      retries: 10
+volumes:
+  elasticsearch-data:
+  mysql-data:
+  redis-data:
+  broker-data:
