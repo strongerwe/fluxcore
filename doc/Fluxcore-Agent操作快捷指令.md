@@ -10,6 +10,10 @@
 
 | 我想做什么 | 输入 |
 | --- | --- |
+| 在 IDEA 同时启动商城和后台 | `run web` |
+| 只启动商城或管理后台 | `run mall` 或 `run admin` |
+| 启动网关和认证中心 | `run gateway auth` |
+| 查看前后端运行状态 | `app ps` |
 | 看今天还剩什么 | `today` |
 | 看哪些内容还没提交、哪些提交还没推送 | `status` |
 | 把当前修改提交到本地，由 Agent 写说明 | `commit` |
@@ -70,7 +74,7 @@
 
 ## 3. 工程开发
 
-构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行版本。工程骨架或目标模块尚未创建时，说明缺少的前置条件。
+Java 构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行版本。工程骨架或目标模块尚未创建时，说明缺少的前置条件。
 
 | 指令 | 执行内容 |
 | --- | --- |
@@ -78,10 +82,47 @@
 | `test` | 执行 `mvn test`，汇报测试数量、失败和跳过情况。 |
 | `verify` | 执行 `mvn clean verify`，说明实际运行的检查及未覆盖的集成测试。 |
 | `check` | 检查开发环境、依赖、工程与配置，列出风险和待验证项。 |
-| `run <模块>` | 启动指定应用并检查端口和健康状态，例如 `run order`。 |
+| `run <模块>` | 在 IDEA 中启动指定应用并验证，支持多个目标，详见下表。 |
 | `debug <问题>` | 复现和定位问题，给出证据与修复建议，默认不修改代码。 |
 | `fix <问题>` | 按已确认范围修复问题并执行回归验证，遵守 OpenSpec 评审要求。 |
 | `doc <主题>` | 在 `doc/` 下创建或更新对应的 Markdown 文档，例如 `doc Nacos 配置管理`。 |
+
+### 在 IDEA 中启动项目
+
+直接在对话中输入 `run web` 即可启动两个前端。Agent 通过 IDEA MCP 在当前 FluxCore 项目中启动各自的运行配置。打开 IDEA 底部的 **Run（运行）** 窗口，按配置名切换标签查看实时日志。调试日志在 **Debug（调试）** 窗口。
+
+| 指令 | 执行内容 |
+| --- | --- |
+| `run mall` / `run admin` | 单独启动用户商城或管理后台。 |
+| `run web` | 分别启动 Mall、Admin，保留两个控制台。 |
+| `run order` / `run gateway auth order` | 启动一个或多个指定服务，多个目标用空格分隔。 |
+| `run backend` | 启动下表中的八个 Java 服务，逐个报告健康状态。 |
+| `run all` | 启动两个前端和八个 Java 服务，不操作 Docker。 |
+| `app debug order` | 用 IDEA Debug 启动指定 Java 服务，保留断点。原有 `debug <问题>` 用于排障。 |
+| `app ps [目标]` | 查询 IDEA 运行状态、监听端口和健康结果。省略目标时检查全部应用。 |
+| `app logs admin` | 查看指定应用的当前控制台，汇总启动信息和近期异常，隐藏凭据。 |
+| `app restart mall` / `app stop web` | 重启商城或停止两个前端。仅操作已核实属于本项目的目标实例。 |
+
+`app stop` 和 `app restart` 必须指定目标，支持单个模块、多个模块或分组 `web`、`backend`、`all`。单独输入 `stop`、`restart`、`logs`、`ps` 仍按第 2 节操作 Docker。
+
+| 目标 | 本机 IDEA 运行配置 | 默认端口 |
+| --- | --- | ---: |
+| `mall` | FluxCore Mall | [5173](http://127.0.0.1:5173/) |
+| `admin` | FluxCore Admin | [5174](http://127.0.0.1:5174/) |
+| `gateway` | GatewayApplication | 18080 |
+| `auth` | AuthApplication | 18081 |
+| `user` | UserApplication | 18082 |
+| `product` | ProductApplication | 18083 |
+| `inventory` | InventoryApplication | 18084 |
+| `order` | OrderApplication | 18085 |
+| `payment` | PaymentApplication | 18086 |
+| `marketing` | MarketingApplication | 18087 |
+
+**启动与验证约定**
+
+1. 启动前核对 IDEA 项目、运行配置和端口。已在 IDEA 正常运行的实例直接复用。发现外部进程占用时报告归属，不强杀或自动换端口。若 IDEA 不可用或缺少配置，说明原因，不静默改为后台启动。
+2. 前端使用各自目录的 Node 24.22.3、pnpm 11.25.0 和 `dev` 脚本。新环境先在每个应用目录执行 `pnpm install --frozen-lockfile`。本机 IDEA 配置未提交，其他机器可从各自的 `package.json` 创建运行配置。详见 [README](../README.md)。
+3. 前端检查首页 HTTP 200 和页面标题。Java 使用 JDK 25，检查对应端口的 `/actuator/health` 返回 `UP`。逐项报告配置名、地址、验证结果及失败原因。应用就绪不代表中间件或交易链路已通过验证。
 
 ## 4. OpenSpec 协作
 
