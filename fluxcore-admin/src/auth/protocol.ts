@@ -1,3 +1,4 @@
+import { catalogEnabled, validTarget } from "../catalog/routes";
 import * as oauth from "oauth4webapi";
 
 import { RequestFailure } from "../api/client";
@@ -12,7 +13,9 @@ const client = {
 const loginKey = "admin.login";
 export const logoutKey = "admin.logout";
 export const targetPath = (path: string) =>
-  path === "/system/staff" ? path : "/";
+  path === "/system/staff" || (catalogEnabled && validTarget(path))
+    ? path
+    : "/";
 
 function save(key: string, data: object) {
   if (location.origin !== origin) throw new Error();

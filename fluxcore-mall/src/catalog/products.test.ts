@@ -1,0 +1,58 @@
+import { expect, it } from "vitest";
+import { AxiosHeaders } from "axios";
+import { createClient } from "../api/client";
+import { pick, money, publicProducts } from "./products";
+import { validTarget } from "./routes";
+it("真实规格按价格和长 ID 选中，刷新尽量保留选择", () => {
+  const rows = ["9007199254740993", "9007199254740992", "3"].map((id, i) => ({
+    id,
+    priceCent: i === 2 ? 22900 : 19900,
+    specs: { 规格: String(i) },
+  }));
+  expect(pick(rows)).toBe(rows[1]);
+  expect(pick(rows, "3")).toBe(rows[2]);
+  expect(pick(rows, "4")).toBe(rows[1]);
+  expect(money(1)).toBe("¥0.01");
+});
+it("公开查询无 Bearer，只允许商品 ID，拒绝空规格", async () => {
+  const paths: string[] = [];
+  const api = publicProducts(
+    createClient(async (config) => {
+      expect(config.headers.Authorization).toBeUndefined();
+      paths.push(config.url!);
+      return {
+        config,
+        status: 200,
+        statusText: "OK",
+        headers: new AxiosHeaders(),
+        data: {
+          code: "OK",
+          data: config.params
+            ? { page: 1, size: 20, total: 0, items: [] }
+            : {
+                id: "8",
+                name: "商品",
+                categoryName: "类目",
+                brandName: "品牌",
+                skus: [],
+              },
+        },
+      };
+    }),
+  );
+  expect((await api.list(1, "音箱")).total).toBe(0);
+  await expect(api.detail("8")).rejects.toMatchObject({ kind: "http" });
+  await expect(api.detail("../me")).rejects.toMatchObject({ kind: "path" });
+  expect(paths).toEqual(["/api/mall/products", "/api/mall/products/8"]);
+});
+it("限制商城回跳范围", () => {
+  expect(validTarget("/products/1?keyword=音箱&page=2")).toBe(true);
+  for (const url of [
+    "//other",
+    "/products/../me",
+    "/products?code=XX",
+    "/products?page=2&page=1",
+    "/products/1/edit",
+  ])
+    expect(validTarget(url)).toBe(false);
+});

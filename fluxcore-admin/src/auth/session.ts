@@ -1,6 +1,8 @@
 import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import { createClient, RequestFailure } from "../api/client";
+import { catalogEnabled } from "../catalog/routes";
+import { permissionFor } from "../catalog/model";
 import * as protocol from "./protocol";
 
 interface Profile {
@@ -41,6 +43,17 @@ export const useSession = defineStore("admin", () => {
   const canRead = computed(
     () => !message.value && profile.value?.permissions.includes("staff:read"),
   );
+  const denied = ref(false),
+    checkingPermissions = ref(false);
+  const canProduct = (action: "read" | "write" | "publish") =>
+    Boolean(
+      catalogEnabled &&
+      !message.value &&
+      profile.value?.permissions.includes("product:" + action),
+    );
+  const canCatalog = computed(() => canProduct("read"));
+  const canEdit = computed(() => canCatalog.value && canProduct("write"));
+  const canPublish = computed(() => canCatalog.value && canProduct("publish"));
   let token = "",
     subject = "",
     generation = 0,
@@ -49,6 +62,7 @@ export const useSession = defineStore("admin", () => {
   let channel: BroadcastChannel;
   function reset(reason: string) {
     generation++;
+    denied.value = checkingPermissions.value = false;
     refreshing = undefined;
     token = subject = "";
     profile.value = undefined;
@@ -131,6 +145,51 @@ export const useSession = defineStore("admin", () => {
       throw error;
     }
   }
+  async function catalogRequest<T>(
+    path: string,
+    method: "GET" | "POST" | "PUT" = "GET",
+    data?: unknown,
+  ): Promise<T> {
+    const permission = permissionFor(path, method);
+    if (
+      !permission ||
+      !canCatalog.value ||
+      !canProduct(permission) ||
+      !token ||
+      denied.value
+    )
+      throw new RequestFailure("path");
+    const epoch = generation;
+    try {
+      const result = await request<{ code: string; data: T }>(
+        path,
+        method,
+        data,
+      );
+      if (
+        epoch !== generation ||
+        denied.value ||
+        !canProduct(permission) ||
+        result.data?.code !== "OK" ||
+        result.data.data == null
+      )
+        throw new RequestFailure("http", result.traceId);
+      return result.data.data;
+    } catch (error) {
+      if (epoch === generation && error instanceof RequestFailure) {
+        if (error.kind === "login") reset("登录已失效，请重新登录");
+        if (error.kind === "forbidden" && !denied.value) {
+          denied.value = checkingPermissions.value = true;
+          try {
+            await refresh();
+          } finally {
+            if (epoch === generation) checkingPermissions.value = false;
+          }
+        }
+      }
+      throw error;
+    }
+  }
   async function login() {
     if (busy.value) return;
     reset("");
@@ -197,8 +256,11 @@ export const useSession = defineStore("admin", () => {
       await handleCallback(params);
     } else {
       protocol.clearTransactions();
-      destination.value = protocol.targetPath(pathname);
-      if (destination.value === pathname && sessionStorage.getItem(resumeKey))
+      destination.value = protocol.targetPath(pathname + search + hash);
+      if (
+        destination.value === pathname + search + hash &&
+        sessionStorage.getItem(resumeKey)
+      )
         await login();
     }
   }
@@ -233,6 +295,12 @@ export const useSession = defineStore("admin", () => {
     canRead,
     // 创建请求包含初始密码，避免作为 Pinia action 的参数进入调试时间线。
     staff: { request: staffRequest },
+    catalog: { request: catalogRequest },
+    canCatalog,
+    canEdit,
+    canPublish,
+    denied,
+    checkingPermissions,
     active,
     busy,
     message,

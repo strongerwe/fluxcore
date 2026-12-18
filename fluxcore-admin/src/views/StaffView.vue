@@ -1,8 +1,15 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import LogoutDialog from "./LogoutDialog.vue";
+import StaffDirectory from "./StaffDirectory.vue";
+import { targetPath } from "../auth/protocol";
+import CatalogView from "../catalog/CatalogView.vue";
 import { useRouter, useRoute } from "vue-router";
+import { computed, ref, watch } from "vue";
 import {
   Grid,
+  Goods,
+  Collection,
+  Menu,
   User,
   Right,
   SwitchButton,
@@ -14,8 +21,7 @@ import {
 import BrandLogo from "../BrandLogo.vue";
 import { useSession } from "../auth/session";
 
-import StaffDirectory from "./StaffDirectory.vue";
-import LogoutDialog from "./LogoutDialog.vue";
+const openNav = ref(false);
 const logoutDialog = ref<InstanceType<typeof LogoutDialog>>();
 const session = useSession();
 const router = useRouter(),
@@ -39,8 +45,12 @@ watch(
   () => {
     if (session.busy) return;
     if (!session.active) {
-      if (route.path === "/" || route.path === "/system/staff")
-        session.destination = route.path;
+      if (
+        route.meta.catalog ||
+        route.path === "/" ||
+        route.path === "/system/staff"
+      )
+        session.destination = targetPath(route.fullPath);
       const next =
         session.pendingLogout || session.signedOut ? "/signed-out" : "/login";
       if (route.path !== next) void router.replace(next);
@@ -108,10 +118,31 @@ watch(
   <div v-else class="shell staff">
     <aside>
       <BrandLogo />
-      <nav>
+      <button
+        v-if="session.canCatalog"
+        class="toggle"
+        aria-label="商品导航"
+        :aria-expanded="openNav"
+        @click="openNav = !openNav"
+      >
+        <Menu /> 导航
+      </button>
+      <nav
+        :class="{ compact: session.canCatalog && !openNav }"
+        @click="openNav = false"
+      >
         <RouterLink to="/"><Grid />工作台</RouterLink>
         <RouterLink v-if="session.canRead" to="/system/staff"
           ><User />人员管理</RouterLink
+        >
+        <RouterLink
+          v-if="session.canCatalog"
+          to="/products"
+          :class="{ current: route.path.startsWith('/products') }"
+          ><Goods />商品管理</RouterLink
+        >
+        <RouterLink v-if="session.canCatalog" to="/product/catalog"
+          ><Collection />类目与品牌</RouterLink
         >
       </nav>
       <footer>FluxCore Admin <span>v0.0.1</span></footer>
@@ -130,6 +161,32 @@ watch(
           <p>{{ session.message }}</p>
           <button class="action" @click="session.refresh">重新查询</button>
         </section>
+        <template v-else-if="route.meta.catalog">
+          <section v-if="session.denied" role="alert">
+            权限已发生变化，已关闭当前操作。<button
+              class="action"
+              :disabled="session.checkingPermissions"
+              @click="session.denied = false"
+            >
+              重新查看
+            </button>
+          </section>
+          <p
+            v-else-if="
+              !session.canCatalog ||
+              ((route.path.endsWith('/edit') ||
+                route.path === '/products/new') &&
+                !session.canEdit)
+            "
+            role="alert"
+          >
+            无此商品操作权限。<RouterLink to="/">返回工作台</RouterLink>
+          </p>
+          <CatalogView
+            v-else
+            :key="route.fullPath + session.profile.permissions.join(',')"
+          />
+        </template>
         <template v-else-if="route.path === '/system/staff'">
           <StaffDirectory v-if="session.canRead" />
           <p v-else>无人员查看权限</p>
@@ -142,6 +199,13 @@ watch(
           </section>
           <RouterLink v-if="session.canRead" class="action" to="/system/staff"
             >进入人员管理 <Right
+          /></RouterLink>
+          <RouterLink
+            v-if="session.canCatalog"
+            class="action"
+            style="margin-left: 10px"
+            to="/products"
+            >进入商品管理 <Right
           /></RouterLink>
         </template>
       </div>
@@ -292,6 +356,32 @@ watch(
   }
   .staff main {
     margin: 0;
+  }
+}
+.toggle {
+  display: none;
+}
+.staff nav a.current {
+  background: #e4f6f0;
+  color: #007763;
+}
+@media (max-width: 960px) {
+  .toggle {
+    display: block;
+    float: right;
+    margin-top: 26px;
+    color: #006759;
+  }
+  .staff nav {
+    flex-wrap: wrap;
+  }
+  .staff nav.compact {
+    display: none;
+  }
+  .staff nav a {
+    width: auto;
+    gap: 6px;
+    padding: 9px;
   }
 }
 </style>

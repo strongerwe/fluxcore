@@ -1,0 +1,332 @@
+.catalog {
+  color: #193632;
+  overflow-wrap: anywhere;
+  h1 {
+    font-size: clamp(24px, 2.6vw, 32px);
+    line-height: 1.4;
+    letter-spacing: -0.035em;
+    margin: 2px 0;
+  }
+  h2 {
+    font-size: 18px;
+    margin: 0;
+  }
+  button,
+  a {
+    color: #00685b;
+    font-weight: 600;
+    max-width: 100%;
+    padding: 6px 0;
+  }
+  button:hover,
+  a:hover {
+    color: #00433d;
+    text-decoration: underline;
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    text-decoration: none;
+  }
+  .outline,
+  .primary {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    padding: 9px 16px;
+    border: 1px solid #cadbd6;
+    border-radius: 9px;
+    line-height: 1.4;
+    background: white;
+    min-height: 40px;
+  }
+  .primary {
+    background: #006b5e;
+    color: #fff;
+    border-color: #006b5e;
+  }
+  .outline:hover {
+    background: #eff8f5;
+    text-decoration: none;
+  }
+  .primary:hover {
+    background: #00574c;
+    color: white;
+    text-decoration: none;
+  }
+  small,
+  .titles,
+  .pagebar {
+    font-weight: 400;
+    line-height: 1.6;
+    color: #637773;
+    font-size: 13px;
+    letter-spacing: normal;
+  }
+  small {
+    display: block;
+    margin-top: 4px;
+  }
+  .panel {
+    background: white;
+    border-radius: 16px;
+    border: 1px solid #e1e9e6;
+    padding: clamp(16px, 2vw, 28px);
+    margin-top: 20px;
+    box-shadow: 0 2px 4px #173d3204;
+    min-width: 0;
+  }
+  .pair,
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .fields {
+    margin: 18px 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  }
+  .line,
+  .filters,
+  .buttons,
+  .sku-edit,
+  .dimensions > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .line {
+    justify-content: space-between;
+  }
+  .filters {
+    margin: 16px 0 24px;
+    input {
+      min-width: 0;
+      flex: 1 1 130px;
+      max-width: 280px;
+    }
+  }
+  input:not([type="checkbox"]) {
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-width: 0;
+    border: 1px solid #cbdad6;
+    line-height: 1.35;
+    background: white;
+    max-width: 100%;
+    color: #183632;
+    &:disabled {
+      background: #f4f7f6;
+      color: #60716f;
+    }
+    &[aria-invalid="true"] {
+      border-color: #b23f2a;
+    }
+  }
+  input[type="checkbox"] {
+    accent-color: #007667;
+    width: 17px;
+    height: 17px;
+    vertical-align: middle;
+  }
+  label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    input:not([type="checkbox"]),
+    button.outline {
+      display: flex;
+      width: 100%;
+      margin-top: 6px;
+      font-size: 15px;
+      justify-content: flex-start;
+    }
+  }
+  fieldset {
+    padding: 0;
+    margin: 0;
+    border: none;
+    min-width: 0;
+  }
+  .product-row,
+  .sku-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) 1fr 1fr 0.8fr minmax(135px, 1.15fr);
+    align-items: center;
+    gap: 14px;
+    padding: 16px 12px;
+    border-bottom: 1px solid #e7edea;
+  }
+  .sku-view {
+    grid-template-columns: 1.1fr 1.6fr 1fr 0.7fr;
+  }
+  .sku-view.titles {
+    margin-top: 18px;
+  }
+  .titles {
+    background: #f4f7f6;
+    padding-block: 10px;
+    border-radius: 7px;
+    border: 0;
+  }
+  .tag {
+    display: inline-block;
+    justify-self: start;
+    vertical-align: middle;
+    background: #ddf7ed;
+    color: #00664c;
+    padding: 4px 10px;
+    border-radius: 30px;
+    font-size: 13px;
+    letter-spacing: normal;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .off {
+    background: #f0f2f3;
+    color: #59696a;
+  }
+  .label-row,
+  .sku-edit {
+    padding: 16px 0;
+    border-top: 1px solid #e7edea;
+  }
+  .label-row > div {
+    flex: 1;
+    min-width: 110px;
+  }
+  .sku-edit {
+    margin: 12px 0;
+    align-items: end;
+    label:not(:last-of-type) {
+      flex: 1 1 120px;
+      min-width: 0;
+    }
+    label:last-of-type {
+      padding: 10px 0;
+    }
+  }
+  .dimensions {
+    margin-top: 16px;
+    input {
+      width: 132px;
+    }
+  }
+  .pagebar {
+    margin-top: 16px;
+  }
+  .bottom {
+    justify-content: flex-end;
+    padding: 20px 0;
+  }
+  dialog {
+    border: 0;
+    color: inherit;
+    border-radius: 16px;
+    box-shadow: 0 24px 72px #00282124;
+    padding: 26px;
+    width: min(520px, 94vw);
+    max-height: 90dvh;
+    overflow: auto;
+    white-space: normal;
+    text-align: left;
+    line-height: 1.65;
+    &::backdrop {
+      background: #0b252866;
+    }
+    p {
+      margin: 16px 0;
+    }
+    fieldset label {
+      margin: 18px 0;
+    }
+    .panel {
+      box-shadow: none;
+      padding: 0;
+      border: none;
+    }
+  }
+  .drawer {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(420px, 100vw);
+    border-radius: 0;
+  }
+  .empty,
+  .skeleton {
+    padding: 44px 16px;
+    color: #56736b;
+    background: linear-gradient(100deg, #f3f6f5, #fbfcfb, #f3f6f5);
+    text-align: center;
+    border-radius: 12px;
+  }
+  [role="alert"],
+  [role="status"],
+  .compare {
+    margin: 14px 0;
+    padding: 14px;
+    border-radius: 10px;
+    background: #e5f6ef;
+    color: #11584d;
+  }
+  [role="alert"] {
+    color: #95371c;
+    background: #fff1ea;
+  }
+  .compare {
+    background: #fffaec;
+    color: #6e5118;
+  }
+  @media (max-width: 1140px) {
+    .pair {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+  @media (max-width: 780px) {
+    .product-row,
+    .sku-view {
+      display: flex;
+      flex-wrap: wrap;
+      padding: 18px 0;
+      gap: 10px;
+    }
+    .product-row > div:first-child,
+    .product-row > .buttons,
+    .sku-view b {
+      width: 100%;
+    }
+    [data-title]::before {
+      content: attr(data-title) " ";
+      color: #657777;
+    }
+    .titles {
+      display: none;
+    }
+    .filters input {
+      max-width: 100%;
+      flex-basis: 100%;
+    }
+    .filters,
+    .buttons {
+      gap: 10px;
+    }
+    .panel {
+      padding: 15px;
+    }
+    .sku-edit label:not(:last-of-type) {
+      flex-basis: 100%;
+    }
+    dialog {
+      padding: 20px;
+    }
+  }
+}
+
+.catalog .field-error {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+}

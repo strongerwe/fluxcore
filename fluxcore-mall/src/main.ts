@@ -10,7 +10,17 @@ import { useSession } from "./auth/session";
 const pinia = createPinia();
 const app = createApp(App).use(pinia);
 const session = useSession(pinia);
-void session.initialize();
+const callback = location.pathname === "/auth/callback";
+const initialized = session.initialize();
 if (["/auth/callback", "/signed-out"].includes(location.pathname))
   history.replaceState(null, "", "/");
-app.use(makeRouter(createWebHistory())).mount("#app");
+const router = makeRouter(createWebHistory());
+app.use(router).mount("#app");
+void initialized.then(() => {
+  if (
+    callback &&
+    session.profile &&
+    session.destination.startsWith("/products")
+  )
+    void router.replace(session.destination);
+});

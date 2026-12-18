@@ -228,3 +228,16 @@ curl -i http://127.0.0.1:18080/api/admin/products
 无需启动日常服务即可在仓库根目录运行 `python3 scripts/check-product-schema.py --service`。需要 JDK 25、Maven 离线依赖、Docker 及本地 mysql:8.4 镜像。该命令新建临时容器，随机端口仅映射回环，使用独立测试库和临时凭据，完成后停止容器。测试使用受控身份响应，真实双端身份和网关验收另行执行。
 
 回退时先关闭页面入口及 Gateway 的 product-local，再停用 Product 的该配置，最后撤去 User 的 product-local。保留数据库和审计。
+
+### 前端商品入口
+
+在 IDEA 的两个 pnpm dev 运行配置中分别设置下列环境变量。Vite 启动时读取，修改后需重新启动对应开发服务。仅打开这两个前端开关不会自动启用后端商品服务。
+
+| 运行配置 | 环境变量 | 本地页面 |
+| --- | --- | --- |
+| FluxCore Admin | `VITE_STAFF_LOCAL=true` 和 `VITE_PRODUCT_LOCAL=true` | [类目与品牌](http://127.0.0.1:5174/product/catalog)、[商品管理](http://127.0.0.1:5174/products) |
+| FluxCore Mall | `VITE_PRODUCT_LOCAL=true` | [首页搜索](http://127.0.0.1:5173/)、[全部商品](http://127.0.0.1:5173/products) |
+
+管理员在商品中心新建类目和品牌，录入商品与各规格标价，保存草稿后单独上架。只读人员可以查看资料。若菜单缺失，核对 User 的 product-local 配置和本人接口的 product:read 权限。Mall 的商品查询不携带访问令牌。真实列表为空时先检查商品是否已上架、关联资料是否启用及是否存在启用规格。
+
+两端移除 VITE_PRODUCT_LOCAL 即可关闭新入口。Admin 保留 VITE_STAFF_LOCAL 时继续使用人员管理，移除它后恢复独立预览。无需清理商品数据。

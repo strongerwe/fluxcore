@@ -8,6 +8,8 @@ type Failure =
   | "network"
   | "path"
   | "unavailable"
+  | "missing"
+  | "http"
   | "limited";
 export class RequestFailure extends Error {
   constructor(
@@ -46,20 +48,26 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
       if (!axios.isAxiosError(error)) throw new RequestFailure("network");
       const status = error.response?.status;
       const kind =
-        status === 503
-          ? "unavailable"
-          : status === 429
-            ? "limited"
-            : status === 401
-              ? "login"
-              : status === 403
-                ? "forbidden"
-                : error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
-                  ? "timeout"
-                  : "network";
+        status === 404
+          ? "missing"
+          : status === 503
+            ? "unavailable"
+            : status === 429
+              ? "limited"
+              : status === 401
+                ? "login"
+                : status === 403
+                  ? "forbidden"
+                  : error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
+                    ? "timeout"
+                    : "network";
       throw new RequestFailure(
         kind,
-        error.response?.headers["x-trace-id"],
+        /^[a-zA-Z0-9_-]{1,64}$/.test(
+          error.response?.headers["x-trace-id"] ?? "",
+        )
+          ? error.response?.headers["x-trace-id"]
+          : undefined,
         Number(error.response?.headers["retry-after"]) || undefined,
       );
     }

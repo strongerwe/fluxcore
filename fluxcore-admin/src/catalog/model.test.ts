@@ -1,0 +1,94 @@
+import { expect, it } from "vitest";
+import { createMemoryHistory } from "vue-router";
+import { makeRouter } from "../router";
+import {
+  amount,
+  cents,
+  command,
+  draft,
+  blank,
+  permissionFor,
+  type Product,
+} from "./model";
+import { validTarget } from "./routes";
+const old: Product = {
+  id: "9007199254740993",
+  code: "S1",
+  name: "音箱",
+  categoryId: "1",
+  brandId: "2",
+  version: 3,
+  status: "ONLINE",
+  skus: [
+    {
+      id: "222",
+      code: "S1-A",
+      specs: { 颜色: "红" },
+      enabled: true,
+      priceCent: 19900,
+    },
+  ],
+};
+it("按十进制转换分价及边界", () => {
+  for (const value of [1, 29, 19900, 22900, 999999999])
+    expect(cents(amount(value))).toBe(value);
+  for (const value of ["0", "-1", "1.234", "1e2", "99999999", "", "1."])
+    expect(cents(value)).toBeUndefined();
+});
+it("整款编辑保留原 ID、规格及版本，禁止停用所有在售规格", () => {
+  const form = draft(old);
+  expect(command(form, old)).toEqual({
+    name: "音箱",
+    categoryId: "1",
+    brandId: "2",
+    version: 3,
+    skus: old.skus,
+  });
+  form.rows[0]!.enabled = false;
+  expect(() => command(form, old)).toThrow("下架");
+  form.rows.push({ ...blank(), values: [" 红 "], price: "229", code: "S1-B" });
+  expect(() => command(form, old)).toThrow("重复");
+  form.rows[1]!.values = ["绿"];
+  expect(command(form, old).skus[1]).not.toHaveProperty("id");
+});
+it("禁止越权路径与未登记动作", () => {
+  expect(permissionFor("products/1/status", "PUT")).toBe("publish");
+  expect(permissionFor("products/1", "GET")).toBe("read");
+  expect(permissionFor("brands", "POST")).toBe("write");
+  for (const path of [
+    "staff",
+    "products/1/role",
+    "categories/2/status",
+    "products/1/../2",
+    "products/0",
+    "products/1?token=1",
+  ])
+    expect(permissionFor(path, "PUT")).toBeUndefined();
+  for (const url of [
+    "//host",
+    "/products/0",
+    "/products/9223372036854775808",
+    "/products?redirect=evil",
+    "/products?page=1&page=2",
+  ])
+    expect(validTarget(url)).toBe(false);
+});
+it("商品路由要求员工模式和商品开关同时启用", async () => {
+  for (const [staff, enabled] of [
+    [true, false],
+    [false, true],
+    [true, true],
+  ] as const) {
+    const router = makeRouter(createMemoryHistory(), staff, enabled);
+    for (const path of [
+      "/product/catalog",
+      "/products",
+      "/products/new",
+      "/products/10",
+      "/products/10/edit?code=S1",
+    ]) {
+      await router.push(path);
+      expect(!!router.currentRoute.value.meta.catalog).toBe(staff && enabled);
+    }
+  }
+});

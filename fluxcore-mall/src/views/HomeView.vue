@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ProductView from "../catalog/ProductView.vue";
+import { catalogEnabled } from "../catalog/routes";
+import { useRouter, useRoute } from "vue-router";
 import { computed, ref, watch } from "vue";
 import { ElDialog } from "element-plus";
 import {
@@ -11,6 +14,8 @@ import {
 } from "@element-plus/icons-vue";
 import BrandLogo from "../BrandLogo.vue";
 import { useSession } from "../auth/session";
+const route = useRoute(),
+  router = useRouter();
 const session = useSession();
 const account = ref(false);
 const confirmExit = ref(false);
@@ -80,12 +85,24 @@ function show(name: string) {
     <div class="wrap bar">
       <BrandLogo />
       <nav>
-        <a href="#top">首页</a><a href="#categories">商品分类</a
-        ><button @click="show('我的订单')">我的订单</button>
+        <RouterLink to="/">首页</RouterLink
+        ><RouterLink v-if="catalogEnabled" to="/products">全部商品</RouterLink
+        ><a v-else href="#categories">商品分类</a
+        ><button v-if="!catalogEnabled" @click="show('我的订单')">
+          我的订单
+        </button>
       </nav>
       <div class="tools">
-        <button aria-label="搜索" @click="show('搜索分类')"><Search /></button
-        ><button aria-label="购物车" @click="show('购物车')">
+        <button
+          aria-label="搜索"
+          @click="catalogEnabled ? router.push('/products') : show('搜索分类')"
+        >
+          <Search /></button
+        ><button
+          v-if="!catalogEnabled"
+          aria-label="购物车"
+          @click="show('购物车')"
+        >
           <ShoppingBag /></button
         ><button
           class="member"
@@ -145,46 +162,71 @@ function show(name: string) {
         <button class="cta" @click="exit">确认退出</button>
       </template>
     </ElDialog>
-    <section
-      class="hero"
-      :style="{ backgroundColor: current.color }"
-      aria-label="主题推荐"
-    >
-      <div class="intro" aria-live="polite">
-        <small>FLUXCORE / {{ current.tag }}</small>
-        <h1>{{ current.heading }}</h1>
-        <p>{{ current.copy }}</p>
-        <button class="cta" @click="show(current.name)">
-          浏览{{ current.name }} <ArrowRight />
-        </button>
-      </div>
-      <img :src="'/' + current.key + '.svg'" :alt="current.alt + '插画'" />
-      <div class="slider">
-        <button aria-label="上一个主题" @click="step(-1)"><ArrowLeft /></button
-        ><span>0{{ index + 1 }} / 03</span
-        ><button aria-label="下一个主题" @click="step(1)">
-          <ArrowRight />
-        </button>
-      </div>
-    </section>
-    <section id="categories">
-      <div class="heading">
-        <h2>探索分类</h2>
-        <span>商城预览 · 商品尚未上架</span>
-      </div>
-      <div class="grid">
-        <button
-          v-for="item in collections"
-          :key="item.key"
-          :style="{ backgroundColor: item.color }"
-          @click="show(item.name)"
-        >
-          <small>{{ item.tag }}</small><b>{{ item.name }}</b
-          ><TopRight /><img :src="'/' + item.key + '.svg'" alt="" />
-        </button>
-      </div>
-    </section>
-    <button class="orders" @click="show('我的订单')">
+    <ProductView v-if="route.meta.catalog" />
+    <template v-else>
+      <section
+        class="hero"
+        :style="{ backgroundColor: current.color }"
+        aria-label="主题推荐"
+      >
+        <div class="intro" aria-live="polite">
+          <small>FLUXCORE / {{ current.tag }}</small>
+          <h1>{{ current.heading }}</h1>
+          <p>{{ current.copy }}</p>
+          <form
+            v-if="catalogEnabled"
+            class="shop-search"
+            @submit.prevent="
+              router.push({
+                path: '/products',
+                query: keyword.trim() ? { keyword: keyword.trim() } : {},
+              })
+            "
+          >
+            <input
+              v-model="keyword"
+              type="search"
+              maxlength="64"
+              aria-label="商品名称"
+              placeholder="搜索商品名称"
+            /><button>搜索</button>
+          </form>
+          <RouterLink v-if="catalogEnabled" class="shop-link" to="/products"
+            >全部商品 <ArrowRight
+          /></RouterLink>
+          <button v-else class="cta" @click="show(current.name)">
+            浏览{{ current.name }} <ArrowRight />
+          </button>
+        </div>
+        <img :src="'/' + current.key + '.svg'" :alt="current.alt + '插画'" />
+        <div class="slider">
+          <button aria-label="上一个主题" @click="step(-1)">
+            <ArrowLeft /></button
+          ><span>0{{ index + 1 }} / 03</span
+          ><button aria-label="下一个主题" @click="step(1)">
+            <ArrowRight />
+          </button>
+        </div>
+      </section>
+      <section v-if="!catalogEnabled" id="categories">
+        <div class="heading">
+          <h2>探索分类</h2>
+          <span>商城预览 · 商品尚未上架</span>
+        </div>
+        <div class="grid">
+          <button
+            v-for="item in collections"
+            :key="item.key"
+            :style="{ backgroundColor: item.color }"
+            @click="show(item.name)"
+          >
+            <small>{{ item.tag }}</small><b>{{ item.name }}</b
+            ><TopRight /><img :src="'/' + item.key + '.svg'" alt="" />
+          </button>
+        </div>
+      </section>
+    </template>
+    <button v-if="!catalogEnabled" class="orders" @click="show('我的订单')">
       我的订单 <ArrowRight />
     </button>
     <ElDialog

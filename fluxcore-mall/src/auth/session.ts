@@ -93,6 +93,9 @@ export const useSession = defineStore("mall", () => {
   }
   async function login() {
     if (busy.value) return;
+    destination.value = protocol.targetPath(
+      location.pathname + location.search + location.hash,
+    );
     reset("");
     busy.value = true;
     const epoch = generation;
@@ -163,8 +166,12 @@ export const useSession = defineStore("mall", () => {
       await handleCallback(params);
     } else {
       protocol.clearTransactions();
-      destination.value = protocol.targetPath(pathname + hash);
-      if (pathname === "/" && sessionStorage.getItem(resumeKey)) await login();
+      destination.value = protocol.targetPath(pathname + search + hash);
+      if (
+        (pathname === "/" || destination.value.startsWith("/products")) &&
+        sessionStorage.getItem(resumeKey)
+      )
+        await login();
     }
   }
   async function handleCallback(params: URLSearchParams) {
