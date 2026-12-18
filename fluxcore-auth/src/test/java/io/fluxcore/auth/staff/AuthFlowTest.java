@@ -18,8 +18,6 @@ import io.fluxcore.auth.AuthApplication;
 
 import static org.mockito.Mockito.*;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import java.net.*;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
@@ -50,7 +48,6 @@ class AuthFlowTest {
     private final ObjectMapper json = new ObjectMapper();
     private final String verifier = UUID.randomUUID().toString().repeat(2);
     private URI base;
-    private SSLContext ssl;
     private HttpClient api;
     private String basic;
     private String password;
@@ -58,15 +55,9 @@ class AuthFlowTest {
     @BeforeEach
     void prepare() throws Exception {
         Path dir = Path.of(System.getenv("FLUXCORE_AUTH_SETTINGS")).toAbsolutePath().getParent();
-        var store = KeyStore.getInstance(dir.resolve("tls/trust.p12").toFile(),
-                System.getenv("FLUXCORE_AUTH_KEYSTORE_PASSWORD").toCharArray());
-        var tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        tm.init(store);
-        ssl = SSLContext.getInstance("TLS");
-        ssl.init(null, tm.getTrustManagers(), null);
-        base = URI.create("https://[::1]:" + port);
+        base = URI.create("http://[::1]:" + port);
         assertTrue(InetAddress.getByName(base.getHost()).isLoopbackAddress());
-        api = HttpClient.newBuilder().sslContext(ssl).proxy(HttpClient.Builder.NO_PROXY).build();
+        api = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build();
         password = Files.readString(dir.resolve("local-admin.password")).strip();
         basic = "Basic " + Base64.getEncoder().encodeToString(("fluxcore-user:"
                 + Files.readString(dir.resolve("user-to-auth.password")).strip()).getBytes(StandardCharsets.UTF_8));
@@ -80,7 +71,7 @@ class AuthFlowTest {
     }
 
     private HttpClient browser() {
-        return HttpClient.newBuilder().sslContext(ssl).proxy(HttpClient.Builder.NO_PROXY)
+        return HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
                 .cookieHandler(new CookieManager()).build();
     }
 
@@ -158,7 +149,7 @@ class AuthFlowTest {
     void sameSessionRevokedOtherDeviceUnaffected() throws Exception {
         try (var first = browser(); var second = browser()) {
             var discovery = json.readTree(get(api, "/.well-known/openid-configuration", 200).body());
-            assertEquals("https://[::1]:18081", discovery.path("issuer").asText());
+            assertEquals("http://[::1]:18081", discovery.path("issuer").asText());
             assertFalse(discovery.has("userinfo_endpoint"));
             assertEquals("authorization_code", discovery.get("grant_types_supported").get(0).asText());
             assertEquals(1, discovery.get("grant_types_supported").size());
@@ -275,7 +266,7 @@ class AuthFlowTest {
             try (var replacement = new SpringApplicationBuilder(AuthApplication.class)
                     .profiles("staff-local").run("--server.port=0")) {
                 int newPort = ((ServletWebServerApplicationContext) replacement).getWebServer().getPort();
-                base = URI.create("https://[::1]:" + newPort);
+                base = URI.create("http://[::1]:" + newPort);
                 assertFalse(inspect(token).get("active").asBoolean());
                 exchange(pending, verifier, 400);
                 assertTrue(location(get(browser, authorize(), 302)).endsWith("/login"));

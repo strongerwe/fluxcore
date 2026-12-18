@@ -41,13 +41,13 @@ sequenceDiagram
 
 ## 登录与权限判定
 
-沿用 Boot 3.5.11 的 BOM，本地 POM 管理 Spring Authorization Server 1.5.6 和 Spring Security 6.5.8，实际编译兼容性待测。使用公开客户端 `fluxcore-admin-web`、授权码 + PKCE S256、OIDC，回调严格限定 `http://127.0.0.1:5174/auth/callback`。认证中心 issuer 使用 `https://[::1]:18081`，仅监听 IPv6 回环 ::1，与使用 127.0.0.1 的前端及 User 隔离登录 Cookie。部署时另定域名。浏览器使用经过验证的 OIDC 客户端库处理 state、nonce 与校验码，不放客户端密钥；一次性事务参数回调后清除，令牌仅留内存，不签发刷新令牌。登录表单保留 CSRF 防护，仅允许指定来源跨域。
+沿用 Boot 3.5.11 的 BOM，本地 POM 管理 Spring Authorization Server 1.5.6 和 Spring Security 6.5.8，实际编译兼容性待测。使用公开客户端 `fluxcore-admin-web`、授权码 + PKCE S256、OIDC，回调严格限定 `http://127.0.0.1:5174/auth/callback`。认证中心 issuer 使用 `http://[::1]:18081`，仅监听 IPv6 回环 ::1，与使用 127.0.0.1 的前端及 User 隔离登录 Cookie。部署时另定域名。浏览器使用经过验证的 OIDC 客户端库处理 state、nonce 与校验码，不放客户端密钥；一次性事务参数回调后清除，令牌仅留内存，不签发刷新令牌。登录表单保留 CSRF 防护，仅允许指定来源跨域。
 
 ### 登录与服务间信任（AC-001、002、011）
 
 1. 密码仅提交至 Auth 的登录入口。Auth 使用 Spring Security AuthenticationProvider 调用 User 的内部 `POST /internal/staff/authenticate`。User 在库内查找账号，在服务内比对哈希，成功仅返回人员 ID 与会话版本。外部统一提示登录失败，不泄露账号存在性。
 2. 用户登录后，Auth 复用已有登录会话前调用 User 内部状态查询，核对启用状态与会话版本。停用后拒绝旧会话换取新授权。JWT 的 sub 使用 `staff:<id>`，业务 scope 包含 admin.access，携带 session_version，不将角色作为权限依据。
-3. 内部调用只在受限网络中使用，联调仅绑定回环，采用有身份验证的服务间通道。Auth 访问 User 的凭证校验与状态查询须验证独立服务身份，User 访问 Auth 的标准 introspection 端点使用单独的保密客户端。两类服务凭据彼此隔离，均从本机私有配置读取。本机也验证 TLS，User 使用 https://127.0.0.1:18082。浏览器令牌不能代替服务凭据，日志不得记录请求体或认证头。
+3. 内部调用只在受限网络中使用，联调仅绑定回环，采用有身份验证的服务间通道。Auth 访问 User 的凭证校验与状态查询须验证独立服务身份，User 访问 Auth 的标准 introspection 端点使用单独的保密客户端。两类服务凭据彼此隔离，均从本机私有配置读取。按用户调整，staff-local 仅允许本机回环 HTTP，跨机部署须恢复 TLS。User 使用 http://127.0.0.1:18082。浏览器令牌不能代替服务凭据，日志不得记录请求体或认证头。
 
 ### 请求与撤权（AC-003 至 010、012）
 

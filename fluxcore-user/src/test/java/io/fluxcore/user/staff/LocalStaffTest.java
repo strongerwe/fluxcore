@@ -73,24 +73,29 @@ class LocalStaffTest {
         String check = "/internal/staff/session-check";
         String auth = "/internal/staff/authenticate";
         for (String credential : new String[]{"Bearer invalid", "Basic YTpi", ""}) {
-            var rejected = mvc.perform(post(check).secure(true).header("Authorization", credential)
+            var rejected = mvc.perform(post(check).header("Authorization", credential)
                     .contentType("application/json").content("{}")).andReturn().getResponse();
             assertEquals(401, rejected.getStatus());
             assertNotNull(rejected.getHeader("WWW-Authenticate"));
         }
+        var remote = mvc.perform(post(check).with(request -> {
+            request.setRemoteAddr("192.0.2.1");
+            return request;
+        }).header("Authorization", basic).contentType("application/json").content("{}")).andReturn().getResponse();
+        assertEquals(403, remote.getStatus());
         var login = Map.of("login", "local_admin", "password", Files.readString(dir.resolve("local-admin.password")).strip());
-        var response = mvc.perform(post(auth).secure(true).header("Authorization", basic)
+        var response = mvc.perform(post(auth).header("Authorization", basic)
                 .contentType("application/json").content(json.writeValueAsBytes(login))).andReturn().getResponse();
         assertEquals(200, response.getStatus());
         var identity = json.readTree(response.getContentAsByteArray());
         assertEquals(2, identity.size());
         assertTrue(identity.path("sub").asText().matches("staff:[1-9][0-9]*"));
         assertTrue(identity.path("sessionVersion").isIntegralNumber());
-        var active = mvc.perform(post(check).secure(true).header("Authorization", basic)
+        var active = mvc.perform(post(check).header("Authorization", basic)
                 .contentType("application/json").content(response.getContentAsByteArray())).andReturn().getResponse();
         assertEquals(200, active.getStatus());
         assertTrue(json.readTree(active.getContentAsByteArray()).path("active").asBoolean());
-        var denied = mvc.perform(post(check).secure(true).header("Authorization", basic).header("Origin","https://example.invalid")
+        var denied = mvc.perform(post(check).header("Authorization", basic).header("Origin","https://example.invalid")
                 .contentType("application/json").content("{}")).andReturn().getResponse();
         assertEquals(403, denied.getStatus());
     }

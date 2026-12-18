@@ -95,7 +95,7 @@ final class SessionPages {
         String state = (String) session.getAttribute("logoutState");
         grants.revoke(login);
         new SecurityContextLogoutHandler().logout(request, response, auth);
-        response.addHeader("Set-Cookie", "__Host-FCAUTH=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0");
+        response.addHeader("Set-Cookie", "FCAUTH_LOCAL=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
         response.sendRedirect(SIGNED_OUT + "?state=" + state);
     }
 }

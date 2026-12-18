@@ -1,6 +1,6 @@
 # M4 · Gateway 与 User 本人接口验证
 
-2026-12-18，在 0.0.1-SNAPSHOT 验证 AC-001、003、011、012 的后端部分。入口为 `GET http://127.0.0.1:18080/api/admin/me`，直连验证地址为 `GET https://127.0.0.1:18082/api/admin/me`。真实令牌来自 [M3](m3-verification.md) 的本机 Auth。浏览器回调与界面恢复留在 M5，人员写入留在 M6。
+2026-12-18，在 0.0.1-SNAPSHOT 验证 AC-001、003、011、012 的后端部分。入口为 `GET http://127.0.0.1:18080/api/admin/me`，直连验证地址为 `GET http://127.0.0.1:18082/api/admin/me`。真实令牌来自 [M3](m3-verification.md) 的本机 Auth。浏览器回调与界面恢复留在 M5，人员写入留在 M6。
 
 ## 设计落点
 
@@ -11,7 +11,7 @@
 
 ## 复验环境
 
-IDEA 依次启动 UserApplication、AuthApplication、GatewayApplication。三个实例都使用 staff-local，监听回环地址。沿用 [M2](m2-verification.md) 和 [M3](m3-verification.md) 的私有配置。User 须在私有设置文件同级准备 user-to-auth.password 及 tls/auth.pem。Gateway 的 FLUXCORE_TLS_DIR 使用项目私有证书目录的绝对路径，目录内为 auth.pem 和 user.pem，无需网关接触内省密码。默认启动不注册此业务路由。
+IDEA 依次启动 UserApplication、AuthApplication、GatewayApplication。三个实例都使用 staff-local，监听回环地址。沿用 [M2](m2-verification.md) 和 [M3](m3-verification.md) 的私有配置。User 须在私有设置文件同级准备 user-to-auth.password。Gateway 无需证书及内省密码。默认启动不注册此业务路由。
 
 使用 JDK 25.0.2，保持 IDEA User 实例可用，设置 M2 与 M3 的私有测试环境变量后执行 `mvn -o -pl fluxcore-auth,fluxcore-user,fluxcore-gateway -am verify`。Common 4、Gateway 10、Auth 15、User 9，合计 38 项，失败、错误、跳过均为 0。
 

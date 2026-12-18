@@ -51,7 +51,7 @@ final class AdminAuthentication implements AuthenticationManager, AutoCloseable 
     @Autowired
     AdminAuthentication(@Value("${FLUXCORE_USER_SETTINGS}") String settings,
                         StaffCredentialMapper mapper, ObjectMapper json) throws Exception {
-        this(mapper, json, new AdminTokens(directory(settings).resolve("tls/auth.pem")),
+        this(mapper, json, new AdminTokens(),
                 Files.readString(directory(settings).resolve("user-to-auth.password")).strip());
     }
 

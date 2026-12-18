@@ -44,7 +44,7 @@ class StaffSecurity {
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, paths).access((principal, context) -> {
                             var request = context.getRequest();
-                            boolean service = request.isSecure() && request.getHeader("Origin") == null
+                            boolean service = "127.0.0.1".equals(request.getRemoteAddr()) && request.getHeader("Origin") == null
                                     && principal.get().getAuthorities().stream()
                                     .anyMatch(a -> "staff:verify".equals(a.getAuthority()));
                             return new org.springframework.security.authorization.AuthorizationDecision(service);

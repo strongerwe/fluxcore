@@ -8,6 +8,3 @@ spring:
           httpclient:
             connect-timeout: 500
             response-timeout: 5s
-            ssl:
-              trusted-x509-certificates:
-                - file:${FLUXCORE_TLS_DIR}/user.pem

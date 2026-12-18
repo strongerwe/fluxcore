@@ -4,10 +4,10 @@
 
 ## 本机复验
 
-1. 按 M3、M4 的私有配置在 IDEA 启动 User、Auth、Gateway。本机直接使用回环 IP，浏览器需信任 Auth 的 ::1 开发证书，详见 [IP 调整记录](design-confirmation.md#本地联调改用回环-ip)。
+1. 按 M3、M4 的私有配置在 IDEA 启动 User、Auth、Gateway。本机直接使用回环 IP，无需证书，详见 [本地 HTTP 调整记录](design-confirmation.md#本地-http-联调)。
 2. 在 fluxcore-admin/.env.development.local 中设置 `VITE_STAFF_LOCAL=true`，通过 IDEA 启动 FluxCore Admin 和 FluxCore Mall。该开关不含凭据。未设置时保留原开发预览。真实模式认证失败时关闭业务入口。
 3. 打开 http://127.0.0.1:5174/system/staff ，按键盘 Enter 进入认证中心，使用本机测试员工登录。检查回到人员管理、切换工作台、刷新、退出、取消、重试和再次登录。只允许精确的 127.0.0.1 来源。不要在日志、截图或工单中附带授权参数。
-4. 本次使用独立 WebKit 2035 会话直连，沿用系统证书校验。桌面与 375 × 740 窄屏可操作，窄屏无横向溢出。Chrome 默认走本机代理时连接中断，测试会话直连时仍报 ERR_CERT_AUTHORITY_INVALID。尚未通过 Chrome 验收，未放宽证书校验或修改系统代理。
+4. HTTP 切换后，Chrome 和 WebKit 真实登录、刷新与注销通过。桌面及 375 × 740 窄屏无横向溢出。
 
 ## 验证结果
 

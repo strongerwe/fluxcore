@@ -50,7 +50,7 @@ import static io.fluxcore.auth.staff.SessionPages.*;
 class AuthSecurity {
     @Bean
     AuthorizationServerSettings serverSettings() {
-        return AuthorizationServerSettings.builder().issuer("https://[::1]:18081").build();
+        return AuthorizationServerSettings.builder().issuer("http://[::1]:18081").build();
     }
 
     @Bean

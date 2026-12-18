@@ -1,7 +1,7 @@
 import * as oauth from "oauth4webapi";
 
 import { RequestFailure } from "../api/client";
-const issuer = "https://[::1]:18081";
+const issuer = "http://[::1]:18081";
 const origin = "http://127.0.0.1:5174";
 const callback = origin + "/auth/callback";
 const client = {
@@ -69,9 +69,12 @@ export async function exchange(params: URLSearchParams) {
     [...params.keys()].some((k) => !["code", "state", "iss"].includes(k))
   )
     throw new Error();
+  // 仅允许本机 staff-local 的固定发行方通过 HTTP 联调。
   const options = {
+    [oauth.allowInsecureRequests]: true,
     signal: AbortSignal.timeout(10000),
     [oauth.customFetch]: async (url: string, init: RequestInit) => {
+      if (new URL(url).origin !== issuer) throw new Error();
       const response = await fetch(url, {
         ...init,
         credentials: "omit",

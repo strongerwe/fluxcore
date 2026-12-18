@@ -10,8 +10,6 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Component;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -20,14 +18,13 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.KeyStore;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 
 /**
- * 通过独立TLS信任库向User校验员工凭据及最新会话版本。
+ * 通过本机回环地址向 User 校验员工凭据及最新会话版本。
  *
  * <p>类型：class；源文件：StaffDirectory.java</p>
  * <p>创建时间：2026-12-18 13:05:10</p>
@@ -45,7 +42,6 @@ class StaffDirectory implements AutoCloseable {
     private final URI base;
 
     StaffDirectory(@Value("${FLUXCORE_AUTH_SETTINGS}") String path,
-                   @Value("${FLUXCORE_AUTH_KEYSTORE_PASSWORD}") String password,
                    @Value("${fluxcore.user-port:18082}") int port, ObjectMapper json) throws Exception {
         Path dir = Path.of(path).toAbsolutePath().getParent();
         String secret = Files.readString(dir.resolve("auth-to-user.password")).strip();
@@ -53,15 +49,10 @@ class StaffDirectory implements AutoCloseable {
             throw new IllegalStateException("未设置 User 服务凭据");
         }
         basic = "Basic " + Base64.getEncoder().encodeToString(("fluxcore-auth:" + secret).getBytes(StandardCharsets.UTF_8));
-        var store = KeyStore.getInstance(dir.resolve("tls/trust.p12").toFile(), password.toCharArray());
-        var factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        factory.init(store);
-        var ssl = SSLContext.getInstance("TLS");
-        ssl.init(null, factory.getTrustManagers(), null);
-        client = HttpClient.newBuilder().sslContext(ssl).proxy(HttpClient.Builder.NO_PROXY)
+        client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
                 .connectTimeout(Duration.ofMillis(500)).followRedirects(HttpClient.Redirect.NEVER).build();
         this.json = json;
-        this.base = URI.create("https://127.0.0.1:" + port + "/internal/staff/");
+        this.base = URI.create("http://127.0.0.1:" + port + "/internal/staff/");
     }
 
     StaffSession authenticate(String login, String password) {

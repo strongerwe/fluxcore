@@ -56,7 +56,7 @@ class AdminSecurity {
                 .oauth2ResourceServer(server -> server.authenticationManagerResolver(request -> authentication)
                         .authenticationEntryPoint(errors)
                         .bearerTokenResolver(request -> {
-                            if (!request.isSecure() || Collections.list(request.getHeaders("Authorization")).size() > 1) {
+                            if (!"127.0.0.1".equals(request.getRemoteAddr()) || Collections.list(request.getHeaders("Authorization")).size() > 1) {
                                 throw AdminTokens.invalid();
                             }
                             return bearer.resolve(request);

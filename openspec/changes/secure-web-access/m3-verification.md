@@ -9,9 +9,7 @@ IDEA 的 UserApplication 和 AuthApplication 依次以 `staff-local` 启动，�
 | 配置 | 用途 |
 | --- | --- |
 | FLUXCORE_AUTH_SETTINGS | 私有 properties 文件的绝对路径。fluxcore.introspection-hash 为内省服务独立 BCrypt 12 哈希 |
-| FLUXCORE_AUTH_KEYSTORE | Auth 主机证书的 PKCS12 文件 URI |
-| FLUXCORE_AUTH_KEYSTORE_PASSWORD | 私有密钥库及本地项目 TLS 信任库的保护口令，可由本机私有附加配置提供 |
-| 与 settings 同级的 auth-to-user.password、tls/trust.p12 | Auth 访问 User 的独立凭据及项目 HTTPS 信任库。拒绝不受信任的服务和重定向 |
+| 与 settings 同级的 auth-to-user.password | Auth 访问 User 的独立凭据。仅连接固定回环地址，禁止跟随重定向。 |
 
 真实联调测试还从私有目录读取本机虚构员工及内省客户端凭据。所有私有文件均在 Git 忽略的 .fluxcore 目录。测试用账号仅限隔离本机。复跑时先启用 User，再提供 M2 和本节环境变量，使用 JDK 25 运行 `mvn -pl fluxcore-auth,fluxcore-user -am verify`。未设置本地环境时，真实联调用例会跳过，不能用默认构建结果替代。
 
@@ -29,7 +27,7 @@ JDK 25.0.2，Maven 离线联合 verify，Common 4、Auth 15、User 6，共 25 �
 
 | 场景 | 方法与结果 |
 | --- | --- |
-| AC-001、002 | 实际 HTTPS 和本地 MySQL 完成表单、授权码、换码和签名核验。错误端口、缺 nonce、错误 PKCE 被拒。同码并发兑换一次 200、一次 400，无刷新令牌 |
+| AC-001、002 | 本机 HTTP 和本地 MySQL 完成表单、授权码、换码和签名核验。错误端口、缺 nonce、错误 PKCE 被拒。同码并发兑换一次 200、一次 400，无刷新令牌 |
 | AC-003、011 | 访问令牌含后台受众、客户端、员工主体、会话版本，无角色。ID Token 内省无效。错误 Basic 或员工 Bearer 访问内省返回 401。公开 JWKS 无私钥 |
 | AC-004 | 两个独立 Cookie 会话。退出前校验 CSRF 和回跳地址，退出后同一会话两枚访问令牌内省均不活跃，未换码失效，第二设备仍可用 |
 | AC-008 | 通过目录故障注入模拟校验返回停用，换码被拒并撤销关联授权。真实人员停用与再启用在 M6 补测 |

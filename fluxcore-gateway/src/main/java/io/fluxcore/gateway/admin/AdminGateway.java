@@ -5,7 +5,6 @@ import io.fluxcore.common.ApiResponse;
 import io.fluxcore.common.TraceId;
 import io.fluxcore.security.AdminFailure;
 import io.fluxcore.security.AdminTokens;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
@@ -19,7 +18,6 @@ import org.springframework.web.server.WebFilter;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -38,8 +36,8 @@ class AdminGateway {
     private static final String ME = "/api/admin/me";
 
     @Bean
-    AdminTokens gatewayVerifier(@Value("${FLUXCORE_TLS_DIR}") Path dir) throws Exception {
-        return new AdminTokens(dir.resolve("auth.pem"));
+    AdminTokens gatewayVerifier() {
+        return new AdminTokens();
     }
 
     @Bean
@@ -48,7 +46,7 @@ class AdminGateway {
                 .predicate(exchange -> ME.equals(exchange.getRequest().getURI().getRawPath()))
                 .and().method(HttpMethod.GET)
                 .filters(f -> f.removeResponseHeader("Set-Cookie"))
-                .uri("https://127.0.0.1:18082")).build();
+                .uri("http://127.0.0.1:18082")).build();
     }
 
     @Bean

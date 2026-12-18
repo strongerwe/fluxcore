@@ -7,15 +7,9 @@ import io.fluxcore.common.TraceId;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.jwt.*;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManagerFactory;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.KeyStore;
-import java.security.cert.CertificateFactory;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -31,7 +25,7 @@ import java.util.*;
  * @since 2026-12-18
  */
 public final class AdminTokens implements AutoCloseable {
-    public static final String ISSUER = "https://[::1]:18081";
+    public static final String ISSUER = "http://[::1]:18081";
     public static final String CLIENT = "fluxcore-admin-web";
     public static final String AUDIENCE = "fluxcore-admin-api";
     private final HttpClient http;
@@ -40,27 +34,13 @@ public final class AdminTokens implements AutoCloseable {
     private Instant expires = Instant.MIN;
     private boolean failed;
 
-    public AdminTokens(Path certificate) throws Exception {
-        this(pinnedClient(certificate));
+    public AdminTokens() {
+        this(HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
+                .connectTimeout(Duration.ofMillis(500)).followRedirects(HttpClient.Redirect.NEVER).build());
     }
 
     AdminTokens(HttpClient http) {
         this.http = http;
-    }
-
-    private static HttpClient pinnedClient(Path certificate) throws Exception {
-        var trust = KeyStore.getInstance("PKCS12");
-        trust.load(null, null);
-        try (var input = Files.newInputStream(certificate)) {
-            var cert = CertificateFactory.getInstance("X.509").generateCertificate(input);
-            trust.setCertificateEntry("auth", cert);
-        }
-        var factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        factory.init(trust);
-        var tls = SSLContext.getInstance("TLS");
-        tls.init(null, factory.getTrustManagers(), null);
-        return HttpClient.newBuilder().sslContext(tls).proxy(HttpClient.Builder.NO_PROXY)
-                .connectTimeout(Duration.ofMillis(500)).followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
     public Jwt verify(String token, String traceId) {
