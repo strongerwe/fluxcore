@@ -583,8 +583,15 @@ components:
               traceId:
                 $ref: "#/components/schemas/TraceId"
   schemas:
+    RowVersion:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
     StaffId:
       type: string
+      description: 正十进制字符串，服务端校验不超过 9223372036854775807
+      maxLength: 19
       pattern: ^[1-9][0-9]*$
       example: "102"
     TraceId:
@@ -658,8 +665,7 @@ components:
         enabled:
           type: boolean
         rowVersion:
-          type: integer
-          minimum: 0
+          $ref: "#/components/schemas/RowVersion"
         createdAt:
           type: string
           format: date-time
@@ -728,8 +734,7 @@ components:
         displayName:
           $ref: "#/components/schemas/DisplayName"
         rowVersion:
-          type: integer
-          minimum: 0
+          $ref: "#/components/schemas/RowVersion"
     UpdateRole:
       type: object
       additionalProperties: false
@@ -740,8 +745,7 @@ components:
         role:
           $ref: "#/components/schemas/Role"
         rowVersion:
-          type: integer
-          minimum: 0
+          $ref: "#/components/schemas/RowVersion"
     UpdateStatus:
       type: object
       additionalProperties: false
@@ -752,8 +756,7 @@ components:
         enabled:
           type: boolean
         rowVersion:
-          type: integer
-          minimum: 0
+          $ref: "#/components/schemas/RowVersion"
     MeResult:
       type: object
       additionalProperties: false
