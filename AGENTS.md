@@ -14,6 +14,28 @@
 ## 工程
 JDK 25、Maven 多模块、统一 BOM；每服务可独立构建部署。建议模块 gateway、auth、user、product、inventory、order、payment、marketing、common、reliable-message-starter；搜索与 AI 模块按阶段加入。禁止循环依赖及共享业务实体。使用 MyBatis-Plus，数据库迁移脚本版本化；迁移工具待确认。
 
+## Java 类型注释规范
+
+新建 Java 源文件时，在每个顶层类型声明上方添加 Javadoc。若有注解，将 Javadoc 放在首个注解之前。生产代码和测试代码均遵循此规范。
+
+```java
+/**
+ * 用途说明
+ *
+ * <p>类型：class；源文件：${NAME}.java</p>
+ * <p>创建时间：${DATE} ${TIME}</p>
+ *
+ * @author stronger
+ * @version 1.0.0
+ * @since ${DATE}
+ */
+```
+
+- 用一句中文说明该类型的具体用途。类型按实际声明填写 `class`、`interface`、`enum`、`record` 或 `@interface`。
+- `${NAME}` 填写不含扩展名的源文件名。创建时将全部占位符替换为实际值。
+- 使用项目本地时间（Asia/Shanghai），日期格式为 `yyyy-MM-dd`，时间格式为 `HH:mm:ss`。`@since` 与创建日期一致，后续编辑保留原创建时间和日期。
+- 作者统一为 `stronger`，初始版本为 `1.0.0`。
+
 ## 实现
 优先简单、可测试；不为未来需求过度抽象。核心状态变更异步，Outbox 与业务写入原子；消费者幂等，不能宣称端到端 exactly-once。关键状态更新需检查前置状态。禁止吞异常、无限重试、硬编码密钥、关闭安全校验以通过测试。
 

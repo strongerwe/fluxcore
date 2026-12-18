@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: fluxcore-inventory
+
+server:
+  port: 18084
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

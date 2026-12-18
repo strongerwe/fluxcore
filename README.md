@@ -5,18 +5,36 @@
 
 FluxCore 是面向高并发场景的分布式交易与智能运维平台。普通下单、限时秒杀和优惠券抢购共用交易基础设施。订单服务协调库存预占、支付、库存确认及超时补偿。MySQL 保存业务事实，Elasticsearch 承担商品搜索和订单查询。后续计划通过 MCP 接入只读故障诊断。
 
-项目处于设计阶段。首个 OpenSpec 变更为 `initialize-project`，范围包括 Maven 多模块骨架、健康检查和 Docker Compose 开发环境。暂不接入真实支付、购物车或物流。
+当前 `initialize-project` 已搭建工程骨架。应用可独立启动并提供健康检查，尚未实现交易、认证或网关路由。
 
-## 开发准备
+## 构建和启动
 
-使用 JDK 25、Maven 和 Docker Compose。运行 `java -version`、`mvn -v` 和 `docker compose version` 核对环境。工程骨架就绪后，在根目录执行以下命令。
+使用 JDK 25 和 Maven（本机验证版本 3.9.9）。从根目录构建，Maven 会同时解析独立 BOM 和父工程。首次构建需要访问依赖仓库。骨架启动无需 Docker 或中间件密码。
 
 ```sh
-docker compose config --quiet
-docker compose up -d
-docker compose ps
+# macOS 上显式选择 JDK 25
+export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+mvn -v
 mvn clean verify
+java -jar fluxcore-order/target/fluxcore-order-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1
 ```
+
+另开终端执行 `curl -fsS http://127.0.0.1:18085/actuator/health`，预期返回 `{"status":"UP"}`。用 Ctrl+C 停止应用。端口占用时可在启动命令末尾加 `--server.port=19085`，同时调整请求地址。
+
+| 应用 | 默认端口 | 应用 | 默认端口 |
+| --- | --- | --- | --- |
+| fluxcore-gateway | 18080 | fluxcore-inventory | 18084 |
+| fluxcore-auth | 18081 | fluxcore-order | 18085 |
+| fluxcore-user | 18082 | fluxcore-payment | 18086 |
+| fluxcore-product | 18083 | fluxcore-marketing | 18087 |
+
+网关使用 WebFlux，其他七个应用使用 MVC。`fluxcore-dependencies` 管理版本，`fluxcore-common` 和 `fluxcore-reliable-message-starter` 是普通库。单独构建订单服务可在根目录执行 `mvn -pl fluxcore-order -am clean package`。
+
+构建全部模块后，可用 Python 3 执行 `python3 scripts/check-services.py`。脚本在本机临时端口验证八个 JAR 的健康响应、进程隔离及端口冲突，结束时停止本次启动的应用。
+
+## 本地基础设施
+
+应用健康检查只反映骨架自身状态。需要外部依赖时，按[本地 Docker 环境管理手册](doc/local-infrastructure.md)准备私有配置和初始化脚本，分别验证五类中间件。
 
 请勿提交本地配置、密钥或真实业务数据。
 
