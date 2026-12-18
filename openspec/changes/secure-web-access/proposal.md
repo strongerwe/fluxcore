@@ -2,6 +2,10 @@
 
 2026-12-18 用户希望今天优先完成认证中心，并用管理后台验证人员管理。已确认首版只设管理员和只读人员。当前 Auth、Gateway 仅验证过独立健康端点与断点，Admin 只有模块入口和模拟请求测试，不能证明真实身份与授权。
 
+## 设计调整
+
+用户要求 Auth 负责登录和签发令牌，User 负责人员与角色。v2 取代提交 `4f907a0` 的未实施草案。人员接口和后台账号数据归 User，Auth 不维护员工表。新增内部认证协作与故障验收。
+
 ## What Changes
 
 - 先在本地联调环境完成 Admin 真实登录、退出、当前身份和网关转发，再完成员工账号查询、新建、角色变更、停用与启用。
@@ -21,4 +25,4 @@
 
 ## Impact
 
-涉及 fluxcore-auth、fluxcore-gateway、fluxcore-admin 和新增的本地 MySQL 逻辑库。新增授权服务及资源服务器依赖，沿用现有 BOM。不新增微服务，不要求其他服务连接认证库。见[设计](design.md)、[验收场景](specs/admin-access/spec.md)、[数据库设计](database-design.md)。
+涉及 fluxcore-auth、fluxcore-user、fluxcore-gateway、fluxcore-admin 和 User 独占的本地 MySQL 逻辑库 fluxcore_user。新增授权服务及资源服务器依赖，沿用现有 BOM。不新增微服务，不要求其他服务连接认证库。见[设计](design.md)、[验收场景](specs/admin-access/spec.md)、[数据库设计](database-design.md)。
