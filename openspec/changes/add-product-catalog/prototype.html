@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FluxCore · 商品目录联合评审</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162d29;--teal:#007564;--line:#e2eae7;--muted:#60746f;--orange:#be4716}
+body{margin:0;color:var(--ink);background:#f4f7f7;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:9px 14px;border-radius:8px;font-weight:550}
+button:hover{background:#e3ece9}button:focus-visible,input:focus-visible{outline:3px solid #38a8d6;outline-offset:2px}
+body>nav,.row,.logo,.actions,.bar,.tabs{display:flex;align-items:center;gap:12px}
+body>nav{padding:8px 3vw;color:white;background:#192a2a;flex-wrap:wrap;gap:6px}
+nav b{font-size:13px;color:#bbd7d0;letter-spacing:1px;margin-right:12px}
+nav button{color:#d2dfdb;font-size:13px;padding:7px 12px}
+nav button:hover,nav button[aria-current=true]{color:#fff;background:#3b5452}
+nav small{margin-left:auto;color:#b6c9c5}
+.row,.bar{justify-content:space-between;flex-wrap:wrap}
+.logo{font:bold 25px Arial;letter-spacing:-1.1px;gap:8px}
+.logo svg{width:30px;fill:#06947e}
+aside{padding:28px 20px;width:214px;background:white;border-right:1px solid var(--line)}
+aside small{display:block;margin:40px 12px 10px;letter-spacing:1px}
+aside button{display:block;width:100%;text-align:left;margin:4px 0}
+aside button.on,.tabs .on{background:#e3f5ef;color:var(--teal)}
+.shell{display:flex;min-height:calc(100vh - 52px)}
+section{min-width:0;flex:1}
+.bar{padding:18px 4%;background:white;border-bottom:1px solid var(--line)}
+main{max-width:1180px;margin:auto;padding:30px 4%}
+small,.muted{color:var(--muted);font-size:13px}h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:-.6px}h2{font-size:18px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:23px;margin-top:20px}
+.fields,.cards,.duo,.detail{display:grid;gap:18px}
+.fields,.cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fields{margin-top:18px}
+.field{color:var(--muted);font-size:13px}
+.value,input{background:#fff;border:1px solid #d5e0dc;display:block;border-radius:8px;padding:10px 12px;color:var(--ink);font-size:15px;margin-top:6px}
+input{width:min(320px,100%);margin-top:0}
+.primary{background:var(--teal);color:white}.primary:hover{background:#05594e}
+.secondary{border:1px solid #d7e2de;background:#fff}
+.link{color:var(--teal);padding:8px 2px}
+.tag{border-radius:20px;color:#087262;background:#e1f5ec;font-size:13px;display:inline-block;padding:4px 10px;white-space:nowrap}
+.off{background:#f1f3f4;color:#52615f}
+.note{background:#fff5e7;color:#8e4a12;padding:12px 16px;margin-top:18px;border-radius:9px}
+.line{display:grid;grid-template-columns:1.6fr 1fr 1fr .9fr 1.1fr;align-items:center;gap:12px;padding:16px 8px;border-top:1px solid var(--line)}
+.labels{background:#f6f8f8;border:none;font-size:13px;color:var(--muted);margin-top:17px;padding:11px 8px}
+.line small{display:block}.line .actions{justify-content:flex-end}
+.actions{flex-wrap:wrap}.foot{margin-top:22px}
+.mini{padding:16px 0;border-top:1px solid var(--line);margin-top:14px}
+.mall{background:#fff;min-height:100vh;color:#202723}
+.mall .logo svg{fill:#ed5d23}
+.mall .bar{padding:22px 6%}
+.mall main{padding:36px 5%;max-width:1260px}
+.mall h1{font-size:34px}
+.mall .primary{background:#202723;border-radius:24px}
+.mall .link{color:var(--orange)}
+.cards{margin-top:28px;gap:24px}
+.art{display:grid;place-items:center;aspect-ratio:1.25;border-radius:21px;overflow:hidden;width:100%}
+.art img{max-width:90%;width:90%;height:100%;object-fit:contain;transition:transform .2s}
+.card{padding:0;text-align:left;font-weight:400}.card:hover{background:none}.card:hover img{transform:scale(1.04)}
+.card b{display:block;font-size:20px;margin:6px 0}
+.card small{display:block;margin-top:16px}
+.price{color:var(--orange);font-size:25px;font-weight:650;font-variant-numeric:tabular-nums}
+.detail{grid-template-columns:1.15fr 1fr;gap:6%;align-items:center;margin-top:20px}
+.detail .art{aspect-ratio:1.06}.detail .price{font-size:34px;margin-top:12px}
+.detail h2{font-size:15px;margin:22px 0 10px}
+.choice{border:1px solid #d4dcd6;background:white;display:inline-flex;gap:9px;align-items:center;margin-right:8px}
+.choice[aria-pressed=true]{border-color:#bf4715;box-shadow:inset 0 0 0 1px #bf4715;background:#fff7f1}
+i{display:inline-block;width:15px;height:15px;border-radius:50%}
+.empty{text-align:center;padding:64px 0}.empty p{margin:14px auto 25px}
+dialog{width:min(440px,92vw);border:none;border-radius:18px;padding:28px;color:inherit}
+dialog::backdrop{background:#0b232265}
+dialog p{margin:18px 0 24px;white-space:pre-line}
+@media(max-width:800px){
+aside{display:none}.fields,.duo,.detail{grid-template-columns:1fr;gap:14px}
+.line{grid-template-columns:1fr 1fr;gap:7px}.line .actions{grid-column:1/-1}
+.labels{display:none}.line:not(.labels){margin-top:12px}.line span[data-label]:before{content:attr(data-label) " ";display:block;color:var(--muted);font-size:12px}
+.cards{grid-template-columns:1fr 1fr;gap:22px 12px}.card b{font-size:17px}.card small{font-size:12px}.card .price{font-size:19px}
+.panel{padding:15px}.mall main,main{padding:19px 5%}.mall h1,h1{font-size:23px}.mall .bar{padding:15px 5%}
+.detail .art{aspect-ratio:1.45}.detail .price{font-size:26px}.detail h2{margin-top:13px}
+nav small,.wide{display:none}body>nav{gap:2px;padding:6px 3%}nav button{padding:6px 8px;font-size:12px}nav b{width:100%;font-size:12px}
+.logo{font-size:21px}.logo svg{width:25px}.actions{gap:8px}.bar{font-size:13px}
+}
+</style>
+<nav aria-label="联合评审页面"><b>商品目录 · 交互示意</b><button data-page="base">类目与品牌</button><button data-page="list">商品管理</button><button data-page="edit">规格与发布</button><button data-page="mall">商城列表</button><button data-page="detail">商品详情</button><small>示例数据 · 刷新重置</small></nav>
+<div id="view"></div>
+<dialog><h2></h2><p></p><div class="row"><button onclick="this.closest('dialog').close()">取消</button><button id="ok" class="primary">确定</button></div></dialog>
+<script>
+const view=document.querySelector('#view'),dialog=document.querySelector('dialog')
+const logo='<span class="logo"><svg viewBox="0 0 34 34" aria-hidden="true"><path d="M1 13 9 2h24l-8 11zm0 14 8-11h17L14 32H1l4-5z"/></svg>FluxCore</span>'
+const goods=[['随行音箱','音频设备','声屿','S1','sound','#fae6d7'],['机械键盘','桌面好物','方格','K2','desk','#e4eee9'],['轻行水壶','户外出行','山径','B3','travel','#ececde']]
+let page='edit',published=true,orange=true,choice=0,selected=0,readonly=false
+const dest=(p,t,cls='')=>'<button class="'+cls+'" data-page="'+p+'">'+t+'</button>'
+const action=(fn,t,cls='link')=>'<button class="'+cls+'" onclick="'+fn+'">'+t+'</button>'
+const tag=(on,yes='启用',no='停用')=>'<span class="tag '+(on?'':'off')+'">'+(on?yes:no)+'</span>'
+const labels=arr=>'<div class="line labels">'+arr.map(x=>'<span>'+x+'</span>').join('')+'</div>'
+const field=(k,v)=>'<div class="field">'+k+'<div class="value">'+v+'</div></div>'
+const cell=(k,v)=>'<span data-label="'+k+'">'+v+'</span>'
+const art=(g)=>'<div class="art" style="background:'+g[5]+'"><img src="art/'+g[4]+'.svg" alt="类目示意插画"></div>'
+function ask(title,body,ok,fn){
+ dialog.querySelector('h2').textContent=title;dialog.querySelector('p').textContent=body
+ const b=dialog.querySelector('#ok');b.textContent=ok;b.onclick=()=>{dialog.close();fn()};dialog.showModal()
+}
+function publish(){
+ ask(published?'下架随行音箱？':'上架随行音箱？',published?'下架后，商城列表不再展示这款商品，原详情链接也将失效。':'声屿 · 音频设备\n'+(orange?'2 个启用规格，¥199.00 至 ¥229.00':'1 个启用规格，¥229.00')+'。上架后游客可见。',published?'确认下架':'确认上架',()=>{published=!published;render()})
+}
+function toggle(){ask(orange?'停用橙色款并保存？':'启用橙色款并保存？',orange?'绿色款仍可选。商城起价将变为 ¥229.00。':'橙色款将恢复，商城起价为 ¥199.00。','确认保存',()=>{orange=!orange;choice=orange?0:1;render()})}
+function preview(){ask('只读示意','此处展示页面结构。实际维护时可填写编码和名称，保存前校验重名和引用。','知道了',()=>{})}
+function admin(){
+ let body=''
+ if(page==='base')body='<h1>类目与品牌</h1><div class="duo">'+['商品类目','品牌'].map((title,i)=>'<div class="panel"><div class="row"><h2>'+title+'</h2>'+(readonly?'':action('preview()','＋ 新建','secondary'))+'</div>'+goods.map(g=>'<div class="row mini"><b>'+g[i+1]+'</b>'+tag(true)+(readonly?'':action('preview()','编辑'))+'</div>').join('')+'</div>').join('')+'</div>'
+ if(page==='list')body='<div class="row"><h1>商品管理</h1>'+(readonly?'':dest('edit','查看规格与发布','primary'))+'</div><div class="panel"><div class="muted">全部商品 · 3 款</div>'+labels(['商品 / 编码','类目 ID','品牌 ID','状态',''])+goods.map((g,i)=>'<div class="line"><b>'+g[0]+'<small>'+g[3]+'</small></b>'+cell('类目 ID',10+i)+cell('品牌 ID',20+i)+tag(i||published,'已上架','已下架')+'<div class="actions">'+(i?'<small>示例行</small>':dest('edit',readonly?'查看':'编辑','link')+(readonly?'':action('publish()',published?'下架':'上架')))+'</div></div>').join('')+'</div>'
+ if(page==='edit')body='<div class="row"><div><small>商品管理　/　S1</small><h1>随行音箱　'+tag(published,'已上架','已下架')+'</h1></div><div class="actions">'+dest('list','返回列表','secondary')+(readonly?'':action('publish()',published?'下架商品':'上架商品','primary'))+'</div></div><div class="panel"><h2>基本信息</h2><div class="fields">'+field('商品名称','随行音箱')+field('商品类目','音频设备')+field('品牌','声屿')+'</div></div><div class="panel"><div class="row"><h2>销售规格</h2><small>已启用 '+(orange?2:1)+' / 2</small></div>'+labels(['SKU 编码','颜色 / 容量','标价（元）','状态',''])+[0,1].map(i=>'<div class="line"><b>S1-'+(i?'GREEN':'ORANGE')+'</b>'+cell('规格',(i?'绿色':'橙色')+' / 标准版')+cell('标价','¥'+(i?'229':'199')+'.00')+tag(i||orange)+'<div class="actions">'+(readonly?'':i?'<small>保留绿色款</small>':action('toggle()',orange?'停用橙色款':'启用橙色款'))+'</div></div>').join('')+'</div><div class="row foot"><span class="muted">'+(published?'保存后，商城新请求将看到最新价格。':'当前已下架，商城详情不可见。')+'</span>'+action('openProduct(0)','查看商城效果 →')+'</div>'
+ return '<div class="shell"><aside>'+logo+'<small>运营后台</small>'+dest('list','商品管理',page!=='base'?'on':'')+dest('base','类目与品牌',page==='base'?'on':'')+'</aside><section><div class="bar"><b>商品中心</b><div class="actions">'+tag(!readonly,'管理员','只读人员')+action('readonly=!readonly;render()',readonly?'切换管理员':'切换只读','secondary')+'</div></div><main>'+body+'</main></section></div>'
+}
+function openProduct(i){selected=i;choice=i||orange?0:1;go('detail')}
+function mall(){
+ const g=goods[selected],price=i=>[orange?199:229,369,89][i]
+ let body=''
+ if(page==='mall')body='<div class="row"><h1>探索商品</h1><input type="search" aria-label="按名称搜索" placeholder="搜索商品名称" oninput="search(this.value)"></div><div class="cards">'+goods.map((item,i)=>!i&&!published?'':'<button class="card" data-name="'+item[0]+'" onclick="openProduct('+i+')">'+art(item)+'<small>'+item[1]+'　/　'+item[2]+'</small><b>'+item[0]+'</b><span class="price">¥'+price(i)+'.00</span> 起</button>').join('')+'</div><p class="empty" hidden>没有匹配的商品，请更换关键词。</p>'
+ else if(!selected&&!published)body='<div class="empty"><h1>商品暂不可见</h1><p>这款商品可能已下架，去看看其他商品吧。</p>'+dest('mall','返回商品列表','primary')+'</div>'
+ else body=dest('mall','← 返回商品列表','link')+'<div class="detail"><div>'+art(g)+'<small>类目插画，仅供示意</small></div><div><small>'+g[1]+'　/　'+g[2]+'</small><h1>'+g[0]+'</h1><div class="price" aria-live="polite">¥'+(selected?price(selected):choice?229:199)+'.00</div>'+(selected?'':'<h2>颜色</h2>'+[0,1].map(i=>i||orange?'<button class="choice" aria-pressed="'+(choice===i)+'" onclick="choice='+i+';render();document.querySelector(\'.choice[aria-pressed=true]\').focus()"><i style="background:'+(i?'#4b806e':'#ef7129')+'"></i>'+(i?'绿色':'橙色')+'</button>':'').join(''))+'<h2>容量</h2><span class="choice" style="padding:9px 14px;border-radius:8px">标准版</span><p class="muted foot">当前仅供浏览，暂未开放购买。</p></div></div>'
+ return '<div class="mall"><div class="bar">'+logo+dest('mall','全部商品')+'</div><main>'+body+'</main></div>'
+}
+function search(q){const cards=[...document.querySelectorAll('.card')];cards.forEach(c=>c.hidden=!c.dataset.name.includes(q.trim()));document.querySelector('.empty').hidden=cards.some(c=>!c.hidden)}
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.page===page)))
+ view.innerHTML=['mall','detail'].includes(page)?mall():admin()
+}
+function go(p){page=p;render();window.scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){if(b.dataset.page==='detail')openProduct(0);else go(b.dataset.page)}})
+render()
+</script>
+</html>

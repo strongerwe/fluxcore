@@ -1,0 +1,512 @@
+openapi: 3.0.3
+info:
+  title: FluxCore Mall 商品浏览
+  version: 0.1.0-draft
+  description: 待确认，未开放。允许匿名读取。提供令牌时必须校验 mall.access 和消费者身份。
+servers:
+  - url: http://127.0.0.1:18080
+security:
+  - {}
+  - MallBearer: []
+paths:
+  /api/mall/products:
+    get:
+      operationId: mallListProducts
+      summary: 分页查询商品
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: keyword
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+      responses:
+        "200":
+          $ref: "#/components/responses/ProductPageResult"
+        "400":
+          $ref: "#/components/responses/INVALID_ARGUMENT"
+        "401":
+          $ref: "#/components/responses/UNAUTHENTICATED"
+        "403":
+          $ref: "#/components/responses/ACCESS_DENIED"
+        "500":
+          $ref: "#/components/responses/INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/DEPENDENCY_UNAVAILABLE"
+  /api/mall/products/{id}:
+    get:
+      operationId: mallGetProduct
+      summary: 查询商品详情
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+            description: 正整数，最大值 9223372036854775807
+      responses:
+        "200":
+          $ref: "#/components/responses/ProductResult"
+        "400":
+          $ref: "#/components/responses/INVALID_ARGUMENT"
+        "401":
+          $ref: "#/components/responses/UNAUTHENTICATED"
+        "403":
+          $ref: "#/components/responses/ACCESS_DENIED"
+        "404":
+          $ref: "#/components/responses/PRODUCT_NOT_FOUND"
+        "500":
+          $ref: "#/components/responses/INTERNAL_ERROR"
+        "503":
+          $ref: "#/components/responses/DEPENDENCY_UNAVAILABLE"
+components:
+  securitySchemes:
+    MallBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    INVALID_ARGUMENT:
+      description: INVALID_ARGUMENT
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - INVALID_ARGUMENT
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+    UNAUTHENTICATED:
+      description: UNAUTHENTICATED
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - UNAUTHENTICATED
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+    ACCESS_DENIED:
+      description: ACCESS_DENIED
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - ACCESS_DENIED
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+    PRODUCT_NOT_FOUND:
+      description: PRODUCT_NOT_FOUND
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - PRODUCT_NOT_FOUND
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+    INTERNAL_ERROR:
+      description: INTERNAL_ERROR
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - INTERNAL_ERROR
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+    DEPENDENCY_UNAVAILABLE:
+      description: DEPENDENCY_UNAVAILABLE
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - DEPENDENCY_UNAVAILABLE
+              message:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+    ProductPageResult:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - OK
+              message:
+                type: string
+              data:
+                $ref: "#/components/schemas/ProductPage"
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+    ProductResult:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - data
+              - traceId
+            properties:
+              code:
+                type: string
+                enum:
+                  - OK
+              message:
+                type: string
+              data:
+                $ref: "#/components/schemas/Product"
+              traceId:
+                type: string
+                pattern: ^[A-Za-z0-9_-]{1,64}$
+  schemas:
+    Sku:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - specs
+        - priceCent
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: 正整数，最大值 9223372036854775807
+        specs:
+          type: object
+          maxProperties: 3
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 32
+          description: 键名 1–16 个码点，拒绝空白和重复键，空对象代表单规格
+        priceCent:
+          type: integer
+          minimum: 1
+          maximum: 999999999
+    Summary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - categoryName
+        - brandName
+        - minPriceCent
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: 正整数，最大值 9223372036854775807
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        categoryName:
+          type: string
+          minLength: 1
+          maxLength: 64
+        brandName:
+          type: string
+          minLength: 1
+          maxLength: 64
+        minPriceCent:
+          type: integer
+          minimum: 1
+          maximum: 999999999
+    ProductPage:
+      type: object
+      additionalProperties: false
+      required:
+        - page
+        - size
+        - total
+        - items
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          default: 1
+        size:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+        total:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Summary"
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - categoryName
+        - brandName
+        - skus
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+          description: 正整数，最大值 9223372036854775807
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        categoryName:
+          type: string
+          minLength: 1
+          maxLength: 64
+        brandName:
+          type: string
+          minLength: 1
+          maxLength: 64
+        skus:
+          type: array
+          items:
+            $ref: "#/components/schemas/Sku"
+          minItems: 1
+          maxItems: 100

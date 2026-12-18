@@ -30,6 +30,12 @@ JDK 25、Maven 多模块、统一 BOM；每服务可独立构建部署。建议�
 
 新增业务接口先按 [Admin 与 Mall API 边界规范](doc/api/README.md)明确所属端和数据范围。后台使用 `/api/admin/**`，商城使用 `/api/mall/**`。两端分别维护入口、请求与响应字段、权限校验、OpenAPI 和越权测试。认证协议与内部接口单独管理。
 
+## 前后端联合设计评审
+
+凡涉及前端业务功能，首次提交评审前先列明 Admin、Mall 及其他受影响端（含 Auth 托管页）。按 [前端设计模板](openspec/schemas/fluxcore-java/templates/frontend-design.md) 输出变更目录下的 frontend-design.md，逐端给出页面示意、操作流程、权限、API、异常恢复、移动端布局与验收场景。未涉及的端简述原因和回归边界，不虚构功能。纯后端变更无需此前端附件。
+
+以 design.md 为统一入口，连同规格、适用的数据库设计、接口契约、页面方案与待决问题一次展示、一次确认。确认前不建任务、不编码、不迁移。确认后同一版本统一留存基线、拆分实现和联调任务，已确认范围不再按端重复询问。
+
 ## 前端开发规范
 
 - Mall 和 Admin 使用 Vue 3、TypeScript 严格模式、Vite、Vue Router、Pinia、Axios、Element Plus 和 SCSS。组件采用单文件组件与 `<script setup lang="ts">`，按业务功能组织。ECharts 按后台报表需求引入。

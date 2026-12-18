@@ -22,9 +22,9 @@ rules:
     - 对照 AC 说明模块边界、接口、权限、异常、验证与回滚。版本选择列出依据和验证状态。
     - 异步写入按需覆盖 Outbox、幂等、重试与死信、乱序、补偿和对账，不承诺端到端 exactly-once。
     - 涉及表、索引、约束或数据迁移时，按 openspec/schemas/fluxcore-java/templates/database-design.md 编写变更目录内的 database-design.md 并链接它。
-    - Web 变更说明目标客户端、路由及 API 权限、数据归属、交互状态、响应式布局和构建边界。
+    - 涉及前端业务时按 templates/frontend-design.md 输出 frontend-design.md，在 design.md 汇总各端页面示意、交互、权限、接口、数据和验收场景，与后端及数据库同版一次确认。未涉及端说明原因。
   design-confirmation:
-    - 仅记录对当前版本的明确确认及其依据，核对规格、设计和适用的 SQL，列出未验证项。
+    - 仅记录对当前版本的明确确认及其依据，核对规格、设计、适用的前端附件、接口契约和 SQL，列出未验证项。
   tasks:
     - 每项注明目标模块、关联 AC 和验证方法，使用带编号的 Markdown 复选框。安排回归和代码评审任务。
 

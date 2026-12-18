@@ -19,6 +19,12 @@
 
 本例只涉及 Maven 多模块骨架、健康检查、公共基础和本地开发环境。先核对已有 [Compose 配置](../compose.yaml) 和[基础环境手册](local-infrastructure.md)，记录依赖版本依据与最小构建结果。订单、库存和支付的业务逻辑留给后续变更。
 
+### 涉及前端业务时一起评审
+
+在首次评审前交付完整的用户路径。以商品上架为例，先展示后台编辑和发布，再展示商城列表和详情，说明发布失败、撤权、下架后各页如何响应。对照每个页面动作核对所需的 API、权限、存储和验收场景。若只涉及一端，说明另一端为何无需变更。
+
+使用 design.md 汇总本版范围和待决问题，将前端方案、示意图或原型、接口契约以及适用的数据设计一并呈现。确认后记录同一版材料，随后拆任务。无需按端分别批准。变更范围发生变化时，集中展示差异及受影响场景。本约定沿用现有确认节点，纯后端变更不要求额外附件。
+
 ## 2. 工作流与产物
 
 每个变更使用独立目录 `openspec/changes/<change>/`。下图中实线表示执行顺序，虚线表示按需补充的材料。
@@ -27,6 +33,8 @@
 flowchart TD
     P[提案 proposal] --> S[增量规格 specs]
     P --> D[开发设计 design]
+    D -.涉及前端业务.-> UI[各端页面与接口契约]
+    UI -.纳入核对.-> C
     D -.涉及数据变更.-> DB[数据库设计与 SQL]
     S --> C{当前版本已明确确认？}
     D --> C
@@ -47,6 +55,7 @@ flowchart TD
 | [proposal.md](../openspec/schemas/fluxcore-java/templates/proposal.md) | 写清需求来源、现状、目标、非目标、新增或修改的能力及影响范围。 |
 | [specs/能力名/spec.md](../openspec/schemas/fluxcore-java/templates/spec.md) | 每个能力一份增量规格。新增能力以小写短横线命名，修改能力沿用主规格名称。 |
 | [design.md](../openspec/schemas/fluxcore-java/templates/design.md) | 说明方案取舍、模块边界、接口与事件、失败处理、验证、回滚和待确认事项。 |
+| [frontend-design.md](../openspec/schemas/fluxcore-java/templates/frontend-design.md) | 涉及前端业务时生成。按端列出页面、示意、交互、权限、API、异常状态及验收。由 design.md 引用并纳入同版基线。 |
 | [database-design.md](../openspec/schemas/fluxcore-java/templates/database-design.md) | 涉及表、索引、约束或迁移时按需生成，由设计引用。核对 MySQL 8.4、SQL、执行计划和数据恢复方式。 |
 | [design-confirmation.md](../openspec/schemas/fluxcore-java/templates/design-confirmation.md) | 仅在明确批准后记录确认依据、范围、文件版本、受影响场景和未验证项。 |
 | [tasks.md](../openspec/schemas/fluxcore-java/templates/tasks.md) | 按依赖拆分，逐项写明模块、验收编号、验证方式和预期结果。 |
@@ -57,7 +66,7 @@ flowchart TD
 ## 3. 如何确认、修订与恢复
 
 1. **交付设计。** 提案完成后，规格和开发设计可并行编写。交付前核对两者的验收编号，列出待审路径和影响实施范围的未决问题。请求生成或评审设计不代表批准。
-2. **保留确认版本。** 能从 Git 还原原文时，记录提交号和路径。尚未提交的材料按原相对路径保存在当前变更的 `baseline/v1/`，包括适用的数据库设计和 SQL。不要用空确认文件提前解锁任务。
+2. **保留确认版本。** 能从 Git 还原原文时，记录提交号和路径。尚未提交的材料按原相对路径保存在当前变更的 `baseline/v1/`，包括适用的前端设计、示意图、各端 API 契约、数据库设计和 SQL。不要用空确认文件提前解锁任务。
 3. **恢复或修改。** 生成任务、开始实施、恢复工作前都要与确认版比较。内容变化时先列明差异和受影响的验收场景，重新确认后保存 `baseline/v2/` 等新版本。保留人工修订及有效勾选，重新验证受影响的完成项。
 4. **同步外部副本。** 如果另有需求目录下的任务清单，以上次发布的 `baseline/tasks-published.md` 为基准比较双方改动，澄清冲突后同步。没有独立副本时直接维护 `tasks.md`。
 

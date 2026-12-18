@@ -24,11 +24,13 @@ artifacts:
     requires: [proposal]
   - id: design
     generates: design.md
-    description: 中文开发设计与按需编写的 MySQL 设计
+    description: 前后端联合设计与按需编写的数据库、页面方案
     template: design.md
     instruction: |
       根据提案与需求给出方案、取舍、备选、风险和验收方法。与规格并行编写时在交付前补齐 AC 映射。
       数据库变更使用同一 schema 的 templates/database-design.md，另存为 database-design.md。
+      涉及前端业务时按 templates/frontend-design.md 编写 frontend-design.md，逐端展示页面示意、交互状态、权限、数据与 API、移动端及 AC。未涉及端说明原因，纯后端免写。
+      在 design.md 汇总各端、服务、契约、适用数据库设计及待决问题，按同一版本一次提交确认。
       若用户指定独立需求文件且需要同目录交付，发布中文设计副本并记录路径，保留人工修订。
       展示设计、规格和待决问题，等待研发明确确认。此时不要预建确认记录或任务清单。
     requires: [proposal]
@@ -38,7 +40,7 @@ artifacts:
     template: design-confirmation.md
     instruction: |
       仅在用户明确批准当前设计后创建此文件。生成设计或请求评审不代表批准。
-      未确认时停在此处，列出待审文件，不创建空文件。核对人工修订、规格、设计及适用的数据库设计和 SQL。
+      未确认时停在此处，列出待审文件，不创建空文件。核对人工修订、规格、设计以及适用的前端设计、页面示意、各端契约、数据库设计和 SQL。统一记录，不按端重复确认。
       用可还原原文的 Git 提交号和路径标识确认版；未提交的文件在变更目录 baseline/v1/ 按原相对路径保存快照。
       重新确认时递增版本，保留历史，记录差异和受影响 AC。未决事项影响实施范围时先澄清。
     requires: [specs, design]
@@ -47,7 +49,7 @@ artifacts:
     description: 关联模块、验收场景及验证方式的任务清单
     template: tasks.md
     instruction: |
-      比较当前设计和确认记录，内容有变化时先展示差异并重新确认。按依赖顺序拆分可单独验证的任务。
+      比较当前设计和确认记录，内容有变化时先展示差异并重新确认。按依赖顺序拆分可单独验证的任务。涉及前端时按端列实现、异常交互、真实联调和跨端回归任务。
       使用 ## 数字. 分组标题，每项以 "- [ ] X.Y " 开头。保留人工编辑和仍有效的完成状态。
       若另有需求目录清单，以上次发布的 baseline/tasks-published.md 为基准核对双侧修订，处理冲突后同步并更新发布快照。
     requires: [specs, design, design-confirmation]
@@ -55,6 +57,6 @@ apply:
   requires: [design-confirmation, tasks]
   tracks: tasks.md
   instruction: |
-    先核对确认版本与当前规格、设计和所有适用脚本。缺少确认依据或内容变化时先暂停并请求确认。
+    先核对确认版本与当前规格、设计、适用的前端附件、契约和脚本。缺少确认依据或内容变化时先暂停并请求确认。
     按 tasks.md 逐项实施并验证，通过后再勾选。记录失败、未验证项及回滚办法。
     评审对照实际差异与 AC，收到缺陷或审核意见后补充修复、回归、复审任务，保留历次报告。

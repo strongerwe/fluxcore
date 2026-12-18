@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 440"><defs><linearGradient id="g"><stop stop-color="#233b37"/><stop offset=".3" stop-color="#57736a"/><stop offset=".8" stop-color="#19312e"/><stop offset="1" stop-color="#081e1c"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="11"/></filter></defs>
+<ellipse cx="250" cy="391" rx="106" ry="11" fill="#183933" filter="url(#b)" opacity=".28"/>
+<g transform="rotate(18 260 220)"><rect x="202" y="27" width="116" height="92" rx="40" stroke="#172c29" stroke-width="14" fill="none"/>
+<rect x="189" y="68" width="142" height="76" fill="url(#g)" rx="17"/><rect x="185" y="111" width="150" height="10" fill="#fc853f" rx="4"/>
+<rect x="176" y="122" width="168" height="273" rx="31" fill="url(#g)"/><text transform="translate(267 339) rotate(-90)" font-family="Arial" font-size="27" font-weight="bold" fill="#f7f6e1">FluxCore</text></g></svg>
