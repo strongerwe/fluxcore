@@ -14,7 +14,7 @@
 | 登录后必需的业务 scope | `admin.access` | `mall.access` |
 | 授权依据 | 员工在职状态、权限点、可管理的数据范围 | 本人身份、资源归属、业务状态 |
 | 匿名业务操作 | 无 | 仅逐条登记的公开商品查询等 |
-| 契约文件 | [人员管理设计](admin.md) · [Admin OpenAPI](admin.openapi.yaml) | M8 单独设计，不能把后台接口复制后直接开放 |
+| 契约文件 | [人员管理设计](admin.md) · [Admin OpenAPI](admin.openapi.yaml) | [本人信息草案](mall.md) · [Mall OpenAPI 草案](mall.openapi.yaml)，尚未开放 |
 
 两端可共用认证中心和网关，独立登记客户端、来源、回调和受众。身份和权限不可互换。员工本人同时是消费者时也必须以对应身份登录。拒绝将同一访问令牌签给两个业务受众。
 

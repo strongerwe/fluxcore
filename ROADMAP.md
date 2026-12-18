@@ -47,12 +47,12 @@
 | ☑ | 7 · 60 分钟 | 双会话、内部接口、并发和重启回归 | 旧令牌撤权后写入 403，停用后 401，重新启用仍须登录；保存脱敏证据 |
 | ☑ | 8 · 30 分钟 | 验收、日报与学习沉淀 | 记录通过项和遗留问题，完成[技术复盘与 10 道面试题](doc/study/2026-12-18.md) |
 
-[M7 复审记录](openspec/changes/archive/2026-12-18-secure-web-access/review-v2.md)保留一次未复现的读取 503，后续跟踪。
+[M7 复审记录](openspec/changes/archive/2026-12-18-secure-web-access/review-v2.md)中的单次 503 尚不能确定根因。已完成[并发内省优化](openspec/changes/archive/2026-12-18-optimize-introspection-client/review.md)与[本机 Nacos 故障恢复演练](openspec/changes/archive/2026-12-18-discover-admin-services/review.md)。
 
 ## 2026-12-19 · Day 2 与本周后续
 
-1. 先复查人员查询偶发 503，再规划商城独立客户端，验证跨端令牌拒绝和用户数据隔离。
-2. 为网关增加服务发现验证，梳理订单、库存、支付状态与事件，保持第 3 周交易闭环目标。
+1. 评审[商城身份方案](openspec/changes/add-mall-identity/design.md)，确认后验证跨端令牌拒绝和用户数据隔离。
+2. 复测服务发现模式下的持续负载，梳理订单、库存、支付状态与事件，保持第 3 周交易闭环目标。
 3. 自定义角色、组织架构、动态菜单和批量导入保留为后续候选。若首周超出预算，优先压缩展示类工作，保留权限回归。
 
 ## 变更顺序

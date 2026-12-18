@@ -1,0 +1,138 @@
+openapi: 3.0.3
+info:
+  title: FluxCore Mall · 消费者本人信息
+  version: 0.1.0-draft
+  description: 评审草案，尚未开放
+servers:
+  - url: http://127.0.0.1:18080
+security:
+  - MallBearer: []
+paths:
+  /api/mall/me:
+    get:
+      operationId: mallGetMe
+      summary: 查询当前消费者本人信息
+      description: 仅限 mall.access，按已验证的消费者主体查询。拒绝查询参数和请求体。
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema: {type: string}
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Trace-Id:
+              required: true
+              schema: {$ref: '#/components/schemas/TraceId'}
+            Cache-Control:
+              required: true
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, message, data, traceId]
+                properties:
+                  code: {type: string, enum: [OK]}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/Customer'}
+                  traceId: {$ref: '#/components/schemas/TraceId'}
+        "400":
+          description: INVALID_ARGUMENT
+          headers:
+            X-Trace-Id:
+              required: true
+              schema: {$ref: '#/components/schemas/TraceId'}
+            Cache-Control:
+              required: true
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, message, data, traceId]
+                properties:
+                  code: {type: string, enum: [INVALID_ARGUMENT]}
+                  message: {type: string}
+                  data: {type: object, nullable: true, enum: [null]}
+                  traceId: {$ref: '#/components/schemas/TraceId'}
+        "401":
+          description: UNAUTHENTICATED
+          headers:
+            X-Trace-Id:
+              required: true
+              schema: {$ref: '#/components/schemas/TraceId'}
+            Cache-Control:
+              required: true
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, message, data, traceId]
+                properties:
+                  code: {type: string, enum: [UNAUTHENTICATED]}
+                  message: {type: string}
+                  data: {type: object, nullable: true, enum: [null]}
+                  traceId: {$ref: '#/components/schemas/TraceId'}
+        "403":
+          description: ACCESS_DENIED
+          headers:
+            X-Trace-Id:
+              required: true
+              schema: {$ref: '#/components/schemas/TraceId'}
+            Cache-Control:
+              required: true
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, message, data, traceId]
+                properties:
+                  code: {type: string, enum: [ACCESS_DENIED]}
+                  message: {type: string}
+                  data: {type: object, nullable: true, enum: [null]}
+                  traceId: {$ref: '#/components/schemas/TraceId'}
+        "503":
+          description: DEPENDENCY_UNAVAILABLE
+          headers:
+            X-Trace-Id:
+              required: true
+              schema: {$ref: '#/components/schemas/TraceId'}
+            Cache-Control:
+              required: true
+              schema: {type: string, enum: [no-store]}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, message, data, traceId]
+                properties:
+                  code: {type: string, enum: [DEPENDENCY_UNAVAILABLE]}
+                  message: {type: string}
+                  data: {type: object, nullable: true, enum: [null]}
+                  traceId: {$ref: '#/components/schemas/TraceId'}
+components:
+  securitySchemes:
+    MallBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    TraceId:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,64}$'
+    Customer:
+      type: object
+      additionalProperties: false
+      required: [id, login, displayName]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        login: {type: string, pattern: '^[a-z0-9_-]{3,64}$'}
+        displayName: {type: string, minLength: 1, maxLength: 64}

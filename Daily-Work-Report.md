@@ -47,8 +47,14 @@
 - 两个独立浏览器会话验证了撤权后写入 403、停用后旧令牌 401、编辑冲突 409。IDEA 暂停 Auth 内省线程后人员写入 503，恢复后查询确认无新增记录。默认模式八个服务健康检查通过。
 - 后端 45 项、Admin 38 项、Mall 16 项，共 99 项测试通过。两个前端均可独立构建与预览。已完成[逐项评审](openspec/changes/archive/2026-12-18-secure-web-access/review.md)和[复审](openspec/changes/archive/2026-12-18-secure-web-access/review-v2.md)，归档 secure-web-access。测试员工保留停用状态及审计。
 
+### 2026-12-18 · 追加验证
+
+- [内省性能对照](openspec/changes/archive/2026-12-18-optimize-introspection-client/review.md)中，固定路由 32 并发热查询中位数从 1050 ms 降到 55.5 ms，复测 37 ms。两轮优化后均无失败，历史单次 503 仍无直接证据。
+- [本机服务发现](openspec/changes/archive/2026-12-18-discover-admin-services/review.md)已完成。后端最新 50 项测试通过。停止 User 时网关返回 503，IDEA 恢复后原令牌读取成功。
+- 完成[商城身份设计草案](openspec/changes/add-mall-identity/design.md)和[接口草案](doc/api/mall.md)。未建表、未开放路由。
+
 ### 2026-12-19 · Day 2 建议待办
 
-- [ ] 优先追踪撤权演练中一次未复现的读取 503，补齐内省与数据库等待分段耗时。
-- [ ] 设计 Mall 独立身份与消费者数据隔离，补真实跨端令牌拒绝用例。
-- [ ] 验证 Nacos 服务发现，梳理订单、库存、支付各自的数据、状态和事件。消息版本对比与幂等实验单独规划。
+- [ ] 评审商城双 issuer 隔离、消费者目录与注册流程，批准后验证双端真实令牌互拒。
+- [ ] 对比固定路由与服务发现的持续负载，覆盖指纹到期窗口。
+- [ ] 梳理订单、库存、支付各自的数据、状态和事件。消息版本对比与幂等实验单独规划。
