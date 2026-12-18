@@ -1,0 +1,300 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #182522;
+  font:
+    15px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid #158bba;
+  outline-offset: 3px;
+}
+svg {
+  width: 22px;
+  vertical-align: middle;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font: bold 25px Arial;
+  letter-spacing: -1.2px;
+}
+.logo svg {
+  width: 32px;
+}
+.missing {
+  text-align: center;
+  padding: 22vh 0;
+  strong {
+    font-size: 72px;
+  }
+  a {
+    display: inline-block;
+    margin-top: 22px;
+    text-decoration: underline;
+  }
+}
+.el-dialog {
+  max-width: calc(100% - 32px);
+  border-radius: 18px !important;
+  padding: 28px !important;
+}
+.shell {
+  background: #f5f7f8;
+  min-height: 100vh;
+}
+aside {
+  width: 232px;
+  position: fixed;
+  inset: 0 auto 0 0;
+  background: white;
+  border-right: 1px solid #e5ebea;
+  padding: 0 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  z-index: 2;
+}
+.logo {
+  padding: 24px 10px;
+  color: #103f39;
+  svg {
+    color: #0d9580;
+  }
+}
+nav {
+  a,
+  button {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    width: 100%;
+    text-align: left;
+    color: #4b5a5b;
+    padding: 13px 16px;
+    margin: 5px 0;
+    border-radius: 9px;
+    svg {
+      width: 19px;
+    }
+  }
+  a,
+  button:hover {
+    color: #007763;
+    background: #e4f6f0;
+    font-weight: 600;
+  }
+  small {
+    display: block;
+    color: #738281;
+    padding: 26px 16px 6px;
+  }
+}
+footer {
+  margin-top: auto;
+  padding: 22px 10px;
+  color: #657573;
+  font-size: 13px;
+  span {
+    float: right;
+  }
+}
+.shell main {
+  margin-left: 232px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  height: 72px;
+  border-bottom: 1px solid #e5ebea;
+  background: white;
+  padding: 0 36px;
+  color: #6a7775;
+  font-size: 14px;
+  b {
+    color: #192d28;
+  }
+  svg {
+    width: 14px;
+  }
+  span {
+    margin-left: auto;
+    font-size: 12px;
+    background: #eef4f2;
+    border-radius: 7px;
+    padding: 6px 12px;
+  }
+}
+.content {
+  max-width: 1280px;
+  margin: auto;
+  padding: 32px 36px;
+}
+.hero {
+  position: relative;
+  background: linear-gradient(118deg, #103b38, #09685c);
+  border-radius: 18px;
+  overflow: hidden;
+  color: white;
+  padding: 38px 4%;
+  small {
+    font: bold 12px Arial;
+    letter-spacing: 2px;
+    color: #90e6cb;
+  }
+  h1 {
+    margin: 10px 0 5px;
+    font-size: 34px;
+  }
+  p {
+    color: #d0e9e5;
+  }
+  svg {
+    position: absolute;
+    right: 0;
+    top: 0;
+    height: 100%;
+    width: 43%;
+  }
+}
+h2 {
+  font-size: 21px;
+  margin: 32px 0 18px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  button {
+    text-align: left;
+    padding: 24px;
+    border: 1px solid #e5ebe9;
+    background: white;
+    border-radius: 14px;
+    position: relative;
+    transition: 0.2s;
+    &:hover {
+      border-color: #5bb7a6;
+      box-shadow: 0 6px 15px #194f4210;
+    }
+  }
+  span {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  b {
+    display: block;
+    font-size: 17px;
+    margin: 16px 0 4px;
+  }
+  p {
+    color: #657271;
+    font-size: 14px;
+  }
+  .arrow {
+    position: absolute;
+    right: 20px;
+    top: 38px;
+    width: 16px;
+    color: #8a9795;
+  }
+}
+.note {
+  margin-top: 24px;
+  color: #637573;
+  font-size: 13px;
+  svg {
+    width: 16px;
+    margin-right: 7px;
+  }
+}
+.mobile {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hero svg {
+    width: 33%;
+  }
+}
+@media (max-width: 850px) {
+  aside {
+    display: none;
+  }
+  aside.open {
+    display: flex;
+  }
+  .mobile {
+    display: block;
+  }
+  .close {
+    position: absolute;
+    top: 30px;
+    right: 8px;
+  }
+  .shade {
+    position: fixed;
+    inset: 0;
+    background: #0005;
+    z-index: 1;
+  }
+  .shell main {
+    margin: 0;
+  }
+  header,
+  .content {
+    padding: 18px;
+  }
+  .hero svg {
+    display: none;
+  }
+  .hero {
+    padding: 26px;
+  }
+  .grid {
+    gap: 10px;
+  }
+  .grid button {
+    padding: 15px;
+  }
+  .grid .arrow {
+    right: 12px;
+    top: 27px;
+  }
+}

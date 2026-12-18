@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { ElDialog } from "element-plus";
+import {
+  ArrowRight,
+  ArrowLeft,
+  ShoppingBag,
+  User,
+  TopRight,
+  Search,
+} from "@element-plus/icons-vue";
+import BrandLogo from "../BrandLogo.vue";
+const collections = [
+  {
+    key: "sound",
+    name: "音频设备",
+    tag: "AUDIO",
+    heading: "好声音，随心听",
+    copy: "从书桌到户外，探索你的随行音乐装备。",
+    alt: "橘色便携音箱",
+    color: "#f8e6d7",
+  },
+  {
+    key: "desk",
+    name: "桌面好物",
+    tag: "WORKSPACE",
+    heading: "桌面，自有章法",
+    copy: "从一把键盘开始，布置舒适的工作角落。",
+    alt: "双色机械键盘",
+    color: "#e0ebe5",
+  },
+  {
+    key: "travel",
+    name: "户外出行",
+    tag: "OUTDOORS",
+    heading: "轻装，去远方",
+    copy: "从日常通勤到周末远足，发现实用随行好物。",
+    alt: "松绿色水壶",
+    color: "#e9e9dc",
+  },
+];
+const index = ref(0);
+const current = computed(() => collections[index.value]!);
+const dialog = ref("");
+const keyword = ref("");
+const results = computed(() =>
+  collections.filter((item) =>
+    (item.name + item.alt + item.tag)
+      .toLowerCase()
+      .includes(keyword.value.trim().toLowerCase()),
+  ),
+);
+function step(delta: number) {
+  index.value = (index.value + delta + collections.length) % collections.length;
+}
+function show(name: string) {
+  dialog.value = name;
+  keyword.value = "";
+}
+</script>
+<template>
+  <header>
+    <div class="wrap bar">
+      <BrandLogo />
+      <nav>
+        <a href="#top">首页</a><a href="#categories">商品分类</a
+        ><button @click="show('我的订单')">我的订单</button>
+      </nav>
+      <div class="tools">
+        <button aria-label="搜索" @click="show('搜索分类')"><Search /></button
+        ><button aria-label="购物车" @click="show('购物车')">
+          <ShoppingBag /></button
+        ><button aria-label="个人中心" @click="show('个人中心')">
+          <User />
+        </button>
+      </div>
+    </div>
+  </header>
+  <main id="top" class="wrap">
+    <section
+      class="hero"
+      :style="{ backgroundColor: current.color }"
+      aria-label="主题推荐"
+    >
+      <div class="intro" aria-live="polite">
+        <small>FLUXCORE / {{ current.tag }}</small>
+        <h1>{{ current.heading }}</h1>
+        <p>{{ current.copy }}</p>
+        <button class="cta" @click="show(current.name)">
+          浏览{{ current.name }} <ArrowRight />
+        </button>
+      </div>
+      <img :src="'/' + current.key + '.svg'" :alt="current.alt + '插画'" />
+      <div class="slider">
+        <button aria-label="上一个主题" @click="step(-1)"><ArrowLeft /></button
+        ><span>0{{ index + 1 }} / 03</span
+        ><button aria-label="下一个主题" @click="step(1)">
+          <ArrowRight />
+        </button>
+      </div>
+    </section>
+    <section id="categories">
+      <div class="heading">
+        <h2>探索分类</h2>
+        <span>商城预览 · 商品尚未上架</span>
+      </div>
+      <div class="grid">
+        <button
+          v-for="item in collections"
+          :key="item.key"
+          :style="{ backgroundColor: item.color }"
+          @click="show(item.name)"
+        >
+          <small>{{ item.tag }}</small><b>{{ item.name }}</b
+          ><TopRight /><img :src="'/' + item.key + '.svg'" alt="" />
+        </button>
+      </div>
+    </section>
+    <button class="orders" @click="show('我的订单')">
+      我的订单 <ArrowRight />
+    </button>
+    <ElDialog
+      :model-value="!!dialog"
+      :title="dialog"
+      width="430px"
+      @close="dialog = ''"
+    >
+      <template v-if="dialog === '搜索分类'"
+        ><input
+          v-model="keyword"
+          aria-label="分类或物品名称"
+          placeholder="搜索分类、音箱、键盘、水壶"
+        /><button
+          v-for="item in results"
+          :key="item.key"
+          class="result"
+          @click="show(item.name)"
+        >
+          {{ item.name }} <ArrowRight />
+        </button>
+        <p v-if="!results.length">未找到相关分类，请更换关键词。</p></template
+      >
+      <p v-else>
+        {{
+          collections.some((item) => item.name === dialog)
+            ? "此分类暂无上架商品，页面插画仅供预览。"
+            : "当前为商城预览，" + dialog + "功能尚未接入。"
+        }}
+      </p>
+    </ElDialog>
+  </main>
+</template>

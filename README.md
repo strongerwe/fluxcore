@@ -7,11 +7,28 @@ FluxCore 是面向高并发场景的分布式交易与智能运维平台。普�
 
 当前 `initialize-project` 已搭建工程骨架。应用可独立启动并提供健康检查，尚未实现交易、认证或网关路由。
 
-## 双前端规划
+## 双前端启动与验证
 
-计划在同一仓库新增 Vue 3 用户商城 `fluxcore-mall`（5173）与管理后台 `fluxcore-admin`（5174）。用户搜索商品、下单并查询本人订单，运营人员维护商品、核对交易和排查异常。两端独立构建，共用网关，分别授权。购物车将独立为第九个 Java 应用 `fluxcore-cart`。这些均为规划，当前启动说明仍对应八个已验收应用。
+[商城](fluxcore-mall/) 和 [管理后台](fluxcore-admin/) 是两个独立的 Vue 3 工程，各自维护锁文件，均可在后端未启动时预览。商城提供本地分类筛选、主题切换和购物入口，后台提供业务导航与模块说明。插画仅供预览，真实商品、登录、购物车、订单和支付尚未接入。
 
-## 构建和启动
+使用 Node 24.22.3（两个目录均有 `.nvmrc`）及 pnpm 11.25.0。在两个终端分别进入 `fluxcore-mall` 和 `fluxcore-admin`，各自执行以下命令。使用 nvm 时可在目录内运行 `nvm install` 和 `nvm use`。
+
+```sh
+node -v
+pnpm -v
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+打开 [商城首页](http://127.0.0.1:5173/) 或 [运营工作台](http://127.0.0.1:5174/)。端口占用时启动失败，避免自动切换地址。Ctrl+C 仅停止所在终端的前端进程。开发服务器分别为 `/api/mall/` 和 `/api/admin/` 预留到本机网关 18080 的代理。后续仍需在服务端校验权限和资源归属。
+
+在对应应用目录执行检查，构建结果位于各自的 `dist/`。
+
+```sh
+pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:unit && pnpm build
+```
+
+## Java 构建和启动
 
 使用 JDK 25 和 Maven（本机验证版本 3.9.9）。从根目录构建，Maven 会同时解析独立 BOM 和父工程。首次构建需要访问依赖仓库。骨架启动无需 Docker 或中间件密码。
 
