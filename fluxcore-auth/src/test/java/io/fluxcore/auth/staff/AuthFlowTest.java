@@ -294,7 +294,9 @@ class AuthFlowTest {
             for (int n = 0; n < 5; n++) {
                 assertTrue(location(post(browser, "/login", attempt, 302)).endsWith("/login?error"));
             }
-            assertTrue(post(browser, "/login", attempt, 429).headers().firstValue("Retry-After").isPresent());
+            var limited = post(browser, "/login", attempt, 429);
+            assertEquals("600", limited.headers().firstValue("Retry-After").orElseThrow());
+            assertTrue(limited.body().contains("600 秒"));
         }
     }
 }

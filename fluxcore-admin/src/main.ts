@@ -6,7 +6,8 @@ import { makeRouter } from "./router";
 import "element-plus/es/components/dialog/style/css";
 import "element-plus/es/components/overlay/style/css";
 import "./style.scss";
-createApp(App)
-  .use(createPinia())
-  .use(makeRouter(createWebHistory()))
-  .mount("#app");
+import { useSession } from "./auth/session";
+const app = createApp(App).use(createPinia());
+const staff = import.meta.env.VITE_STAFF_LOCAL === "true";
+if (staff) void useSession().initialize();
+app.use(makeRouter(createWebHistory(), staff)).mount("#app");

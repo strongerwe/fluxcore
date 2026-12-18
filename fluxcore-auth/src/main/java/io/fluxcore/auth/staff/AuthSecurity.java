@@ -152,10 +152,12 @@ class AuthSecurity {
                             if (failure instanceof LockedException) {
                                 response.setStatus(429);
                                 response.setHeader("Retry-After", "600");
-                                response.getWriter().write("Too many attempts");
+                                response.setContentType("text/plain;charset=UTF-8");
+                                response.getWriter().write("登录尝试过于频繁（429），请等待 600 秒后从后台重新登录。");
                             } else if (failure instanceof AuthenticationServiceException) {
                                 response.setStatus(503);
-                                response.getWriter().write("Service unavailable");
+                                response.setContentType("text/plain;charset=UTF-8");
+                                response.getWriter().write("认证服务暂不可用（503），请稍后从后台重新登录。");
                             } else {
                                 response.sendRedirect("/login?error");
                             }

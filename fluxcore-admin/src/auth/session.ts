@@ -1,0 +1,193 @@
+import { computed, ref, shallowRef } from "vue";
+import { defineStore } from "pinia";
+import { createClient, RequestFailure } from "../api/client";
+import * as protocol from "./protocol";
+
+interface Profile {
+  id: string;
+  login: string;
+  displayName: string;
+  role: "ADMIN" | "READ_ONLY";
+  permissions: string[];
+}
+export function identity(data: Profile, subject: string): Profile {
+  if (
+    !data ||
+    typeof data.id !== "string" ||
+    subject !== "staff:" + data.id ||
+    typeof data.login !== "string" ||
+    typeof data.displayName !== "string" ||
+    !["ADMIN", "READ_ONLY"].includes(data.role) ||
+    !Array.isArray(data.permissions) ||
+    !data.permissions.includes("self:read") ||
+    !data.permissions.every((p) => typeof p === "string")
+  )
+    throw new Error();
+  const { id, login, displayName, role, permissions } = data;
+  return { id, login, displayName, role, permissions };
+}
+
+const resumeKey = "admin.resume";
+const uncertain = "本地已退出，服务端注销未确认";
+export const useSession = defineStore("admin", () => {
+  const profile = shallowRef<Profile>();
+  const message = ref(""),
+    busy = ref(false),
+    pendingLogout = ref(false),
+    active = ref(false);
+  const destination = ref("/");
+  const canRead = computed(
+    () => !message.value && profile.value?.permissions.includes("staff:read"),
+  );
+  let token = "",
+    subject = "",
+    generation = 0,
+    refreshing: Promise<void> | undefined;
+  const request = createClient(undefined, () => token);
+  let channel: BroadcastChannel;
+  function reset(reason: string) {
+    generation++;
+    refreshing = undefined;
+    token = subject = "";
+    profile.value = undefined;
+    active.value = busy.value = pendingLogout.value = false;
+    message.value = reason;
+    sessionStorage.removeItem(resumeKey);
+    protocol.clearTransactions();
+  }
+  async function load(epoch: number) {
+    try {
+      const result = await request<{ code: string; data: Profile }>("me");
+      if (epoch !== generation) return;
+      if (result.data.code !== "OK") throw new Error();
+      profile.value = identity(result.data.data, subject);
+      message.value = "";
+      sessionStorage.setItem(resumeKey, "1");
+    } catch (error) {
+      if (epoch !== generation) return;
+      if (!(error instanceof RequestFailure)) {
+        reset("身份校验失败，请重新登录");
+        return;
+      }
+      if (error.kind === "login") {
+        reset("登录已失效，请重新登录");
+        return;
+      }
+      if (error.kind === "forbidden") profile.value = undefined;
+      const hints: Partial<Record<RequestFailure["kind"], string>> = {
+        forbidden: "无后台访问权限",
+        unavailable: "身份服务暂不可用（503）",
+        timeout: "查询超时，请检查网络",
+        network: "网络连接失败",
+        limited: error.retryAfter
+          ? `请求过于频繁（429），请等待 ${error.retryAfter} 秒`
+          : "请求过于频繁（429），请稍后再试",
+      };
+      const hint = hints[error.kind] ?? "身份查询失败";
+      message.value =
+        hint + (error.traceId ? " · 追踪号 " + error.traceId : "");
+    }
+  }
+  function refresh() {
+    if (!token) return;
+    const epoch = generation;
+    refreshing ??= load(epoch).finally(() => {
+      if (epoch === generation) refreshing = undefined;
+    });
+    return refreshing;
+  }
+  async function login() {
+    if (busy.value) return;
+    reset("");
+    busy.value = true;
+    const epoch = generation;
+    try {
+      await protocol.authorize(destination.value, () => generation === epoch);
+    } catch {
+      if (epoch === generation) reset("无法启动认证，请检查本机入口");
+    }
+  }
+  function leave() {
+    reset(uncertain);
+    pendingLogout.value = true;
+    channel.postMessage("logout");
+    protocol.logout();
+  }
+  async function initialize() {
+    const { pathname, search, hash } = location;
+    const params = new URLSearchParams(hash ? "" : search);
+    if (pathname === "/auth/callback" || pathname === "/signed-out")
+      history.replaceState(null, "", pathname);
+    channel = new BroadcastChannel("fluxcore.admin");
+    channel.onmessage = () => {
+      reset(uncertain);
+      pendingLogout.value = true;
+    };
+    window.addEventListener("focus", () => {
+      if (profile.value && !message.value) void refresh();
+    });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) location.reload();
+    });
+    window.addEventListener("pagehide", () => {
+      generation++;
+      token = subject = "";
+      profile.value = undefined;
+      channel.close();
+    });
+    if (
+      pathname === "/signed-out" ||
+      sessionStorage.getItem(protocol.logoutKey)
+    ) {
+      const success = pathname === "/signed-out" && protocol.confirmed(params);
+      reset(success ? "已退出登录" : uncertain);
+      pendingLogout.value = !success;
+    } else if (pathname === "/auth/callback") {
+      await handleCallback(params);
+    } else {
+      protocol.clearTransactions();
+      destination.value = protocol.targetPath(pathname);
+      if (destination.value === pathname && sessionStorage.getItem(resumeKey))
+        await login();
+    }
+  }
+  async function handleCallback(params: URLSearchParams) {
+    sessionStorage.removeItem(resumeKey);
+    busy.value = true;
+    const epoch = generation;
+    try {
+      const result = await protocol.exchange(params);
+      if (epoch !== generation) return;
+      token = result.token;
+      subject = result.subject;
+      destination.value = result.path;
+      active.value = true;
+      await refresh();
+    } catch (error) {
+      if (epoch === generation)
+        reset(
+          error instanceof RequestFailure && error.kind === "unavailable"
+            ? "认证服务暂不可用（503），请稍后重新登录"
+            : error instanceof TypeError ||
+                (error instanceof Error && error.name === "TimeoutError")
+              ? "认证网络异常，请重新登录"
+              : "授权失败或已超时，请重新登录",
+        );
+    } finally {
+      if (epoch === generation) busy.value = false;
+    }
+  }
+  return {
+    profile,
+    canRead,
+    active,
+    busy,
+    message,
+    pendingLogout,
+    destination,
+    initialize,
+    login,
+    leave,
+    refresh,
+  };
+});

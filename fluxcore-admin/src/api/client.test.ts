@@ -36,7 +36,10 @@ it.each([
   [401, "login"],
   [403, "forbidden"],
   [0, "timeout"],
-  [500, "network"],
+  [500, "http"],
+  [409, "conflict"],
+  [503, "unavailable"],
+  [429, "limited"],
 ] as const)("区分失败 %s 并禁止写入重试", async (status, kind) => {
   const adapter = vi.fn<AxiosAdapter>(async (config) => {
     throw new AxiosError(
