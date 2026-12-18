@@ -1,7 +1,9 @@
 package io.fluxcore.gateway;
 
+import io.fluxcore.web.ApiExceptionHandler;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 /**
  * 启动基于 WebFlux 的 API 网关。
@@ -14,6 +16,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * @since 2026-12-18
  */
 @SpringBootApplication
+@Import(ApiExceptionHandler.class)
 public class GatewayApplication {
 
     public static void main(String[] args) {

@@ -1,7 +1,10 @@
 package io.fluxcore.user;
 
+import io.fluxcore.mvc.MvcTraceFilter;
+import io.fluxcore.web.ApiExceptionHandler;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Import;
 
 /**
  * 启动用户服务。
@@ -14,6 +17,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * @since 2026-12-18
  */
 @SpringBootApplication
+@Import({ApiExceptionHandler.class, MvcTraceFilter.class})
 public class UserApplication {
 
     public static void main(String[] args) {

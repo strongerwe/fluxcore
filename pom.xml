@@ -44,6 +44,27 @@
     <build>
         <pluginManagement>
             <plugins>
+                <!-- 应用复用 HTTP 异常映射，只有 MVC 应用编译 Servlet 过滤器。 -->
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>build-helper-maven-plugin</artifactId>
+                    <version>3.6.1</version>
+                    <executions>
+                        <execution>
+                            <id>web-adapter</id>
+                            <phase>generate-sources</phase>
+                            <goals>
+                                <goal>add-source</goal>
+                            </goals>
+                            <configuration>
+                                <sources>
+                                    <source>${project.basedir}/../adapters/web/src/main/java</source>
+                                    <source>${project.basedir}/../adapters/mvc/src/main/java</source>
+                                </sources>
+                            </configuration>
+                        </execution>
+                    </executions>
+                </plugin>
                 <plugin>
                     <artifactId>maven-compiler-plugin</artifactId>
                     <version>3.14.1</version>
