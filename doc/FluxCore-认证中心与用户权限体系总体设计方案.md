@@ -235,6 +235,8 @@ Admin 通过现有 Vite 代理把以下请求发至 Gateway 18080，网关保持
 
 ## 6. MySQL 与并发控制
 
+字段、索引、事务、初始化和验收证据详见 [User 人员权限数据库详细设计](FluxCore-User人员权限数据库详细设计.md)。
+
 User 独占拟建的 `fluxcore_user` 逻辑库。本机只读核对过 MySQL 8.4.13、utf8mb4、系统 UTC。使用 InnoDB，时间以 UTC 存储。Auth、Gateway 无业务库账号。下图两条关联表示同一员工可以是操作者或被操作人。
 
 ```mermaid
@@ -408,7 +410,7 @@ staff_c       测试丙       只读人员   停用       编辑  分配角色  
 | 权限与人员范围 | 两种角色、单角色、只读可见全体员工基本信息，编辑限显示名 | 暂不能按部门过滤或组合权限 |
 | 首版交付范围 | 先跑通后台双会话，Redis 与商城接入后置 | 商城登录与跨端真实联调不计入今日完成条件 |
 
-**当前停在 M1 设计评审。** v2 文件保留原样以便对照。若本稿获批，先将显示名、带类型的主体标识、系统审计操作者可空、接口及新增场景同步到 OpenSpec，再冻结一致的评审版本。 本文为统一阅读入口，未确认的选择均可调整。关联材料为[项目路线图](../ROADMAP.md)、[变更提案](../openspec/changes/secure-web-access/proposal.md)、[原始验收场景](../openspec/changes/secure-web-access/specs/admin-access/spec.md)与[数据库设计](../openspec/changes/secure-web-access/database-design.md)。v2 的 12 个场景是起点，评审通过前不创建确认记录、迁移脚本或业务实现。
+**当前停在 M1 设计评审。** v2 文件保留原样以便对照。若本稿获批，先将显示名、带类型的主体标识、系统审计操作者可空、接口及新增场景同步到 OpenSpec，再冻结一致的评审版本。 本文为统一阅读入口，未确认的选择均可调整。关联材料为[项目路线图](../ROADMAP.md)、[变更提案](../openspec/changes/secure-web-access/proposal.md)、[原始验收场景](../openspec/changes/secure-web-access/specs/admin-access/spec.md)与[数据库设计 v2 对照稿](../openspec/changes/secure-web-access/database-design.md)。v2 的 12 个场景是起点，评审通过前不创建确认记录、迁移脚本或业务实现。
 
 ## 12. M1 技术评审记录
 
