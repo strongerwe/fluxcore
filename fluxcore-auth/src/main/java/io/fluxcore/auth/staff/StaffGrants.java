@@ -54,6 +54,23 @@ final class StaffGrants implements OAuth2AuthorizationService {
         grants.values().removeIf(grant -> session(grant) == login);
     }
 
+    boolean revokeAccessSession(String token) {
+        var grant = findByToken(token, OAuth2TokenType.ACCESS_TOKEN);
+        if (grant == null || !"admin-web".equals(grant.getRegisteredClientId())
+                || !grant.getAuthorizedScopes().contains("admin.access")) {
+            return false;
+        }
+        var login = session(grant);
+        synchronized (login) {
+            if (!login.active(Instant.now()) || grants.get(grant.getId()) != grant) {
+                return false;
+            }
+            revoke(login);
+        }
+        login.invalidateBrowserSession();
+        return true;
+    }
+
     @Scheduled(fixedDelay = 60000)
     void purge() {
         grants.values().removeIf(grant -> !live(grant));

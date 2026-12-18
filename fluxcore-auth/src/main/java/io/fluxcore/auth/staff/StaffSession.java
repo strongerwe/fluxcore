@@ -1,5 +1,6 @@
 package io.fluxcore.auth.staff;
 
+import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpSessionBindingEvent;
 import jakarta.servlet.http.HttpSessionBindingListener;
 
@@ -24,6 +25,7 @@ final class StaffSession implements Principal, HttpSessionBindingListener {
     private final Instant deadline;
     private Instant idleDeadline;
     private boolean revoked;
+    private volatile HttpSession browserSession;
 
     StaffSession(String subject, String loginName, long version, Instant created) {
         this.loginName = loginName;
@@ -61,7 +63,26 @@ final class StaffSession implements Principal, HttpSessionBindingListener {
     }
 
     @Override
+    public void valueBound(HttpSessionBindingEvent event) {
+        browserSession = event.getSession();
+    }
+
+    void invalidateBrowserSession() {
+        HttpSession session = browserSession;
+        if (session != null) {
+            try {
+                if (session.getAttribute("staffLogin") == this) {
+                    session.invalidate();
+                }
+            } catch (IllegalStateException alreadyInvalidated) {
+                // 退出和会话超时可能同时发生。
+            }
+        }
+    }
+
+    @Override
     public void valueUnbound(HttpSessionBindingEvent event) {
+        browserSession = null;
         revoke();
     }
 }

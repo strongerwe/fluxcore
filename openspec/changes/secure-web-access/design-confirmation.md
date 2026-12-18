@@ -42,3 +42,7 @@ IDEA 无证书启动三服务，Maven verify 38 项、Admin 单测 28 项均通�
 无需 hosts 映射。Auth 与其他服务分用不同 IP，避免浏览器按同一主机跨端口发送登录 Cookie。两张开发证书的 SAN 使用 IP 类型，分别只包括 ::1、127.0.0.1。换证时同步更新两个服务的 PKCS12、项目 trust.p12 与网关读取的 PEM。仅浏览器使用的 Auth 证书需在本机按地址信任。切换 issuer 后需从 Admin 重新登录。
 
 重新编译后端并经 IDEA 重启三个联调实例。Maven verify 38 项和 Admin 单测 28 项通过，前端静态检查与构建通过。删除两条 hosts 后，WebKit 复验 M5 的真实登录、刷新、权限查询、异常恢复和退出通过。Chrome 已直连 IP，但仍报 ERR_CERT_AUTHORITY_INVALID，未跳过证书验证。
+
+## Admin 退出交互调整
+
+2026-12-18，按用户提出的弹窗交互调整退出流程。登录不变，常规退出从后台原页确认，取消时不清理登录态。Auth 按显式访问令牌撤销关联会话，原来的 Auth 同源表单保留为异常重试入口。未改动 Mall、角色权限、数据库或业务 API。详见[验证记录](m5-verification.md)。

@@ -31,6 +31,7 @@ final class SessionPages {
     static final String ADMIN = "http://127.0.0.1:5174";
     static final String CLIENT = "fluxcore-admin-web";
     static final String CALLBACK = ADMIN + "/auth/callback";
+    static final String SESSION_LOGOUT = "/connect/logout/session";
     static final String SIGNED_OUT = ADMIN + "/signed-out";
     private final StaffGrants grants;
 
@@ -113,6 +114,24 @@ final class SessionPages {
                 <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8 12l3 3 5-6"/></svg>仅限已授权员工访问</p>
                 """.formatted(error == null ? "" : "<p class='alert' role='alert'>账号或密码不正确，或当前不可用</p>",
                 csrf.getToken(), USER_ICON));
+    }
+
+    @PostMapping(SESSION_LOGOUT)
+    void endSession(HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        if (!java.util.Collections.list(request.getHeaders("Origin")).equals(java.util.List.of(ADMIN)) || request.getHeader("Cookie") != null
+                || request.getQueryString() != null) {
+            response.setStatus(403);
+            return;
+        }
+        var headers = java.util.Collections.list(request.getHeaders("Authorization"));
+        if (headers.size() != 1 || !headers.getFirst().startsWith("Bearer ")
+                || !grants.revokeAccessSession(headers.getFirst().substring(7))) {
+            response.setHeader("WWW-Authenticate", "Bearer");
+            response.setStatus(401);
+            return;
+        }
+        response.setStatus(204);
     }
 
     @GetMapping(value = "/connect/logout", produces = MediaType.TEXT_HTML_VALUE)

@@ -33,6 +33,7 @@ export const useSession = defineStore("admin", () => {
   const profile = shallowRef<Profile>();
   const message = ref(""),
     busy = ref(false),
+    leaving = ref(false),
     pendingLogout = ref(false),
     signedOut = ref(false),
     active = ref(false);
@@ -51,6 +52,7 @@ export const useSession = defineStore("admin", () => {
     refreshing = undefined;
     token = subject = "";
     profile.value = undefined;
+    leaving.value = false;
     active.value = busy.value = pendingLogout.value = signedOut.value = false;
     message.value = reason;
     sessionStorage.removeItem(resumeKey);
@@ -108,11 +110,26 @@ export const useSession = defineStore("admin", () => {
       if (epoch === generation) reset("无法启动认证，请检查本机入口");
     }
   }
-  function leave() {
-    reset(uncertain);
-    pendingLogout.value = true;
+  async function leave() {
+    if (!token || busy.value) return;
+    const credential = token;
+    reset("");
+    const epoch = generation;
+    leaving.value = busy.value = true;
     channel.postMessage("logout");
-    protocol.logout();
+    let success = false;
+    try {
+      success = await protocol.endSession(credential);
+    } catch {
+      // 超时或网络失败无法证明注销成功，不重放请求。
+    }
+    if (epoch !== generation) return;
+    reset(success ? "已退出登录" : uncertain);
+    signedOut.value = success;
+    pendingLogout.value = !success;
+  }
+  function retryLogout() {
+    if (pendingLogout.value) protocol.retryLogout();
   }
   async function initialize() {
     const { pathname, search, hash } = location;
@@ -191,6 +208,8 @@ export const useSession = defineStore("admin", () => {
     initialize,
     login,
     leave,
+    leaving,
+    retryLogout,
     refresh,
   };
 });

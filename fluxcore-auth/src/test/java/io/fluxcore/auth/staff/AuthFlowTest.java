@@ -163,6 +163,38 @@ class AuthFlowTest {
     }
 
     @Test
+    void dialogLogoutOnlyRevokesTheBearerSession() throws Exception {
+        try (var first = browser(); var other = browser()) {
+            String one = exchange(code(first, true), verifier, 200).get("access_token").asText();
+            var tokens = exchange(code(first, false), verifier, 200);
+            String two = tokens.get("access_token").asText();
+            String pending = code(first, false);
+            String independent = exchange(code(other, true), verifier, 200).get("access_token").asText();
+            var request = HttpRequest.newBuilder(base.resolve(SESSION_LOGOUT)).POST(HttpRequest.BodyPublishers.noBody());
+            var discard = HttpResponse.BodyHandlers.discarding();
+            request.header("Origin", ADMIN);
+            assertEquals(401, api.send(request.build(), discard).statusCode());
+            request.setHeader("Authorization", "Bearer " + tokens.get("id_token").asText());
+            assertEquals(401, api.send(request.build(), discard).statusCode());
+            request.setHeader("Authorization", "Bearer " + one);
+            assertEquals(403, first.send(request.build(), discard).statusCode());
+            request.setHeader("Origin", "http://127.0.0.1:5173");
+            assertEquals(403, api.send(request.build(), discard).statusCode());
+            assertTrue(inspect(one).path("active").asBoolean());
+            request.setHeader("Origin", ADMIN);
+            var result = api.send(request.build(), discard);
+            assertEquals(204, result.statusCode());
+            assertEquals(ADMIN, result.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+            assertEquals(401, api.send(request.build(), discard).statusCode());
+            assertFalse(inspect(one).path("active").asBoolean());
+            assertFalse(inspect(two).path("active").asBoolean());
+            exchange(pending, verifier, 400);
+            assertTrue(inspect(independent).path("active").asBoolean());
+            assertTrue(location(get(first, authorize(), 302)).endsWith("/login"));
+        }
+    }
+
+    @Test
     void sameSessionRevokedOtherDeviceUnaffected() throws Exception {
         try (var first = browser(); var second = browser()) {
             var discovery = json.readTree(get(api, "/.well-known/openid-configuration", 200).body());

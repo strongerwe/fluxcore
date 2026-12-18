@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import {
   Grid,
@@ -14,10 +14,13 @@ import {
 import BrandLogo from "../BrandLogo.vue";
 import { useSession } from "../auth/session";
 
+import LogoutDialog from "./LogoutDialog.vue";
+const logoutDialog = ref<InstanceType<typeof LogoutDialog>>();
 const session = useSession();
 const router = useRouter(),
   route = useRoute();
 const heading = computed(() => {
+  if (session.leaving) return "正在退出登录";
   if (session.busy) return "正在验证身份";
   if (session.signedOut) return "已退出登录";
   if (session.pendingLogout) return "退出尚未确认";
@@ -37,8 +40,9 @@ watch(
     if (!session.active) {
       if (route.path === "/" || route.path === "/system/staff")
         session.destination = route.path;
-      if (route.path !== "/signed-out")
-        void router.replace(session.pendingLogout ? "/signed-out" : "/login");
+      const next =
+        session.pendingLogout || session.signedOut ? "/signed-out" : "/login";
+      if (route.path !== next) void router.replace(next);
     } else if (
       session.profile &&
       ["/login", "/auth/callback", "/signed-out"].includes(route.path)
@@ -65,19 +69,21 @@ watch(
       <h1>{{ heading }}</h1>
       <p role="status">
         {{
-          session.busy
-            ? "正在获取你的后台权限，请稍候。"
-            : session.signedOut
-              ? "当前浏览器的会话已结束。你可以关闭此页，或重新登录。"
-              : session.message ||
-                "请使用员工账号登录，账号和密码仅在认证中心填写。"
+          session.leaving
+            ? "正在结束当前会话，请稍候。"
+            : session.busy
+              ? "正在获取你的后台权限，请稍候。"
+              : session.signedOut
+                ? "当前浏览器的会话已结束。你可以关闭此页，或重新登录。"
+                : session.message ||
+                  "请使用员工账号登录，账号和密码仅在认证中心填写。"
         }}
       </p>
       <template v-if="!session.busy">
         <button
           v-if="session.pendingLogout"
           class="action"
-          @click="session.leave"
+          @click="session.retryLogout"
         >
           重试退出
         </button>
@@ -91,7 +97,7 @@ watch(
         </button>
         <template v-else>
           <button class="action" @click="session.refresh">重新查询</button>
-          <button class="exit" @click="session.leave">
+          <button class="exit" @click="logoutDialog?.open()">
             <SwitchButton aria-hidden="true" />退出登录
           </button>
         </template>
@@ -114,7 +120,7 @@ watch(
         <b>{{ session.profile.displayName }}</b><span>{{
           session.profile.role === "ADMIN" ? "管理员" : "只读人员"
         }}</span
-        ><button class="exit" @click="session.leave">
+        ><button class="exit" @click="logoutDialog?.open()">
           <SwitchButton aria-hidden="true" />退出登录
         </button>
       </header>
@@ -146,6 +152,7 @@ watch(
       </div>
     </main>
   </div>
+  <LogoutDialog ref="logoutDialog" />
 </template>
 <style scoped lang="scss">
 .entry {

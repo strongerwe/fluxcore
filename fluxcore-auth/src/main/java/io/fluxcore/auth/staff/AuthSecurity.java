@@ -131,6 +131,27 @@ class AuthSecurity {
                 .build();
     }
 
+    // 弹窗退出仅接受显式 Bearer，禁止使用浏览器会话。原有表单仍要求 CSRF。
+    @Bean
+    @Order(2)
+    SecurityFilterChain sessionLogout(HttpSecurity http) throws Exception {
+        var cors = new CorsConfiguration();
+        cors.setAllowedOrigins(List.of(ADMIN));
+        cors.setAllowedMethods(List.of("POST"));
+        cors.setAllowedHeaders(List.of("Authorization"));
+        var routes = new UrlBasedCorsConfigurationSource();
+        routes.registerCorsConfiguration(SESSION_LOGOUT, cors);
+        return http.securityMatcher(SESSION_LOGOUT)
+                .cors(config -> config.configurationSource(routes))
+                .sessionManagement(config -> config.sessionCreationPolicy(
+                        org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
+                .requestCache(cache -> cache.disable())
+                .csrf(csrf -> csrf.ignoringRequestMatchers(SESSION_LOGOUT))
+                .authorizeHttpRequests(auth -> auth.requestMatchers(org.springframework.http.HttpMethod.POST, SESSION_LOGOUT)
+                        .permitAll().anyRequest().denyAll())
+                .build();
+    }
+
     @Bean
     SecurityFilterChain login(HttpSecurity http, StaffLogin provider) throws Exception {
         var saved = new SavedRequestAwareAuthenticationSuccessHandler();

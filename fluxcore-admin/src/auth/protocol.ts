@@ -132,7 +132,21 @@ export async function exchange(params: URLSearchParams) {
   };
 }
 
-export function logout() {
+export async function endSession(token: string) {
+  if (!token || location.origin !== origin) throw new Error();
+  const result = await fetch(issuer + "/connect/logout/session", {
+    method: "POST",
+    credentials: "omit",
+    redirect: "error",
+    referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(10000),
+    headers: { Authorization: "Bearer " + token },
+  });
+  return result.status === 204;
+}
+
+// 丢失令牌后仅可回到 Auth，重新核对浏览器当前会话并同源确认。
+export function retryLogout() {
   const state = oauth.generateRandomState();
   save(logoutKey, { state });
   location.assign(

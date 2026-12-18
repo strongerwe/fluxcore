@@ -109,7 +109,7 @@ sequenceDiagram
 
 **回调处理顺序**　回调页不加载第三方脚本。先读取参数并清理地址栏，再匹配当前标签页中未过期的一次性 state。成功和错误回调都要验证，缺失、重复、冲突参数或同时出现 code 与 error 时终止。匹配后先消费事务再换码，授权被拒绝时留在登录页。换码超时不得重用原码。本人接口返回的 id 必须与已验证 ID Token 的 `sub=staff:<id>` 对应，不一致时丢弃身份并终止自动跳转。回到原页面前核对目标属于本站已登记业务路由。
 
-**浏览器调用方式**　授权和退出使用顶层导航，登录表单在 Auth 同源提交。仅对精确 Admin 来源开放发现、公钥读取及换码所需的跨域请求和预检。换码不携带登录 Cookie 或客户端密钥，Auth 依据授权码绑定的会话检查登录资格。授权端点不开放跨域脚本请求。参考 [RFC 9700 §2.6](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.6)。
+**浏览器调用方式**　授权和退出失败后的手动重试使用顶层导航，登录表单在 Auth 同源提交。仅对精确 Admin 来源开放发现、公钥读取、换码和弹窗退出所需的跨域请求和预检。换码不携带登录 Cookie 或客户端密钥，Auth 依据授权码绑定的会话检查登录资格。授权端点不开放跨域脚本请求。参考 [RFC 9700 §2.6](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.6)。
 
 ### 生命周期与退出
 
@@ -128,9 +128,16 @@ sequenceDiagram
 
 **授权记录的组织**　Auth 需要维护登录会话与授权记录的关联，按会话和客户端查找该会话签发的全部有效授权。令牌到期后清理记录；同一会话重复授权不允许丢失旧授权的撤销能力。退出与换码竞争时，先将会话标记为已注销，再拒绝该会话的未完成换码并清理授权。验收时额外重放退出前签出的两枚访问令牌。
 
-**注销流程（建议）**
+**后台弹窗退出**
 
-1. Admin 清空业务缓存和内存令牌，通知同源标签页停止请求并丢弃迟到的响应。另建一次性退出 state，独立于登录事务，最长 5 分钟。
+1. 在当前页展示账号，默认聚焦取消。取消、关闭、点击遮罩或按 Esc 均保留当前页面、会话和其他标签页，不发送退出请求。
+2. 确认后立即清空本地业务状态并通知其他标签页。仅本次请求持有原访问令牌，向 Auth 的 `POST /connect/logout/session` 发送单个 Authorization Bearer 请求头。禁止携带 Cookie、查询参数或跟随重定向。该入口仅接受精确 Admin 来源，不依据浏览器 Cookie 认证。
+3. Auth 从有效访问令牌定位登录会话，核对客户端和 admin.access 授权范围，撤销关联授权与未兑换码并使服务端会话失效。浏览器可能保留失效的 HttpOnly 会话标识，无法据此恢复登录。仅 204 确认成功。其他结果均提示服务端注销未确认，不自动重发。
+4. 用户手动选择重试时，本地已无令牌，使用下面的 Auth 同源表单核对当前会话。正常退出不进入此流程。
+
+**服务端注销未确认后的手动重试**
+
+1. Admin 新建一次性退出 state，独立于登录事务，最长 5 分钟。
 2. Admin 顶层 GET 导航到 Auth 的 `/connect/logout`，携带 client_id、精确登记的 post_logout_redirect_uri 和退出 state。URL 不含任何令牌。两站跨站，首跳使用顶层安全方法以便携带 SameSite=Lax 会话 Cookie。GET 只展示当前账号及确认页，Auth 校验客户端和回跳地址，拒绝任意跳转。参见 [SameSite 规则](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#samesitesamesite-value)。
 3. 员工在 Auth 同源页面确认退出，POST 携带 CSRF 令牌并绑定展示时的会话。会话已切换时拒绝误退其他账号。Auth 撤销当前会话关联的 Admin 授权并清理 Cookie，成功后才回跳到 `http://127.0.0.1:5174/signed-out` 并原样带回 state。其他独立设备的会话保留，停用账号影响所有设备。
 4. Admin 核对并消费退出 state，不自动授权。直接打开退出页、缺少会话、取消、超时、撤销失败或 state 不匹配均不能证明服务端成功。返回后台时提示“本地已退出，服务端注销未确认”，允许主动重试。重试创建新事务。该方案依赖 Auth 接受无 id_token_hint 的客户端识别与交互确认，M3 须验证框架行为及精确回跳，禁止仅凭重定向就认定令牌已撤销。参见 [OIDC RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout)。
@@ -210,7 +217,8 @@ Admin 通过现有 Vite 代理把以下请求发至 Gateway 18080，网关保持
 | 浏览器 → Auth | GET /.well-known/openid-configuration、GET /oauth2/jwks | 发现文档与公钥，绝无私钥 |
 | 浏览器 → Auth | GET /oauth2/authorize，GET/POST /login | 已注册回调、授权参数、登录表单与 CSRF 防护 |
 | Admin → Auth | POST /oauth2/token，表单传 code、client_id、redirect_uri、code_verifier、grant_type | 授权码仅可用一次；不把令牌写入 URL |
-| 浏览器 → Auth | GET /connect/logout 展示确认页，Auth 同源 POST 确认，详见第 3 节 | 清理会话并联动撤销关联授权，原生退出与授权撤销须单独验证 |
+| 浏览器 → Auth | POST /connect/logout/session | 弹窗确认后按当前访问令牌注销，成功返回 204 |
+| 浏览器 → Auth | 手动重试时 GET /connect/logout 展示确认页，Auth 同源 POST 确认，详见第 3 节 | 清理会话并联动撤销关联授权，原生退出与授权撤销须单独验证 |
 | Auth → User | POST /internal/staff/authenticate，含 login、password | 成功返回 sub、sessionVersion，失败统一拒绝，不返回角色与哈希 |
 | Auth → User | POST /internal/staff/session-check，含 sub、sessionVersion | 只返回当前登录资格有效与否，禁止匿名调用 |
 | User → Auth | POST /oauth2/introspect，保密客户端提交 token | active、sub、client_id、aud、exp，与已验签令牌核对；inactive 不泄露细节 |
@@ -422,7 +430,7 @@ staff_c       测试丙       只读人员   停用       编辑  分配角色  
 | R2 · 高 | 登录会话到期、令牌到期和账号停用的生效点容易混淆 | 第 3、6 节明确失效范围、已在途请求与锁内复核 | 双令牌、一枚未兑换授权码、两浏览器、并发降级 |
 | R3 · 中 | v2 不含显示名编辑，主体和初始化审计的表达与本稿有差异 | 第 5、6 节明确新契约；保留 v2 作为对照 | 最终确认后先同步增量规格、数据字典及审计字段，再形成实施基线 |
 | R4 · 中 | 当前请求封装丢失版本冲突及依赖失败信息 | 第 5、10 节区分 HTTP 状态与真正断网 | 前端需分别证明 409、429、503 的交互及写入不重试 |
-| R5 · 高 | 跨站直接 POST 退出可能缺少登录 Cookie，回跳也可能来自手动访问 | 第 3 节采用顶层导航、同源确认及独立退出 state | AC-004、014 验证取消、切换账号、错误 state、重放及双令牌撤销 |
+| R5 · 高 | 跨站直接 POST 退出可能缺少登录 Cookie，回跳也可能来自手动访问 | 第 3 节采用显式 Bearer 和固定来源校验，手动重试采用同源确认和独立 state | AC-004、014 验证取消、切换账号、错误 state、重放及双令牌撤销 |
 | R6 · 高 | 退出前的本人响应可能恢复已清空的页面，错误回调可能触发重复换码 | 第 3 节绑定一次性事务和当前身份，退出后忽略旧响应 | AC-001、002、004 延迟本人响应、回放回调、混用两个账号 |
 | R7 · 中 | 本人接口自身 403 若再次刷新会形成请求循环 | 第 5 节及 [Admin 错误处理](api/admin.md)限定刷新次数 | AC-003、007 分别模拟缺少 scope 与角色降级，检查请求次数和无写重试 |
 

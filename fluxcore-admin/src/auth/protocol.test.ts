@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { confirmed, exchange, logoutKey, targetPath } from "./protocol";
+import {
+  endSession,
+  confirmed,
+  exchange,
+  logoutKey,
+  targetPath,
+} from "./protocol";
 import { identity } from "./session";
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -65,4 +71,29 @@ it("限制回跳并核对员工身份", () => {
   };
   expect(() => identity(data, "staff:3")).toThrow();
   expect(identity(data, "staff:2")).not.toHaveProperty("extra");
+});
+
+it.each([204, 200, 401, 503])(
+  "退出只在 204 时确认成功，状态 %s",
+  async (status) => {
+    vi.stubGlobal("location", { origin: "http://127.0.0.1:5174" });
+    vi.mocked(fetch).mockResolvedValue(new Response(null, { status }));
+    expect(await endSession("example")).toBe(status === 204);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      "http://[::1]:18081/connect/logout/session",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "omit",
+        redirect: "error",
+        headers: { Authorization: "Bearer example" },
+      }),
+    );
+    expect(store.size).toBe(0);
+  },
+);
+it("非 Admin 来源不得发起会话退出", async () => {
+  vi.stubGlobal("location", { origin: "http://127.0.0.1:5173" });
+  await expect(endSession("example")).rejects.toThrow();
+  expect(fetch).not.toHaveBeenCalled();
 });
