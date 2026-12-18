@@ -1,4 +1,8 @@
 spring:
+  autoconfigure:
+    exclude:
+      # 网关仅验证员工访问令牌，不创建默认登录账号。
+      - org.springframework.boot.autoconfigure.security.reactive.ReactiveUserDetailsServiceAutoConfiguration
   application:
     name: fluxcore-gateway
 

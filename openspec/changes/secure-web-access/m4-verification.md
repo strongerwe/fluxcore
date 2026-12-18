@@ -30,3 +30,7 @@ IDEA 依次启动 UserApplication、AuthApplication、GatewayApplication。三�
 [临时签名密钥测试](../../../fluxcore-gateway/src/test/java/io/fluxcore/security/AdminTokensTest.java)覆盖错误发行方、跨端受众、双受众、客户端、主体和时效。[网关测试](../../../fluxcore-gateway/src/test/java/io/fluxcore/gateway/admin/AdminGatewayTest.java)和 [User 测试](../../../fluxcore-user/src/test/java/io/fluxcore/user/api/admin/AdminAuthenticationTest.java)覆盖缺少 scope 返回 403、内省错误和角色变化。首版 Auth 仅登记 Admin，缺 scope 与商城身份使用受控测试输入，未签发真实商城令牌。真实员工状态变更、人员写入期间内省中断和浏览器跨端行为尚待后续验收。
 
 回退时先关闭网关联调入口，再恢复兼容版本。默认配置下核验健康检查，保留人员库及审计。联调密钥、证书与真实令牌均不入库。
+
+## 默认启动补充回归
+
+引入 Spring Security JOSE 后，Boot 自动创建了网关不需要的响应式默认账号。已单独排除 ReactiveUserDetailsServiceAutoConfiguration，保留后台 Bearer 校验。沙箱内默认测试首次因 Mockito 无法附加 Byte Buddy 而失败；同一 JDK 25 本机执行默认 Gateway、User、Common 测试通过 20 项，按环境跳过 3 项。重新提供联调配置后联合 verify 38 项全部通过。IDEA 重启网关后再次完成登录、本人查询与注销，启动日志和两次构建日志均未再出现默认密码生成提示。
