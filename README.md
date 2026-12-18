@@ -7,6 +7,10 @@ FluxCore 是面向高并发场景的分布式交易与智能运维平台。普�
 
 当前 `initialize-project` 已搭建工程骨架。应用可独立启动并提供健康检查，尚未实现交易、认证或网关路由。
 
+## 双前端规划
+
+计划在同一仓库新增 Vue 3 用户商城 `fluxcore-mall`（5173）与管理后台 `fluxcore-admin`（5174）。用户搜索商品、下单并查询本人订单，运营人员维护商品、核对交易和排查异常。两端独立构建，共用网关，分别授权。购物车将独立为第九个 Java 应用 `fluxcore-cart`。这些均为规划，当前启动说明仍对应八个已验收应用。
+
 ## 构建和启动
 
 使用 JDK 25 和 Maven（本机验证版本 3.9.9）。从根目录构建，Maven 会同时解析独立 BOM 和父工程。首次构建需要访问依赖仓库。骨架启动无需 Docker 或中间件密码。
@@ -42,4 +46,4 @@ java -jar fluxcore-order/target/fluxcore-order-0.0.1-SNAPSHOT.jar --server.addre
 
 - [架构设计与版本基线](ARCHITECTURE.md)
 - [OpenSpec 与 Codex 协作规则](AGENTS.md)
-- [七周计划与初始化清单](ROADMAP.md)
+- [九周计划与初始化清单](ROADMAP.md)

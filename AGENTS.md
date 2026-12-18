@@ -16,6 +16,13 @@
 ## 工程
 JDK 25、Maven 多模块、统一 BOM；每服务可独立构建部署。建议模块 gateway、auth、user、product、inventory、order、payment、marketing、common、reliable-message-starter；搜索与 AI 模块按阶段加入。禁止循环依赖及共享业务实体。使用 MyBatis-Plus，数据库迁移脚本版本化；迁移工具待确认。
 
+## 前端开发规范
+
+- Mall 和 Admin 使用 Vue 3、TypeScript 严格模式、Vite、Vue Router、Pinia、Axios、Element Plus 和 SCSS。组件采用单文件组件与 `<script setup lang="ts">`，按业务功能组织。ECharts 按后台报表需求引入。
+- 两端独立维护 pnpm 锁文件与脚本，记录实际验证的 Node、pnpm 和依赖版本。禁止跨应用导入实现、将前端加入 Maven 聚合或提交依赖目录、构建结果及私有环境文件。
+- 统一处理 HTTP 状态、业务错误和 TraceId。区分加载、空结果、失败与拒绝访问。禁止自动重试非幂等写入、在浏览器配置中放入密钥或记录令牌。前端路由守卫只改善体验，资源归属与授权由服务端校验。
+- 按受影响应用执行 ESLint、Prettier 检查、类型检查、Vitest 和生产构建，记录桌面及移动端适配、键盘操作与异常场景。跨端变更分别提供证据。
+
 ## Java 类型注释规范
 
 新建 Java 源文件时，在每个顶层类型声明上方添加 Javadoc。若有注解，将 Javadoc 放在首个注解之前。生产代码和测试代码均遵循此规范。
