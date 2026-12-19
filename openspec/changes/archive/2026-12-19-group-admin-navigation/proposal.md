@@ -1,6 +1,6 @@
 ## Why
 
-用户要求后台按管理中心、商品中心组织功能，营销业务上线后再增加营销中心。当前登录后的 [StaffView](../../../fluxcore-admin/src/views/StaffView.vue) 平铺四项业务，工作台只提供三项，缺少类目与品牌。手机将整个菜单称为商品导航，入口还依赖商品权限。此前 [BUG-004](../../../doc/FluxCore-Bug防复发清单.md) 已暴露只验证直达地址的遗漏。
+用户要求后台按管理中心、商品中心组织功能，营销业务上线后再增加营销中心。当前登录后的 [StaffView](../../../../fluxcore-admin/src/views/StaffView.vue) 平铺四项业务，工作台只提供三项，缺少类目与品牌。手机将整个菜单称为商品导航，入口还依赖商品权限。此前 [BUG-004](../../../../doc/FluxCore-Bug防复发清单.md) 已暴露只验证直达地址的遗漏。
 
 ## What Changes
 
@@ -15,7 +15,7 @@
 
 ### Modified Capabilities
 
-- web-applications 在[现有导航与恢复能力](../../specs/web-applications/spec.md)中补充已登录 Admin 的分组及入口一致性要求。
+- web-applications 在[现有导航与恢复能力](../../../specs/web-applications/spec.md)中补充已登录 Admin 的分组及入口一致性要求。
 
 ## Impact
 

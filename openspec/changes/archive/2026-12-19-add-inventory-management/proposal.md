@@ -1,6 +1,6 @@
 ## Why
 
-Day 2 P1 承接[第 2、3 周规划](../../../ROADMAP.md)。[商品目录](../../specs/product-catalog/spec.md)能发布多个 SKU，却无法区分未建账与售罄。运营需要按规格维护库存，消费者需要在选款时看到可信提示，后续订单需要可重放的预占结果。
+Day 2 P1 承接[第 2、3 周规划](../../../../ROADMAP.md)。[商品目录](../../../specs/product-catalog/spec.md)能发布多个 SKU，却无法区分未建账与售罄。运营需要按规格维护库存，消费者需要在选款时看到可信提示，后续订单需要可重放的预占结果。
 
 ## What Changes
 
@@ -16,7 +16,7 @@ Day 2 P1 承接[第 2、3 周规划](../../../ROADMAP.md)。[商品目录](../..
 
 ### Modified Capabilities
 
-- admin-access 在[现有员工授权](../../specs/admin-access/spec.md)上添加独立库存读写权限和撤权复核。
+- admin-access 在[现有员工授权](../../../specs/admin-access/spec.md)上添加独立库存读写权限和撤权复核。
 
 ## Impact
 

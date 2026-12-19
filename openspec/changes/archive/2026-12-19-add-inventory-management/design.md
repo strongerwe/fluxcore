@@ -4,7 +4,7 @@
 
 ## 需求与现状
 
-add-inventory-management 承接 [ROADMAP](../../../ROADMAP.md) 第 2 周库存维护，提前验证第 3 周的库存状态机。当前 [Admin](../../../doc/api/product-admin.md) 维护 SKU，[Mall](../../../doc/api/product-mall.md) 只读公开规格，两端均无库存事实。本期交付库存管理、商城提示和可独立测试的本地订单命令处理。真实订单、支付、定时器、消息收发和补偿编排留在交易阶段。
+add-inventory-management 承接 [ROADMAP](../../../../ROADMAP.md) 第 2 周库存维护，提前验证第 3 周的库存状态机。当前 [Admin](../../../../doc/api/product-admin.md) 维护 SKU，[Mall](../../../../doc/api/product-mall.md) 只读公开规格，两端均无库存事实。本期交付库存管理、商城提示和可独立测试的本地订单命令处理。真实订单、支付、定时器、消息收发和补偿编排留在交易阶段。
 
 ## 验收场景
 
@@ -20,7 +20,7 @@ add-inventory-management 承接 [ROADMAP](../../../ROADMAP.md) 第 2 周库存�
 
 ## 方案与取舍
 
-沿用根工程 JDK 25、Maven BOM、MyBatis-Plus 和现有 MySQL 8.4，符合[架构](../../../ARCHITECTURE.md)。未新增组件，未验证本变更运行性能。单仓以 MySQL 行锁和条件更新保证并发一致性，暂不引入 Redis 双写或分布式锁。热点 SKU 会串行，需测锁等待与吞吐。
+沿用根工程 JDK 25、Maven BOM、MyBatis-Plus 和现有 MySQL 8.4，符合[架构](../../../../ARCHITECTURE.md)。未新增组件，未验证本变更运行性能。单仓以 MySQL 行锁和条件更新保证并发一致性，暂不引入 Redis 双写或分布式锁。热点 SKU 会串行，需测锁等待与吞吐。
 
 - Product 管身份、启停、价格和可见性。Inventory 18084 独占实物与预占，按稳定 SKU ID 建账。允许给草稿和停用款盘点，不因此上架。下架不清库存，已占用订单仍能结算或释放。
 - Inventory 仅向固定回环 Product 18083 发同端 GET /api/{端}/products/{productId}，从详情核对 SKU 归属。Admin 新写入用管理员本人的同端凭据，Mall 公开读取不传凭据。禁止重定向和任意转发，禁止 Product 反向调用库存。公开查询每次重新检查，额外详情读取接受一次网络开销，后续按实测再优化。
@@ -30,7 +30,7 @@ add-inventory-management 承接 [ROADMAP](../../../ROADMAP.md) 第 2 周库存�
 
 ### 双端边界
 
-按[接口规范](../../../doc/api/README.md)只登记附件中的 5 个 Admin 和 1 个 Mall 操作，转到 Inventory。Gateway 与 Inventory 独立验签并校验端、受众、主体、客户端、有效期和 scope。匿名仅限商城状态 GET，有凭据则必须验证并查 Mall 本人。User 18082 通过同端 /me 返回当前有效主体及权限，固定回环、不跟随重定向。Admin 启用时 ADMIN 获 inventory:read、inventory:write，READ_ONLY 仅获前者，保留已有商品权限。
+按[接口规范](../../../../doc/api/README.md)只登记附件中的 5 个 Admin 和 1 个 Mall 操作，转到 Inventory。Gateway 与 Inventory 独立验签并校验端、受众、主体、客户端、有效期和 scope。匿名仅限商城状态 GET，有凭据则必须验证并查 Mall 本人。User 18082 通过同端 /me 返回当前有效主体及权限，固定回环、不跟随重定向。Admin 启用时 ADMIN 获 inventory:read、inventory:write，READ_ONLY 仅获前者，保留已有商品权限。
 
 后台余额和流水以 SKU ID 查全平台账，回执以当前员工和请求号查。写操作先校验权限与商品归属，进入事务后在获得锁及条件写完成后、提交前再次查 User，主体不一致或依赖不可用回滚。依赖单次超时预算 500 ms，不重试。最后一次复核到提交之间仍有极短撤权窗口。不得记录令牌或信任外部角色头。
 

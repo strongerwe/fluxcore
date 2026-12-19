@@ -72,6 +72,7 @@
 ### 2026-12-19 · Day 2 建议待办
 
 - [x] 12 月 19 日完成商品中心整体验收、规格同步与[归档](openspec/changes/archive/2026-12-19-add-product-catalog/archive-summary.md)。
-- [ ] 联合设计库存中心，明确 SKU 初始库存、预占、释放、扣减和幂等边界，整理双端页面与接口。
+- [x] [库存中心](openspec/changes/archive/2026-12-19-add-inventory-management/archive-summary.md)完成联合设计、实施、验收和归档。
+- [x] [后台中心导航](openspec/changes/archive/2026-12-19-group-admin-navigation/archive-summary.md)验收归档，BUG-004 已关闭并补充防复发规范。
 - [ ] 对比固定路由与服务发现的持续负载，覆盖指纹到期窗口。
 - [ ] 梳理订单、库存、支付各自的数据、状态和事件。消息版本对比与幂等实验单独规划。
