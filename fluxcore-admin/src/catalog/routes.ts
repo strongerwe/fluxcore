@@ -1,13 +1,15 @@
 export const catalogEnabled = import.meta.env.VITE_PRODUCT_LOCAL === "true";
+export const inventoryEnabled = import.meta.env.VITE_INVENTORY_LOCAL === "true";
 export const productId = (id: string) =>
   /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9223372036854775807n;
-export function validTarget(path: string) {
+export function validTarget(path: string, inventory = inventoryEnabled) {
   if (typeof path !== "string" || path.includes("#")) return false;
   const [base, query, ...extra] = path.split("?");
   if (extra.length || !base) return false;
   if (base === "/product/catalog") return query === undefined;
   const match = base.match(/^\/products\/([0-9]+)(?:\/edit)?$/);
   if (
+    !(inventory && base === "/inventory") &&
     !["/products", "/products/new"].includes(base) &&
     !(match && productId(match[1]!))
   )

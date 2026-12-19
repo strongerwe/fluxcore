@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StockDrawer from "../inventory/StockDrawer.vue";
-import { inventoryEnabled } from "../inventory/model";
+
 import CodeInput from "./CodeInput.vue";
 import { ref, computed, nextTick, onUnmounted } from "vue";
 import {
@@ -275,14 +275,7 @@ if (id && !editing && globalThis.history.state?.catalogSaved === id)
         <div class="sku-view" v-for="s in old.skus" :key="s.id">
           <div>
             <b>{{ s.code }}</b>
-            <StockDrawer
-              v-if="
-                inventoryEnabled &&
-                session.profile?.permissions.includes('inventory:read')
-              "
-              :sku="s"
-              :product="old"
-            />
+            <StockDrawer v-if="session.canInventory" :sku="s" :product="old" />
           </div>
           <span>{{
             Object.entries(s.specs)

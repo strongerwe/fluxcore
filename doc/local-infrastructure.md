@@ -254,6 +254,6 @@ curl -i http://127.0.0.1:18080/api/admin/products
 | InventoryApplication | 设置 SPRING_PROFILES_ACTIVE=inventory-local，FLUXCORE_INVENTORY_SETTINGS 指向上述私有文件绝对路径 |
 | FluxCore Admin、FluxCore Mall | 各自 .env.development.local 设置 VITE_INVENTORY_LOCAL=true 后重启 |
 
-核对 [Inventory 健康状态](http://127.0.0.1:18084/actuator/health)。管理员进入[商品管理](http://127.0.0.1:5174/products)的商品详情，选择 SKU 下的库存管理。初始可填零，调整填写正整数并选增减。请求超时先核对回执。消费者进入[商城商品列表](http://127.0.0.1:5173/products)选择规格。未建账显示暂不可售，已建账且无可用量显示售罄。更新商品信息后重新查询库存。
+核对 [Inventory 健康状态](http://127.0.0.1:18084/actuator/health)。管理员从工作台或侧栏进入[库存管理](http://127.0.0.1:5174/inventory)，展开商品后选择对应 SKU 的库存管理。商品详情也保留相同入口。初始可填零，调整填写正整数并选增减。请求超时先核对回执。消费者进入[商城商品列表](http://127.0.0.1:5173/products)选择规格。未建账显示暂不可售，已建账且无可用量显示售罄。更新商品信息后重新查询库存。
 
 停用时先关闭两个页面开关，再撤 Gateway 库存路由、停 Inventory，最后撤 User 库存权限。保留余额、流水、回执和待处理事件。库存命令仅有本地测试入口，没有下单、消息投递或定时释放进程。

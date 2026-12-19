@@ -105,3 +105,30 @@ it("编码允许混输和粘贴，保持接口格式且不截断超长编码", (
   for (const raw of [" ", "a", "a b", "aß", "a+".repeat(2), "a".repeat(33)])
     expect(valid.test(normalizeCode(raw))).toBe(false);
 });
+it("库存导航仅在员工、商品和库存均启用时注册，登录回跳只接受合法检索", async () => {
+  for (const [staff, products, inventory] of [
+    [true, true, true],
+    [false, true, true],
+    [true, false, true],
+    [true, true, false],
+  ]) {
+    const router = makeRouter(
+      createMemoryHistory(),
+      staff,
+      products,
+      inventory,
+    );
+    await router.push("/inventory?code=AB-9_X&page=2");
+    expect(!!router.currentRoute.value.meta.catalog).toBe(
+      staff && products && inventory,
+    );
+  }
+  expect(validTarget("/inventory", false)).toBe(false);
+  expect(validTarget("/inventory?keyword=音箱", true)).toBe(true);
+  for (const url of [
+    "/inventory/1",
+    "/inventory?next=x",
+    "/inventory?code=A&code=B",
+  ])
+    expect(validTarget(url, true)).toBe(false);
+});

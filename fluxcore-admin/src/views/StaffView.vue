@@ -7,6 +7,7 @@ import { useRouter, useRoute } from "vue-router";
 import { computed, ref, watch } from "vue";
 import {
   Grid,
+  Box,
   Goods,
   Collection,
   Menu,
@@ -144,6 +145,9 @@ watch(
         <RouterLink v-if="session.canCatalog" to="/product/catalog"
           ><Collection />类目与品牌</RouterLink
         >
+        <RouterLink v-if="session.canInventory" to="/inventory"
+          ><Box />库存管理</RouterLink
+        >
       </nav>
       <footer>FluxCore Admin <span>v0.0.1</span></footer>
     </aside>
@@ -171,6 +175,12 @@ watch(
               重新查看
             </button>
           </section>
+          <p
+            v-else-if="route.path === '/inventory' && !session.canInventory"
+            role="alert"
+          >
+            无库存查看权限。<RouterLink to="/">返回工作台</RouterLink>
+          </p>
           <p
             v-else-if="
               !session.canCatalog ||
@@ -206,6 +216,13 @@ watch(
             style="margin-left: 10px"
             to="/products"
             >进入商品管理 <Right
+          /></RouterLink>
+          <RouterLink
+            v-if="session.canInventory"
+            class="action"
+            style="margin-left: 10px"
+            to="/inventory"
+            >进入库存管理 <Right
           /></RouterLink>
         </template>
       </div>

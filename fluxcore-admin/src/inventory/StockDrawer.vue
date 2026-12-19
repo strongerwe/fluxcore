@@ -8,6 +8,7 @@ import DiscardDialog from "../catalog/DiscardDialog.vue";
 import { preview, type Movement, type Balance } from "./model";
 
 const props = defineProps<{ product: Product; sku: Sku }>();
+const emit = defineEmits<{ updated: [] }>();
 const session = useSession();
 const canWrite = computed(() =>
   session.profile?.permissions.includes("inventory:write"),
@@ -185,6 +186,7 @@ async function save(mode: "new" | "check" | "retry") {
     resolved();
     clear();
     notice.value = "已确认入账";
+    emit("updated");
   } catch (e) {
     if (mode === "check") {
       retry.value =

@@ -1,8 +1,8 @@
-import { inventoryEnabled, inventoryPermission } from "../inventory/model";
+import { inventoryPermission } from "../inventory/model";
 import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import { createClient, RequestFailure } from "../api/client";
-import { catalogEnabled } from "../catalog/routes";
+import { catalogEnabled, inventoryEnabled } from "../catalog/routes";
 import { permissionFor } from "../catalog/model";
 import * as protocol from "./protocol";
 
@@ -53,6 +53,12 @@ export const useSession = defineStore("admin", () => {
       profile.value?.permissions.includes("product:" + action),
     );
   const canCatalog = computed(() => canProduct("read"));
+  const canInventory = computed(
+    () =>
+      canCatalog.value &&
+      inventoryEnabled &&
+      !!profile.value?.permissions.includes("inventory:read"),
+  );
   const canEdit = computed(() => canCatalog.value && canProduct("write"));
   const canPublish = computed(() => canCatalog.value && canProduct("publish"));
   let token = "",
@@ -158,7 +164,7 @@ export const useSession = defineStore("admin", () => {
         ? canProduct(permission)
         : !!(
             stock &&
-            inventoryEnabled &&
+            canInventory.value &&
             profile.value?.permissions.includes("inventory:" + stock)
           );
     if (!canCatalog.value || !permitted() || !token || denied.value)
@@ -301,6 +307,7 @@ export const useSession = defineStore("admin", () => {
     staff: { request: staffRequest },
     catalog: { request: catalogRequest },
     canCatalog,
+    canInventory,
     canEdit,
     canPublish,
     denied,

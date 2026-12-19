@@ -2,11 +2,16 @@ import { createRouter, type RouterHistory } from "vue-router";
 import HomeView from "../views/HomeView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
 import StaffView from "../views/StaffView.vue";
-import { catalogEnabled, validTarget } from "../catalog/routes";
+import {
+  catalogEnabled,
+  inventoryEnabled,
+  validTarget,
+} from "../catalog/routes";
 export function makeRouter(
   history: RouterHistory,
   staff = false,
   products = catalogEnabled,
+  inventory = inventoryEnabled,
 ) {
   const router = createRouter({
     history,
@@ -23,6 +28,7 @@ export function makeRouter(
         : [{ path: "/", name: "home", component: HomeView }]),
       ...(staff && products
         ? [
+            ...(inventory ? ["/inventory"] : []),
             "/product/catalog",
             "/products/new",
             "/products/:id([1-9]\\d*)/edit",
@@ -40,7 +46,7 @@ export function makeRouter(
     ],
   });
   router.beforeEach((to) => {
-    if (to.meta.catalog && !validTarget(to.fullPath)) return "/";
+    if (to.meta.catalog && !validTarget(to.fullPath, inventory)) return "/";
   });
   return router;
 }

@@ -1,5 +1,5 @@
 import { productId } from "../catalog/routes";
-export const inventoryEnabled = import.meta.env.VITE_INVENTORY_LOCAL === "true";
+
 export interface Balance {
   skuId: string;
   onHand: number;
