@@ -241,3 +241,19 @@ curl -i http://127.0.0.1:18080/api/admin/products
 管理员在商品中心新建类目和品牌，录入商品与各规格标价，保存草稿后单独上架。只读人员可以查看资料。若菜单缺失，核对 User 的 product-local 配置和本人接口的 product:read 权限。Mall 的商品查询不携带访问令牌。真实列表为空时先检查商品是否已上架、关联资料是否启用及是否存在启用规格。
 
 两端移除 VITE_PRODUCT_LOCAL 即可关闭新入口。Admin 保留 VITE_STAFF_LOCAL 时继续使用人员管理，移除它后恢复独立预览。无需清理商品数据。
+
+## 库存中心本机联调
+
+先启用商品中心。Inventory 使用 127.0.0.1 的 18084 端口，独占 MySQL 的 fluxcore_inventory。首次核对库不存在后，单独建立 utf8mb4、utf8mb4_0900_ai_ci 库，在空库执行一次 [V1 迁移](../fluxcore-inventory/src/main/resources/db/migration/V1__inventory.sql)，检查 7 张表。应用不自动执行 DDL，不从已有商品推测数量。
+
+运行账号只在该库授权。stock、reservation、两张回执表允许 SELECT、INSERT 和必要列 UPDATE。stock_movement、reservation_line 仅 SELECT 和 INSERT，inventory_outbox 只需 INSERT。私有文件 .fluxcore/inventory-private.properties 仅设置 spring.datasource.username、spring.datasource.password，权限 0600。禁止将该文件用于事务测试。
+
+| IDEA 配置 | 在商品联调基础上的变化 |
+| --- | --- |
+| UserApplication、GatewayApplication | 保留 staff-local、mall-local、product-local，追加 inventory-local |
+| InventoryApplication | 设置 SPRING_PROFILES_ACTIVE=inventory-local，FLUXCORE_INVENTORY_SETTINGS 指向上述私有文件绝对路径 |
+| FluxCore Admin、FluxCore Mall | 各自 .env.development.local 设置 VITE_INVENTORY_LOCAL=true 后重启 |
+
+核对 [Inventory 健康状态](http://127.0.0.1:18084/actuator/health)。管理员进入[商品管理](http://127.0.0.1:5174/products)的商品详情，选择 SKU 下的库存管理。初始可填零，调整填写正整数并选增减。请求超时先核对回执。消费者进入[商城商品列表](http://127.0.0.1:5173/products)选择规格。未建账显示暂不可售，已建账且无可用量显示售罄。更新商品信息后重新查询库存。
+
+停用时先关闭两个页面开关，再撤 Gateway 库存路由、停 Inventory，最后撤 User 库存权限。保留余额、流水、回执和待处理事件。库存命令仅有本地测试入口，没有下单、消息投递或定时释放进程。

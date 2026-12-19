@@ -73,3 +73,7 @@
 | 只修改 Admin 响应字段 | Mall 契约快照及用例无需改变，反向同理 |
 
 真实令牌双向互拒已在网关与直连 User 验证。订单、地址等业务的资源隔离仍需随各自功能验收。
+
+### 库存 v1
+
+[Admin 库存契约](../../openspec/changes/add-inventory-management/admin.openapi.yaml)包含余额、流水、本人回执、建账和调整。前 3 项要求 inventory:read，后 2 项要求 inventory:write，数量单位为件。[Mall 可售状态](../../openspec/changes/add-inventory-management/mall.openapi.yaml)只对可见商品的公开 SKU 开放匿名 GET，携带身份时必须验证消费者身份。两端默认关闭，详见[联调说明](../local-infrastructure.md#库存中心本机联调)。

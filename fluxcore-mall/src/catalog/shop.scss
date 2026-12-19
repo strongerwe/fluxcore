@@ -241,3 +241,53 @@
     max-width: 100%;
   }
 }
+.shop-detail {
+  .choice {
+    position: relative;
+    cursor: pointer;
+    input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+    }
+    input:focus-visible + span {
+      outline: 3px solid #12698a;
+      outline-offset: 3px;
+    }
+    input:checked + span {
+      box-shadow: inset 0 0 0 1px #df5218;
+      border-color: #df5218;
+      color: #a23a10;
+      background: #fff5eb;
+    }
+  }
+  .availability {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 24px;
+    strong {
+      color: #845226;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    strong::before {
+      content: "";
+      background: currentColor;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    strong.available {
+      color: #066945;
+    }
+    small {
+      color: #666;
+      overflow-wrap: anywhere;
+    }
+  }
+}

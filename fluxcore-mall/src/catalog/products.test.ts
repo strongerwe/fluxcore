@@ -56,3 +56,27 @@ it("限制商城回跳范围", () => {
   ])
     expect(validTarget(url)).toBe(false);
 });
+it("公开库存只接受三态白名单，不接受内部数量或非法路径", async () => {
+  let value: object = { status: "IN_STOCK" };
+  const api = publicProducts(
+    createClient(async (config) => {
+      expect(config.headers.Authorization).toBeUndefined();
+      expect(config.url).toBe("/api/mall/products/1/skus/2/availability");
+      return {
+        config,
+        status: 200,
+        statusText: "OK",
+        headers: new AxiosHeaders(),
+        data: { code: "OK", data: value },
+      };
+    }),
+  );
+  expect(await api.availability("1", "2")).toBe("有货");
+  value = { status: "SOLD_OUT" };
+  expect(await api.availability("1", "2")).toBe("售罄");
+  value = { status: "UNAVAILABLE" };
+  expect(await api.availability("1", "2")).toBe("暂不可售");
+  value = { status: "IN_STOCK", quantity: 1 };
+  await expect(api.availability("1", "2")).rejects.toThrow();
+  await expect(api.availability("1", "../2")).rejects.toThrow();
+});

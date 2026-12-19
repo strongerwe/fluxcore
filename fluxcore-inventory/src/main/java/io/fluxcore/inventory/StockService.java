@@ -60,7 +60,8 @@ class StockService {
     Map<String, Object> movements(long sku, long before) {
         balance(sku);
         var rows = ledger.db.query("""
-                SELECT * FROM stock_movement WHERE sku_id=? AND id<? ORDER BY id DESC LIMIT 21
+                SELECT * FROM stock_movement FORCE INDEX(ix_history)
+                WHERE sku_id=? AND id<? ORDER BY id DESC LIMIT 21
                 """, (r,n) -> new Movement(r.getString("id"), r.getString("kind"), r.getInt("before_on_hand"),
                 r.getInt("before_reserved"), new Balance(new Row(sku, 0, r.getInt("after_on_hand"),
                 r.getInt("after_reserved"), r.getLong("version"))), r.getString("actor"), r.getString("reason"),

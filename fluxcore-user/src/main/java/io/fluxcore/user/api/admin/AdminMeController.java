@@ -24,14 +24,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 final class AdminMeController {
     private final boolean products;
+    private final boolean inventory;
 
     AdminMeController(org.springframework.core.env.Environment environment) {
+        inventory = environment.matchesProfiles("inventory-local");
         products = environment.matchesProfiles("product-local");
     }
 
     @GetMapping("/api/admin/me")
     ResponseEntity<ApiResponse<AdminIdentity>> me(@AuthenticationPrincipal AdminIdentity identity,
                                                  @RequestAttribute(TraceId.KEY) String traceId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(products ? identity.withProducts() : identity, traceId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(products ? identity.withProducts(inventory) : identity, traceId));
     }
 }

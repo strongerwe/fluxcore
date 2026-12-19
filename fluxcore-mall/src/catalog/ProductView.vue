@@ -121,7 +121,44 @@ watch(
   },
   { immediate: true },
 );
-onUnmounted(() => generation++);
+const inventoryEnabled = import.meta.env.VITE_INVENTORY_LOCAL === "true";
+const stock = ref(""),
+  stockTrace = ref(""),
+  retryStock = ref(false);
+let stockTicket = 0,
+  reloaded = "";
+async function checkStock() {
+  const ticket = ++stockTicket;
+  const product = detail.value?.id,
+    sku = selected.value?.id;
+  stock.value = stockTrace.value = "";
+  retryStock.value = false;
+  if (!inventoryEnabled || !product || !sku) return;
+  stock.value = "正在查询库存…";
+  try {
+    const result = await api.availability(product, sku);
+    if (ticket !== stockTicket) return;
+    stock.value = result;
+    reloaded = "";
+  } catch (e) {
+    if (ticket !== stockTicket) return;
+    const kind = e instanceof RequestFailure ? e.kind : "network";
+    if (kind === "missing" && reloaded !== product + "/" + sku) {
+      reloaded = product + "/" + sku;
+      await load();
+      return;
+    }
+    const denied = kind === "login" || kind === "forbidden";
+    stock.value = denied ? "当前请求未获授权" : "库存暂不可查";
+    retryStock.value = !denied;
+    if (e instanceof RequestFailure) stockTrace.value = e.traceId ?? "";
+  }
+}
+watch([detail, selected], () => void checkStock(), { flush: "sync" });
+onUnmounted(() => {
+  generation++;
+  stockTicket++;
+});
 </script>
 <template>
   <section class="shop">
@@ -224,7 +261,23 @@ onUnmounted(() => generation++);
         <p v-if="notice" role="status">{{ notice }}</p>
         <template v-if="varying.length"
           ><h3>{{ varying.join(" / ") }}</h3>
-          <div class="choices">
+          <div
+            v-if="inventoryEnabled"
+            class="choices"
+            role="radiogroup"
+            :aria-label="varying.join(' / ')"
+          >
+            <label v-for="sku in detail.skus" :key="sku.id" class="choice">
+              <input
+                type="radio"
+                name="selectedSku"
+                :checked="sku.id === selected.id"
+                @change="selected = sku"
+              />
+              <span>{{ varying.map((k) => sku.specs[k]).join(" / ") }}</span>
+            </label>
+          </div>
+          <div v-else class="choices">
             <button
               v-for="sku in detail.skus"
               :key="sku.id"
@@ -238,6 +291,14 @@ onUnmounted(() => generation++);
         <div v-for="[key, value] in fixed" :key="key">
           <h3>{{ key }}</h3>
           <span>{{ value }}</span>
+        </div>
+        <div class="availability" v-if="inventoryEnabled" aria-live="polite">
+          <strong :class="{ available: stock === '有货' }">{{ stock }}</strong>
+          <button v-if="retryStock" class="quiet" @click="checkStock">
+            重试
+          </button>
+          <small v-if="stockTrace">追踪号 {{ stockTrace }}</small>
+          <small v-else>库存以提交订单时为准</small>
         </div>
         <p class="muted">当前仅供浏览，暂未开放购买。</p>
       </div>

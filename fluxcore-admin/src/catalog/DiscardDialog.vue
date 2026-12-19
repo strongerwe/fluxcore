@@ -28,6 +28,7 @@ defineExpose({ ask });
     :aria-labelledby="titleId"
     :aria-describedby="descriptionId"
     @cancel.prevent="finish(false)"
+    @keydown.esc.stop.prevent="finish(false)"
   >
     <div class="prompt">
       <span class="icon"><Warning aria-hidden="true" /></span>

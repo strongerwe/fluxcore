@@ -14,11 +14,17 @@ import java.util.List;
  */
 public record AdminIdentity(String id, String login, String displayName, String role, List<String> permissions) {
     AdminIdentity withProducts() {
+        return withProducts(false);
+    }
+
+    AdminIdentity withProducts(boolean inventory) {
         var expanded = new java.util.ArrayList<>(permissions);
         expanded.add("product:read");
+        if (inventory) expanded.add("inventory:read");
         if ("ADMIN".equals(role)) {
             expanded.add("product:write");
             expanded.add("product:publish");
+            if (inventory) expanded.add("inventory:write");
         }
         return new AdminIdentity(id, login, displayName, role, List.copyOf(expanded));
     }

@@ -1,3 +1,4 @@
+import { inventoryEnabled, inventoryPermission } from "../inventory/model";
 import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import { createClient, RequestFailure } from "../api/client";
@@ -151,13 +152,16 @@ export const useSession = defineStore("admin", () => {
     data?: unknown,
   ): Promise<T> {
     const permission = permissionFor(path, method);
-    if (
-      !permission ||
-      !canCatalog.value ||
-      !canProduct(permission) ||
-      !token ||
-      denied.value
-    )
+    const stock = inventoryPermission(path, method);
+    const permitted = () =>
+      permission
+        ? canProduct(permission)
+        : !!(
+            stock &&
+            inventoryEnabled &&
+            profile.value?.permissions.includes("inventory:" + stock)
+          );
+    if (!canCatalog.value || !permitted() || !token || denied.value)
       throw new RequestFailure("path");
     const epoch = generation;
     try {
@@ -169,7 +173,7 @@ export const useSession = defineStore("admin", () => {
       if (
         epoch !== generation ||
         denied.value ||
-        !canProduct(permission) ||
+        !permitted() ||
         result.data?.code !== "OK" ||
         result.data.data == null
       )

@@ -57,6 +57,25 @@ export function publicProducts(request = createClient()) {
     return { value: data.data, traceId };
   }
   return {
+    async availability(product: string, sku: string) {
+      if (!productId(product) || !productId(sku))
+        throw new RequestFailure("path");
+      const { value, traceId } = await read<{ status: string }>(
+        `products/${product}/skus/${sku}/availability`,
+      );
+      if (Object.keys(value).length !== 1)
+        throw new RequestFailure("http", traceId);
+      switch (value.status) {
+        case "IN_STOCK":
+          return "有货";
+        case "SOLD_OUT":
+          return "售罄";
+        case "UNAVAILABLE":
+          return "暂不可售";
+        default:
+          throw new RequestFailure("http", traceId);
+      }
+    },
     async list(page: number, keyword: string) {
       const { value, traceId } = await read<Page>("products", {
         page,

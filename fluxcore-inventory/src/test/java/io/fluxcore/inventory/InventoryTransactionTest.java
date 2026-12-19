@@ -36,6 +36,11 @@ class InventoryTransactionTest {
     static final AtomicLong ids = new AtomicLong(System.currentTimeMillis()*1000);
     static final Runnable ok = () -> {};
 
+    @org.junit.jupiter.api.BeforeEach
+    void requireIsolatedDatabase() {
+        assertEquals("inventory_service_test", db.queryForObject("SELECT DATABASE()", String.class));
+    }
+
     long init(int n) {
         long sku = ids.incrementAndGet();
         stock.write(1,"test",new StockService.Change(1,sku,UUID.randomUUID(),null,n,"建账"),ok,ok);
@@ -138,5 +143,65 @@ class InventoryTransactionTest {
         assertEquals("CONFIRMED",run(confirm).state());
         assertEquals("CONFIRMED",run(command(confirm.order(),CONFIRM)).state());
         assertEquals(2,stock.balance(sku).onHand());
+    }
+
+    @Test void competingAdjustmentsRecheckAfterLock() throws Exception {
+        long sku=init(10);
+        var holder = new CountDownLatch(1);
+        var unlock = new CountDownLatch(1);
+        var entered = new CountDownLatch(1);
+        var allowed = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var change = new StockService.Change(1,sku,UUID.randomUUID(),1L,2,"撤权");
+        try (var pool=Executors.newVirtualThreadPerTaskExecutor()) {
+            var lock=pool.submit(()->stock.write(1,"test",
+                    new StockService.Change(1,sku,UUID.randomUUID(),1L,1,"模拟占锁"),ok,()->{
+                        holder.countDown();
+                        try { assertTrue(unlock.await(5,TimeUnit.SECONDS)); }
+                        catch (InterruptedException e) { throw new AssertionError(e); }
+                        throw new StockProblem(503,"DEPENDENCY_UNAVAILABLE");
+                    }));
+            assertTrue(holder.await(5,TimeUnit.SECONDS));
+            var writer=pool.submit(()->stock.write(1,"test",change,entered::countDown,()->{
+                if (!allowed.get()) throw new StockProblem(403,"ACCESS_DENIED");
+            }));
+            try {
+                assertTrue(entered.await(3,TimeUnit.SECONDS));
+                allowed.set(false);
+            } finally { unlock.countDown(); }
+            assertEquals(503,((StockProblem)assertThrows(ExecutionException.class,lock::get).getCause()).status);
+            assertEquals(403,((StockProblem)assertThrows(ExecutionException.class,writer::get).getCause()).status);
+        }
+        assertEquals("1",stock.balance(sku).version());
+        assertThrows(StockProblem.class,()->stock.receipt(1,change.requestId()));
+    }
+
+    @Test void identicalRequestsAreSerialized() throws Exception {
+        long sku=init(1);
+        var change=new StockService.Change(1,sku,UUID.randomUUID(),1L,3,"同号并发");
+        try (var pool=Executors.newVirtualThreadPerTaskExecutor()) {
+            var first=pool.submit(()->stock.write(1,"test",change,ok,ok));
+            var second=pool.submit(()->stock.write(1,"test",change,ok,ok));
+            assertEquals(first.get(),second.get());
+        }
+        assertEquals(4,stock.balance(sku).available());
+    }
+
+    @Test void historyUsesExclusiveCursorAcrossSkus() {
+        long sku=init(0);
+        for (long version=1;version<=20;version++) {
+            stock.write(1,"test",new StockService.Change(1,sku,UUID.randomUUID(),version,1,"补货"),ok,ok);
+            if (version==10) init(1);
+        }
+        var page=stock.movements(sku,Long.MAX_VALUE);
+        assertEquals(true,page.get("hasMore"));
+        List<?> items=(List<?>)page.get("items");
+        assertEquals(20,items.size());
+        var last=(StockService.Movement)items.getLast();
+        assertEquals("2",last.after().version());
+        var rest=stock.movements(sku,Long.parseLong(last.movementId()));
+        assertEquals(false,rest.get("hasMore"));
+        var rows=(List<?>)rest.get("items");
+        assertEquals(1,rows.size());
+        assertEquals("1",((StockService.Movement)rows.getFirst()).after().version());
     }
 }
