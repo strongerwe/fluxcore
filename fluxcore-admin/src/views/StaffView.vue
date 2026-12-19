@@ -4,14 +4,12 @@ import StaffDirectory from "./StaffDirectory.vue";
 import { targetPath } from "../auth/protocol";
 import CatalogView from "../catalog/CatalogView.vue";
 import { useRouter, useRoute } from "vue-router";
-import { computed, ref, watch } from "vue";
+import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import {
-  Grid,
-  Box,
-  Goods,
-  Collection,
   Menu,
-  User,
+  Fold,
+  Expand,
+  Close,
   Right,
   SwitchButton,
   CircleCheck,
@@ -22,11 +20,32 @@ import {
 import BrandLogo from "../BrandLogo.vue";
 import { useSession } from "../auth/session";
 
-const openNav = ref(false);
-const logoutDialog = ref<InstanceType<typeof LogoutDialog>>();
+import { visibleCenters, currentNavigation } from "./adminNavigation";
+
 const session = useSession();
 const router = useRouter(),
   route = useRoute();
+const collapsed = ref(false);
+const drawer = ref<globalThis.HTMLDialogElement>();
+const openNav = ref(false);
+const centers = computed(() => visibleCenters(session));
+const current = computed(() => currentNavigation(centers.value, route.path));
+const detail = computed(() =>
+  route.path === "/products/new"
+    ? "新建商品"
+    : route.path.endsWith("/edit")
+      ? "编辑商品"
+      : "商品详情",
+);
+function closeDrawer() {
+  drawer.value?.close();
+}
+const desktop = globalThis.matchMedia("(max-width: 960px)");
+onMounted(() => desktop.addEventListener("change", closeDrawer));
+onUnmounted(() => desktop.removeEventListener("change", closeDrawer));
+watch(() => route.fullPath, closeDrawer);
+
+const logoutDialog = ref<InstanceType<typeof LogoutDialog>>();
 const heading = computed(() => {
   if (session.leaving) return "正在退出登录";
   if (session.busy) return "正在验证身份";
@@ -116,51 +135,128 @@ watch(
       </template>
     </section>
   </main>
-  <div v-else class="shell staff">
-    <aside>
-      <BrandLogo />
+  <div v-else class="shell staff" :class="{ collapsed }">
+    <header class="top">
       <button
-        v-if="session.canCatalog"
         class="toggle"
-        aria-label="商品导航"
+        aria-label="后台导航"
+        aria-controls="admin-menu"
         :aria-expanded="openNav"
-        @click="openNav = !openNav"
+        @click="
+          drawer?.showModal();
+          openNav = true;
+        "
       >
-        <Menu /> 导航
+        <Menu />{{ current?.center.label ?? "工作台" }}
       </button>
-      <nav
-        :class="{ compact: session.canCatalog && !openNav }"
-        @click="openNav = false"
-      >
-        <RouterLink to="/"><Grid />工作台</RouterLink>
-        <RouterLink v-if="session.canRead" to="/system/staff"
-          ><User />人员管理</RouterLink
-        >
+      <BrandLogo />
+      <nav aria-label="业务中心">
+        <RouterLink to="/">工作台</RouterLink>
         <RouterLink
-          v-if="session.canCatalog"
-          to="/products"
-          :class="{ current: route.path.startsWith('/products') }"
-          ><Goods />商品管理</RouterLink
+          v-for="center in centers"
+          :key="center.label"
+          :to="center.links[0].to"
+          custom
+          v-slot="{ href, navigate }"
         >
-        <RouterLink v-if="session.canCatalog" to="/product/catalog"
-          ><Collection />类目与品牌</RouterLink
-        >
-        <RouterLink v-if="session.canInventory" to="/inventory"
-          ><Box />库存管理</RouterLink
-        >
+          <a
+            :href="href"
+            :aria-current="current?.center === center ? 'location' : undefined"
+            @click="navigate"
+            >{{ center.label }}</a
+          >
+        </RouterLink>
       </nav>
-      <footer>FluxCore Admin <span>v0.0.1</span></footer>
+      <b :title="session.profile.displayName">{{
+        session.profile.displayName
+      }}</b>
+      <span>{{
+        session.profile.role === "ADMIN" ? "管理员" : "只读人员"
+      }}</span>
+      <button class="exit" @click="logoutDialog?.open()">
+        <SwitchButton aria-hidden="true" />退出登录
+      </button>
+    </header>
+    <dialog
+      id="admin-menu"
+      ref="drawer"
+      aria-label="后台导航"
+      @close="openNav = false"
+      @click.self="closeDrawer"
+    >
+      <div>
+        <div class="menu-heading">
+          后台导航<button aria-label="关闭导航" @click="closeDrawer">
+            <Close />
+          </button>
+        </div>
+        <nav aria-label="移动导航">
+          <RouterLink to="/" @click="route.fullPath === '/' && closeDrawer()"
+            >工作台</RouterLink
+          >
+          <template v-for="center in centers" :key="center.label">
+            <small>{{ center.label }}</small>
+            <RouterLink
+              v-for="item in center.links"
+              :key="item.to"
+              :to="item.to"
+              :class="{ current: current?.link === item }"
+              @click="route.fullPath === item.to && closeDrawer()"
+              ><component :is="item.icon" />{{ item.label }}</RouterLink
+            >
+          </template>
+        </nav>
+      </div>
+    </dialog>
+    <aside v-if="current">
+      <div class="menu-heading">
+        <strong v-if="!collapsed">{{ current.center.label }}</strong>
+        <button
+          :aria-label="collapsed ? '展开侧栏' : '折叠侧栏'"
+          :aria-expanded="!collapsed"
+          aria-controls="business-menu"
+          @click="collapsed = !collapsed"
+        >
+          <Expand v-if="collapsed" /><Fold v-else />
+        </button>
+      </div>
+      <nav id="business-menu" aria-label="中心菜单">
+        <RouterLink
+          v-for="item in current.center.links"
+          :key="item.to"
+          :to="item.to"
+          custom
+          v-slot="{ href, navigate }"
+        >
+          <a
+            :href="href"
+            :aria-current="current.link === item ? 'page' : undefined"
+            :aria-label="item.label"
+            :title="collapsed ? item.label : undefined"
+            @click="navigate"
+          >
+            <component :is="item.icon" /><span v-if="!collapsed">{{
+              item.label
+            }}</span>
+          </a>
+        </RouterLink>
+      </nav>
     </aside>
     <main>
-      <header>
-        <b>{{ session.profile.displayName }}</b><span>{{
-          session.profile.role === "ADMIN" ? "管理员" : "只读人员"
-        }}</span
-        ><button class="exit" @click="logoutDialog?.open()">
-          <SwitchButton aria-hidden="true" />退出登录
-        </button>
-      </header>
       <div class="content">
+        <div v-if="current" class="crumb" aria-label="当前位置">
+          <RouterLink :to="current.center.links[0].to">{{
+            current.center.label
+          }}</RouterLink>
+          /
+          <template v-if="current.link.to !== route.path"
+            ><RouterLink :to="current.link.to">{{
+              current.link.label
+            }}</RouterLink>
+            / {{ detail }}</template
+          >
+          <template v-else>{{ current.link.label }}</template>
+        </div>
         <section v-if="session.message" role="alert">
           <p>{{ session.message }}</p>
           <button class="action" @click="session.refresh">重新查询</button>
@@ -207,23 +303,24 @@ watch(
             <h1>运营工作台</h1>
             <p>当前账号 · {{ session.profile.login }}</p>
           </section>
-          <RouterLink v-if="session.canRead" class="action" to="/system/staff"
-            >进入人员管理 <Right
-          /></RouterLink>
-          <RouterLink
-            v-if="session.canCatalog"
-            class="action"
-            style="margin-left: 10px"
-            to="/products"
-            >进入商品管理 <Right
-          /></RouterLink>
-          <RouterLink
-            v-if="session.canInventory"
-            class="action"
-            style="margin-left: 10px"
-            to="/inventory"
-            >进入库存管理 <Right
-          /></RouterLink>
+          <div v-if="centers.length" class="centers">
+            <section v-for="center in centers" :key="center.label">
+              <h2>{{ center.label }}</h2>
+              <RouterLink
+                v-for="item in center.links"
+                :key="item.to"
+                :to="item.to"
+              >
+                <component :is="item.icon" />
+                <div>
+                  <b>{{ item.label }}</b>
+                  <p>{{ item.description }}</p>
+                </div>
+                <Right />
+              </RouterLink>
+            </section>
+          </div>
+          <p v-else class="note">当前账号暂无可访问的业务，请联系管理员。</p>
         </template>
       </div>
     </main>
@@ -231,6 +328,7 @@ watch(
   <LogoutDialog ref="logoutDialog" />
 </template>
 <style scoped lang="scss">
+@use "./navigation";
 .entry {
   display: grid;
   place-items: center;
@@ -344,61 +442,5 @@ watch(
 }
 .action:hover {
   background: #004e42;
-}
-.staff header {
-  height: auto;
-  min-height: 72px;
-  flex-wrap: wrap;
-  padding: 12px 5%;
-  overflow-wrap: anywhere;
-}
-.staff nav a:not(.router-link-exact-active) {
-  background: transparent;
-  color: #516662;
-}
-@media (max-width: 960px) {
-  .staff aside {
-    position: static;
-    transform: none;
-    width: 100%;
-    height: auto;
-    display: block;
-    padding: 0 16px;
-  }
-  .staff nav {
-    display: flex;
-  }
-  .staff footer {
-    display: none;
-  }
-  .staff main {
-    margin: 0;
-  }
-}
-.toggle {
-  display: none;
-}
-.staff nav a.current {
-  background: #e4f6f0;
-  color: #007763;
-}
-@media (max-width: 960px) {
-  .toggle {
-    display: block;
-    float: right;
-    margin-top: 26px;
-    color: #006759;
-  }
-  .staff nav {
-    flex-wrap: wrap;
-  }
-  .staff nav.compact {
-    display: none;
-  }
-  .staff nav a {
-    width: auto;
-    gap: 6px;
-    padding: 9px;
-  }
 }
 </style>

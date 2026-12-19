@@ -1,0 +1,70 @@
+import { Box, Collection, Goods, User } from "@element-plus/icons-vue";
+
+type Access = Record<
+  "canRead" | "canCatalog" | "canInventory",
+  boolean | undefined
+>;
+
+const centers = [
+  {
+    label: "管理中心",
+    links: [
+      {
+        label: "人员管理",
+        to: "/system/staff",
+        permission: "canRead",
+        icon: User,
+        description: "员工账号、角色与启停",
+      },
+    ],
+  },
+  {
+    label: "商品中心",
+    links: [
+      {
+        label: "商品管理",
+        to: "/products",
+        permission: "canCatalog",
+        icon: Goods,
+        description: "商品档案、规格与上下架",
+      },
+      {
+        label: "类目与品牌",
+        to: "/product/catalog",
+        permission: "canCatalog",
+        icon: Collection,
+        description: "商品分类与品牌资料",
+      },
+      {
+        label: "库存管理",
+        to: "/inventory",
+        permission: "canInventory",
+        icon: Box,
+        description: "规格库存与变动流水",
+      },
+    ],
+  },
+] as const;
+
+export function visibleCenters(access: Access) {
+  return centers
+    .map(({ label, links }) => ({
+      label,
+      links: links.filter((link) => access[link.permission]),
+    }))
+    .filter((center) => center.links.length);
+}
+
+export function currentNavigation(
+  groups: ReturnType<typeof visibleCenters>,
+  path: string,
+) {
+  for (const center of groups) {
+    const link = center.links.find(
+      (item) =>
+        item.to === path ||
+        (item.to === "/products" && path.startsWith("/products/")),
+    );
+    if (link) return { center, link };
+  }
+}

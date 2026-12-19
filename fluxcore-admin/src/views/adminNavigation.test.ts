@@ -1,0 +1,43 @@
+import { expect, it } from "vitest";
+import { currentNavigation, visibleCenters } from "./adminNavigation";
+
+const all = { canRead: true, canCatalog: true, canInventory: true };
+it("按权限隐藏空中心并保留首个有效入口", () => {
+  expect(
+    visibleCenters({
+      canRead: undefined,
+      canCatalog: false,
+      canInventory: false,
+    }),
+  ).toEqual([]);
+  expect(
+    visibleCenters({ ...all, canCatalog: false, canInventory: false }).map(
+      (c) => c.label,
+    ),
+  ).toEqual(["管理中心"]);
+  expect(
+    visibleCenters({ ...all, canRead: false, canInventory: false }).map((c) =>
+      c.links.map((l) => l.to),
+    ),
+  ).toEqual([["/products", "/product/catalog"]]);
+});
+it("四个入口与商品子页归属唯一，工作台不选中业务", () => {
+  const groups = visibleCenters(all);
+  expect(groups.map((c) => c.links.map((l) => l.label))).toEqual([
+    ["人员管理"],
+    ["商品管理", "类目与品牌", "库存管理"],
+  ]);
+  for (const center of groups)
+    for (const link of center.links)
+      expect(currentNavigation(groups, link.to)).toEqual({ center, link });
+  for (const path of ["/products/new", "/products/2", "/products/2/edit"])
+    expect(currentNavigation(groups, path)?.link.to).toBe("/products");
+  for (const path of ["/", "/products-other"])
+    expect(currentNavigation(groups, path)).toBeUndefined();
+  expect(
+    currentNavigation(
+      visibleCenters({ ...all, canInventory: false }),
+      "/inventory",
+    ),
+  ).toBeUndefined();
+});

@@ -1,0 +1,232 @@
+.staff {
+  --rail: 216px;
+  &.collapsed {
+    --rail: 82px;
+  }
+  main {
+    margin: 0;
+  }
+  aside {
+    top: 72px;
+    width: var(--rail);
+    padding: 16px 14px;
+  }
+  aside + main {
+    margin-left: var(--rail);
+  }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: 0 3%;
+    gap: 16px;
+    .logo {
+      padding: 0;
+      margin-right: 18px;
+    }
+    b {
+      margin-left: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 18ch;
+    }
+    span {
+      margin: 0;
+    }
+    nav {
+      display: flex;
+      height: 100%;
+      gap: 8px;
+    }
+    nav a {
+      width: auto;
+      margin: 0;
+      border-radius: 0;
+      font-size: 15px;
+      white-space: nowrap;
+    }
+    nav a[aria-current] {
+      background: transparent;
+      box-shadow: inset 0 -3px #00836f;
+    }
+    .exit {
+      flex-shrink: 0;
+    }
+  }
+  nav a {
+    color: #50635f;
+    background: transparent;
+    font-weight: 500;
+  }
+  nav a:hover,
+  .menu-heading button:hover {
+    background: #f0f8f6;
+    color: #006759;
+  }
+  nav a[aria-current],
+  nav a.current {
+    color: #006759;
+    background: #e4f6f0;
+    font-weight: 650;
+  }
+  .menu-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 6px 12px 14px;
+    color: #244d46;
+    font-weight: 650;
+  }
+  .menu-heading button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    color: #56716c;
+  }
+  &.collapsed aside .menu-heading {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .crumb {
+    display: flex;
+    gap: 10px;
+    color: #233f39;
+    font-size: 14px;
+    margin-bottom: 20px;
+  }
+  .crumb a {
+    color: #607571;
+  }
+  .crumb a:hover {
+    color: #007763;
+    text-decoration: underline;
+  }
+  .toggle {
+    display: none;
+  }
+  dialog {
+    position: fixed;
+    inset: 0 auto 0 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    width: min(322px, 88vw);
+    height: 100dvh;
+    max-height: none;
+    color: inherit;
+  }
+  dialog > div {
+    min-height: 100%;
+    padding: 14px;
+  }
+  dialog::backdrop {
+    background: #092b2866;
+  }
+  .hero p {
+    overflow-wrap: anywhere;
+  }
+  .centers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    margin-top: 24px;
+    align-items: start;
+    section {
+      background: white;
+      border: 1px solid #e1eae7;
+      border-radius: 16px;
+      padding: 20px;
+    }
+    h2 {
+      margin: 0 12px 12px;
+      font-size: 18px;
+    }
+    a {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 14px 12px;
+      border-radius: 12px;
+    }
+    a:hover {
+      background: #f2f8f6;
+      color: #006759;
+    }
+    svg:first-child {
+      width: 44px;
+      padding: 11px;
+      background: #e4f6f0;
+      color: #057a68;
+      border-radius: 12px;
+    }
+    svg:last-child {
+      margin-left: auto;
+      color: #66817b;
+      width: 17px;
+    }
+    p {
+      font-size: 13px;
+      color: #657571;
+      margin-top: 3px;
+    }
+  }
+}
+@media (max-width: 960px) {
+  .staff {
+    aside,
+    .top nav,
+    .top b,
+    .top span {
+      display: none;
+    }
+    aside + main {
+      margin: 0;
+    }
+    .top {
+      height: 62px;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 6px;
+    }
+    .top .logo {
+      font-size: 18px;
+      margin: 0;
+      gap: 4px;
+    }
+    .top .logo svg {
+      width: 21px;
+    }
+    .top .exit {
+      font-size: 13px;
+      padding: 8px;
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #006759;
+      font-weight: 600;
+      min-height: 44px;
+    }
+    .toggle svg {
+      width: 19px;
+    }
+    .centers {
+      grid-template-columns: 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .centers section {
+      padding: 14px;
+    }
+  }
+}
+@media (max-width: 360px) {
+  .staff .top .logo svg,
+  .staff .top .exit svg {
+    display: none;
+  }
+}

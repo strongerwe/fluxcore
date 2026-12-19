@@ -19,8 +19,7 @@ async function run() {
     );
     await p.keyboard.press("Enter");
     const nav = p.locator('nav a[href="/inventory"]');
-    await p.getByText("进入库存管理", { exact: true }).waitFor();
-    await nav.click();
+    await p.locator('.centers a[href="/inventory"]').click();
     await p.getByRole("heading", { name: "库存管理" }).waitFor();
     const productButton = p.locator(".inventory-list .summary").first();
     const code = (await productButton.locator("small").innerText()).split(
@@ -73,8 +72,8 @@ async function run() {
       .click();
     await drawer.waitFor({ state: "hidden" });
     await p.setViewportSize({ width: 375, height: 840 });
-    await p.getByRole("button", { name: "商品导航" }).click();
-    await nav.click();
+    await p.getByRole("button", { name: "后台导航" }).click();
+    await p.locator('dialog[open] nav a[href="/inventory"]').click();
     await productButton.click();
     await p.locator(".variant").first().waitFor();
     assert(
