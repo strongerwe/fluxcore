@@ -20,7 +20,7 @@
 
 沿用 5174 现有后台框架，在人员管理旁增加商品中心。保留原人员路由与退出弹窗。通过员工本人接口读取权限，ADMIN 有 read、write、publish，READ_ONLY 仅有 read，下表权限均加 product: 前缀。只读时提供详情，隐藏写操作。无读权限时隐藏菜单并阻止直接进入。登录回跳仅接受登记过的站内路径与合法参数。
 
-| 页面与入口 | 布局、操作与反馈 | [Admin 接口](../../../doc/api/product-admin.md)（前缀 /api/admin） | 权限 |
+| 页面与入口 | 布局、操作与反馈 | [Admin 接口](../../../../doc/api/product-admin.md)（前缀 /api/admin） | 权限 |
 | --- | --- | --- | --- |
 | /product/catalog | 类目、品牌两栏独立查询与分页。每行显示编码、名称、状态。新建和编辑用侧栏，停用前确认影响，成功刷新当前栏 | GET、POST /categories 和 /brands，PUT /categories/{id} 和 /brands/{id} | read 查询，write 维护 |
 | /products | 名称、编码查询框和新建入口。列表显示名称、编码、类目 ID、品牌 ID、状态与操作。保留查询和页码 | GET /products | read |
@@ -40,7 +40,7 @@
 
 沿用 5173 的品牌、首页导航和登录入口。首页搜索及「全部商品」进入列表。仅在商品联调模式切换真实数据，默认独立预览保留示例标识。真实请求失败时显示错误，禁止回填演示商品。
 
-| 页面 | 交互与数据 | [商城接口](../../../doc/api/product-mall.md)（前缀 /api/mall） |
+| 页面 | 交互与数据 | [商城接口](../../../../doc/api/product-mall.md)（前缀 /api/mall） |
 | --- | --- | --- |
 | /products | 名称搜索、卡片网格和分页。卡片显示 name、brandName、categoryName、minPriceCent 格式化的起价。空结果提供清空搜索 | GET /products，keyword、page、size |
 | /products/:id | 左侧类目示意，右侧名称、品牌、类目、当前价格及规格。返回列表恢复查询、页码和原卡片焦点 | GET /products/{id}，只消费公开字段 |

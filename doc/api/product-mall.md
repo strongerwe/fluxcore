@@ -1,6 +1,6 @@
 # Mall 商品浏览 API v1 · 待评审
 
-[OpenAPI](product-mall.openapi.yaml) · [后台维护接口](product-admin.md) · [页面与交互](../../openspec/changes/add-product-catalog/frontend-design.md)
+[OpenAPI](product-mall.openapi.yaml) · [后台维护接口](product-admin.md) · [页面与交互](../../openspec/changes/archive/2026-12-19-add-product-catalog/frontend-design.md)
 
 经 Gateway 18080 到 Product 18083。只允许下列两个 GET 无凭据访问。商城公开页面主动省略令牌。携带凭据时按 Mall 身份校验，要求 mall.access、customer 主体和有效会话，拒绝过期或跨端令牌。登录前后返回相同的公开数据。
 

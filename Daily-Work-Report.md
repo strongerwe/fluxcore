@@ -6,7 +6,7 @@
 
 [个人技术学习笔记与 10 道模拟面试题](doc/study/2026-12-18.md)
 
-**今日结论**　FluxCore 已能从空 Maven 缓存构建，八个应用可独立启动。首个变更 `initialize-project` 已验收、归档并推送至 `0.0.1-SNAPSHOT`，该阶段工程提交截至 `37f6880`。随后完成双前端初始化、后台人员权限管理和商城消费者注册。Admin 与 Mall 已分别跑通 OAuth 2.0 授权码登录、OIDC 身份校验和独立退出。后台商品维护与商城浏览已联调，三个体验 Bug 已由用户验收关闭。商品中心尚未归档，交易流程尚未实施。
+**今日结论**　FluxCore 已能从空 Maven 缓存构建，八个应用可独立启动。首个变更 `initialize-project` 已验收、归档并推送至 `0.0.1-SNAPSHOT`，该阶段工程提交截至 `37f6880`。随后完成双前端初始化、后台人员权限管理和商城消费者注册。Admin 与 Mall 已分别跑通 OAuth 2.0 授权码登录、OIDC 身份校验和独立退出。后台商品维护与商城浏览已联调，三个体验 Bug 已由用户验收关闭。截至 12 月 18 日收尾，商品中心尚未归档，交易流程尚未实施。
 
 ### 交付与验收
 
@@ -52,7 +52,7 @@
 - [内省性能对照](openspec/changes/archive/2026-12-18-optimize-introspection-client/review.md)中，固定路由 32 并发热查询中位数从 1050 ms 降到 55.5 ms，复测 37 ms。两轮优化后均无失败，历史单次 503 仍无直接证据。
 - [本机服务发现](openspec/changes/archive/2026-12-18-discover-admin-services/review.md)已完成。后端最新 50 项测试通过。停止 User 时网关返回 503，IDEA 恢复后原令牌读取成功。
 - [商城身份联调](openspec/changes/archive/2026-12-18-add-mall-identity/review.md)完成。MySQL 新增消费者目录，Auth 独立 /mall 上下文，Gateway 与 User 各自校验[本人接口](doc/api/mall.md)。中文注册、重名冲突、跨端拒绝、跨标签退出和后台保留会话已验证。
-- 最新后端 55 项、Mall 30 项、Admin 38 项测试通过，合计 123 项。
+- 该阶段后端 55 项、Mall 30 项、Admin 38 项测试通过，合计 123 项。
 
 ### OAuth 登录与 JWT 签名验收
 
@@ -65,13 +65,13 @@
 ### 商品中心与晚间验收
 
 - Admin 已支持类目、品牌、SPU、SKU、分价和发布，Mall 支持匿名搜索、详情和规格切换。停用低价款后起价从 199 元变为 229 元，下架后详情返回 404。库存和成交价快照留给后续服务。
-- [实施与验证](openspec/changes/add-product-catalog/verification.md)覆盖真实 MySQL 并发、审计回滚、锁后撤权和万款查询。后端 70 项中累计通过 69 项，未运行会向日常人员库写入数据的 StaffTransactionTest。前端最近回归 Admin 48 项、Mall 33 项通过。
+- [实施与验证](openspec/changes/archive/2026-12-19-add-product-catalog/verification.md)覆盖真实 MySQL 并发、审计回滚、锁后撤权和万款查询。后端 70 项中累计通过 69 项，未运行会向日常人员库写入数据的 StaffTransactionTest。前端最近回归 Admin 48 项、Mall 33 项通过。
 - [BUG-001 至 BUG-003](doc/FluxCore-Bug防复发清单.md)均已验收关闭，涵盖编码输入、放弃修改弹窗和商城搜索框。增加双端原生弹窗静态检查和商城 24 个布局场景的浏览器回归。
-- 商品中心任务 23/23，整体归档仍待确认。开发分支已推送至 `358294d6`，晚间四笔提交尚未合入 main。详见[商品并发与查询复盘](doc/study/2026-12-18.md#11-商品并发与查询)。
+- 截至 12 月 18 日收尾，商品中心任务 23/23，整体归档仍待确认。开发分支已推送至 `358294d6`，晚间四笔提交尚未合入 main。详见[商品并发与查询复盘](doc/study/2026-12-18.md#11-商品并发与查询)。
 
 ### 2026-12-19 · Day 2 建议待办
 
-- [ ] 确认商品中心整体验收后，同步规格并归档。
+- [x] 12 月 19 日完成商品中心整体验收、规格同步与[归档](openspec/changes/archive/2026-12-19-add-product-catalog/archive-summary.md)。
 - [ ] 联合设计库存中心，明确 SKU 初始库存、预占、释放、扣减和幂等边界，整理双端页面与接口。
 - [ ] 对比固定路由与服务发现的持续负载，覆盖指纹到期窗口。
 - [ ] 梳理订单、库存、支付各自的数据、状态和事件。消息版本对比与幂等实验单独规划。

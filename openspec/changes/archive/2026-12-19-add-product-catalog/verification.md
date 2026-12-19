@@ -6,15 +6,15 @@
 
 ### 1.1 本人接口与客户端
 
-[Admin OpenAPI](../../../doc/api/admin.openapi.yaml) 的 Me.permissions 枚举解析后为原六项与三个商品权限。现有客户端按字符串数组校验并保留权限。[回归测试](../../../fluxcore-admin/src/auth/productPermissions.test.ts)覆盖管理员及只读角色的旧响应、新响应、商品权限与人员写权限隔离、缺少本人权限时拒绝。
+[Admin OpenAPI](../../../../doc/api/admin.openapi.yaml) 的 Me.permissions 枚举解析后为原六项与三个商品权限。现有客户端按字符串数组校验并保留权限。[回归测试](../../../../fluxcore-admin/src/auth/productPermissions.test.ts)覆盖管理员及只读角色的旧响应、新响应、商品权限与人员写权限隔离、缺少本人权限时拒绝。
 
 Admin 目录使用 Node 24.22.3、pnpm 11.25.0 和已安装依赖，依次运行 pnpm lint、pnpm format:check、pnpm typecheck、pnpm test:unit、pnpm build。全部通过，5 个测试文件共 43 项。User 真实权限发放和旧客户端联调留在 M2、M4。
 
 ### 1.2 数据库脚本
 
-[迁移文件](../../../fluxcore-product/src/main/resources/db/migration/V1__product_catalog.sql) SHA-256 为 `25dae55b8d6db06e9a4afc82aba8b5ac2f7ccb1fe2463c536e505023c730a79d`。JDK 25 下运行 `mvn -o -pl fluxcore-product -am verify` 成功。SQL 通过以下独立测试验证。
+[迁移文件](../../../../fluxcore-product/src/main/resources/db/migration/V1__product_catalog.sql) SHA-256 为 `25dae55b8d6db06e9a4afc82aba8b5ac2f7ccb1fe2463c536e505023c730a79d`。JDK 25 下运行 `mvn -o -pl fluxcore-product -am verify` 成功。SQL 通过以下独立测试验证。
 
-从根目录执行 `python3 scripts/check-product-schema.py`。需要本地 mysql:8.4 镜像。测试仅创建隔离的临时容器，停止后释放内存数据目录。[测试脚本](../../../scripts/check-product-schema.py)已验证五表写入、初始 DRAFT 和版本 0、1 分和 999999999 分。14 项非法操作按预期返回 1062、1451、1452 或 3819。重复执行 DDL 在首表报 1050，既有表不会被替换。
+从根目录执行 `python3 scripts/check-product-schema.py`。需要本地 mysql:8.4 镜像。测试仅创建隔离的临时容器，停止后释放内存数据目录。[测试脚本](../../../../scripts/check-product-schema.py)已验证五表写入、初始 DRAFT 和版本 0、1 分和 999999999 分。14 项非法操作按预期返回 1062、1451、1452 或 3819。重复执行 DDL 在首表报 1050，既有表不会被替换。
 
 ### 1.3 本机迁移与授权
 
@@ -29,7 +29,7 @@ MySQL DDL 逐条提交，遇错停止执行，保留原库与审计，按校验�
 
 ## M2 · 2026-12-18 · 商品服务与网关
 
-[实施清单](tasks.md) 2.1 至 2.6。18 项确认基线指纹一致。未修改服务的日常运行配置，默认保持关闭。启用方式及回退见[本机联调说明](../../../doc/local-infrastructure.md#商品中心联调)。
+[实施清单](tasks.md) 2.1 至 2.6。18 项确认基线指纹一致。未修改服务的日常运行配置，默认保持关闭。启用方式及回退见[本机联调说明](../../../../doc/local-infrastructure.md#商品中心联调)。
 
 ### 验证命令
 
@@ -49,7 +49,7 @@ Maven 构建成功。常规执行中 Common 4 项、Gateway 15 项、User 12 项
 | --- | --- |
 | 2.1 | AdminAuthenticationTest 核对两角色默认及开启商品配置的本人响应，人员权限保持原样，未更改 Auth 令牌内容。 |
 | 2.2 | CatalogDefaultTest 验证默认模式无商品数据源、入口和身份客户端。CatalogAccessTest 使用受控验签及 HTTP 响应，覆盖匿名边界、消费者本人地址、无效令牌拒绝、失权 403、主体错配与复核超时 503。 |
-| 2.3 | [CatalogDatabaseTest](../../../fluxcore-product/src/test/java/io/fluxcore/product/catalog/CatalogDatabaseTest.java) 通过 MockMvc 与真实临时库验证类目及品牌维护、停用与上架竞争只有一方成功、审计冲突整笔回滚。在独立连接持有品牌行锁期间模拟撤权，放锁后请求被拒，原版本及名称不变，下一次合法操作可使用同一审计版本。 |
+| 2.3 | [CatalogDatabaseTest](../../../../fluxcore-product/src/test/java/io/fluxcore/product/catalog/CatalogDatabaseTest.java) 通过 MockMvc 与真实临时库验证类目及品牌维护、停用与上架竞争只有一方成功、审计冲突整笔回滚。在独立连接持有品牌行锁期间模拟撤权，放锁后请求被拒，原版本及名称不变，下一次合法操作可使用同一审计版本。 |
 | 2.4 | CatalogInputTest 验证规格组合、规范化、分价和分页输入。数据库测试验证草稿、重复创建、编辑、版本冲突、禁止更换历史 SKU 编码、在线最后一款保护和重复上架。 |
 | 2.5 | 以随行音箱为例，草稿详情 404，上架后最低价 19900 分，停用橙色款后仅绿色款可见且起价 22900 分，下架后详情 404、命中数归零。覆盖重复参数、未知字段及方法拒绝。 |
 | 2.6 | CatalogGatewayTest 加载网关配置，逐项验证 11 个 Admin 操作和 2 个 Mall 操作固定指向 Product 18083。AdminGatewayTest 验证匿名查询、清理请求头、保留查询条件和追踪号、携带无效令牌时不降级、拒绝错误方法。 |
@@ -60,7 +60,7 @@ Maven 构建成功。常规执行中 Common 4 项、Gateway 15 项、User 12 项
 
 ## M3 · 2026-12-18 · Admin 与 Mall 商品页面
 
-[本地配置与入口](../../../doc/local-infrastructure.md#前端商品入口) · [后台桌面编辑](evidence/m3/edit1280.png) · [后台手机列表](evidence/m3/admin375.png) · [商城桌面列表](evidence/m3/mall1280.png) · [商城手机详情](evidence/m3/detail375.png)
+[本地配置与入口](../../../../doc/local-infrastructure.md#前端商品入口) · [后台桌面编辑](evidence/m3/edit1280.png) · [后台手机列表](evidence/m3/admin375.png) · [商城桌面列表](evidence/m3/mall1280.png) · [商城手机详情](evidence/m3/detail375.png)
 
 ### 检查与构建
 
@@ -134,7 +134,7 @@ Chrome 实连 IDEA 服务。后台 1280×840 新建音频设备类目、声屿�
 - IDEA 核对八服务健康状态均为 UP。沿用已运行的 Auth，验证后停止本轮临时启动的 Inventory、Order、Payment、Marketing。保留 Gateway、Auth、User、Product 和两个 Vite 服务。
 - Node 24.22.3、pnpm 11.25.0。双端执行 `pnpm install --offline --frozen-lockfile`、`pnpm lint`、`pnpm format:check`、`pnpm typecheck`、`pnpm test:unit` 和开启商品功能的 `pnpm build`。Admin 47 项、Mall 33 项通过，样式修改后已复跑 Mall。双端登录退出、人员查询、商城本人信息及退出后匿名浏览通过。关闭两个开关的独立预览首页无 API 请求，商品路由不可用。
 - 移除前端商品开关，Gateway、Product、User 去掉 product-local 后重启，双端入口隐藏，人员权限保留，商品权限移除，网关与直连公开列表均为 404。隔离库回退前后均为 3 类目、3 品牌、3 款商品、5 个规格、21 条审计（含故障注入），版本合计 26。
-- 按[本地环境说明](../../../doc/local-infrastructure.md)恢复商品开关与日常库。网关及直连查询均为 200，公开列表总数为 0。未向日常商品库导入测试商品。
+- 按[本地环境说明](../../../../doc/local-infrastructure.md)恢复商品开关与日常库。网关及直连查询均为 200，公开列表总数为 0。未向日常商品库导入测试商品。
 - JDK 25 下启用本地 Auth、User 配置及 FLUXCORE_MALL_TEST，执行 `mvn -o -DargLine=-javaagent:$HOME/.m2/repository/org/mockito/mockito-core/5.17.0/mockito-core-5.17.0.jar verify`，68 项中通过 63 项，条件跳过 5 项。另用 `python3 scripts/check-product-schema.py --service` 在新隔离库补跑 4 项 CatalogDatabaseTest，全部通过，14 项非法写入均被拒绝。剩余 StaffTransactionTest 会在日常 User 库新增员工和审计，本轮未开启 FLUXCORE_STAFF_WRITE_TEST。
 
 ## M5 代码评审与复测（2026-12-18）
@@ -151,7 +151,7 @@ Chrome 实连 IDEA 服务。后台 1280×840 新建音频设备类目、声屿�
 
 ### 6.3 同类缺陷预防
 
-[Bug 防复发清单](../../../doc/FluxCore-Bug防复发清单.md)记录 BUG-001 和 BUG-002 的适用场景及例外。用 openspec instructions design 和 apply 确认设计与实施均读取新规则。修正复审状态，开发验证通过不代表用户验收。
+[Bug 防复发清单](../../../../doc/FluxCore-Bug防复发清单.md)记录 BUG-001 和 BUG-002 的适用场景及例外。用 openspec instructions design 和 apply 确认设计与实施均读取新规则。修正复审状态，开发验证通过不代表用户验收。
 
 通过 pnpm exec eslint --stdin --stdin-filename src/FeedbackProbe.vue 向两端分别传入含 globalThis.confirm、window.alert 和 prompt 的 script setup。改动前未命中 no-alert，改动后每端均命中 3 次。现有退出弹窗的局部同名函数通过。两端均通过 pnpm install --offline --frozen-lockfile、lint、format:check、typecheck、test:unit 和启用商品配置的 build，Admin 48 项、Mall 33 项通过。本次仅改规范及静态检查，交互验证沿用 6.1、6.2。回退可单独撤销本次规范和 ESLint 变更，不影响已修复的页面。
 

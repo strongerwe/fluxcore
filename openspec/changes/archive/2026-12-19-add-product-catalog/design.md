@@ -4,8 +4,8 @@
 
 | 评审对象 | 本版材料 |
 | --- | --- |
-| Admin | [规格与发布预览](preview/admin.png) · [11 项操作](../../../doc/api/product-admin.md) · [OpenAPI](../../../doc/api/product-admin.openapi.yaml) |
-| Mall | [商品列表预览](preview/mall.png) · [手机详情预览](preview/mobile.png) · [2 项查询](../../../doc/api/product-mall.md) · [OpenAPI](../../../doc/api/product-mall.openapi.yaml) |
+| Admin | [规格与发布预览](preview/admin.png) · [11 项操作](../../../../doc/api/product-admin.md) · [OpenAPI](../../../../doc/api/product-admin.openapi.yaml) |
+| Mall | [商品列表预览](preview/mall.png) · [手机详情预览](preview/mobile.png) · [2 项查询](../../../../doc/api/product-mall.md) · [OpenAPI](../../../../doc/api/product-mall.openapi.yaml) |
 | 服务与数据 | [变更提案](proposal.md) · 下文服务边界及事务 · [数据库设计](database-design.md) |
 | 验收 | [商品与页面](specs/product-catalog/spec.md) · [权限与撤权](specs/admin-access/spec.md) |
 
@@ -22,7 +22,7 @@
 
 ## 边界与取舍
 
-[架构](../../../ARCHITECTURE.md)将 SKU 和价格交给 Product。现有 [Product](../../../fluxcore-product/src/main/resources/application.yaml) 监听 18083。沿用 JDK 25、项目 BOM、MyBatis-Plus 和 MySQL 8.4。库存按 skuId 维护可用量及预占，订单在结算时重新核价并固化成交快照，营销独立裁定优惠。禁止跨库连接和共享持久化实体。
+[架构](../../../../ARCHITECTURE.md)将 SKU 和价格交给 Product。现有 [Product](../../../../fluxcore-product/src/main/resources/application.yaml) 监听 18083。沿用 JDK 25、项目 BOM、MyBatis-Plus 和 MySQL 8.4。库存按 skuId 维护可用量及预占，订单在结算时重新核价并固化成交快照，营销独立裁定优惠。禁止跨库连接和共享持久化实体。
 
 第一期采用一级类目和独立品牌。SPU 各关联一个类目和品牌。采用每个 SKU 自带的规格键值对，适合少量变体；类目属性模板、规格值管理和跨商品属性检索留到需求明确后。名称先走 MySQL 字面包含匹配，记录扫描成本。当前无外部消费方，不发送商品事件。未来接入 ES 时另行设计同事务 Outbox、聚合版本、下架传播、重建与乱序测试。
 
@@ -37,8 +37,8 @@
 
 | 入口 | 路径与规则 |
 | --- | --- |
-| Admin 5174 | [后台契约](../../../doc/api/product-admin.md)。ADMIN 增加 product:read、product:write、product:publish，READ_ONLY 只增加 product:read。User 从当前角色计算，不接受自报角色。范围为全部目录。 |
-| Mall 5173 | [商城契约](../../../doc/api/product-mall.md)。仅列表与详情允许无凭据 GET。匿名页面主动省略 Authorization。携带令牌时不得降级为匿名。 |
+| Admin 5174 | [后台契约](../../../../doc/api/product-admin.md)。ADMIN 增加 product:read、product:write、product:publish，READ_ONLY 只增加 product:read。User 从当前角色计算，不接受自报角色。范围为全部目录。 |
+| Mall 5173 | [商城契约](../../../../doc/api/product-mall.md)。仅列表与详情允许无凭据 GET。匿名页面主动省略 Authorization。携带令牌时不得降级为匿名。 |
 | Gateway 18080 | 按契约逐条注册，目标固定为本机 127.0.0.1:18083，禁止复用只允许 User 的发现路由。按端验签和校验 scope，清除 Cookie、伪造身份和转发头，透传 TraceId。 |
 | Product 18083 | 本机联调只绑定回环，独立校验路径、方法、令牌及主体。需要身份时仅向固定回环 User 18082 的同端 GET /api/admin/me 或 /api/mall/me 转交该端 Bearer 和追踪号，禁止重定向。主体不符视为身份依赖异常，返回 503。校验返回 ID 和主体一致，按操作核对权限。User 负责内省和主库复核。 |
 

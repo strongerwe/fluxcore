@@ -6,4 +6,4 @@ R-05 / BUG-003 已验收，已关闭。2026-12-18，用户确认本项与[第二
 
 [手机 Banner](evidence/search/375-banner1.png) · [断点上方](evidence/search/721-banner1.png) · [商品列表](evidence/search/375-list.png)
 
-见[验证记录](verification.md)第 6.4 节。若需回退，恢复本轮前的 shop.scss 并重新构建 Mall。商品中心暂不归档。
+见[验证记录](verification.md)第 6.4 节。若需回退，恢复本轮前的 shop.scss 并重新构建 Mall。

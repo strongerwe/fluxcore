@@ -24,11 +24,11 @@
 
 ## 发现与处理
 
-- R-01 已关闭。此前只有同版本通用竞争证据。新增 [priceEditAndUnpublishShareOneVersion](../../../fluxcore-product/src/test/java/io/fluxcore/product/catalog/CatalogDatabaseTest.java)，两个操作者竞争版本 1，检查成功方与 409、状态、两款价格、公开查询及审计。首次在业务连接读取审计被拒，改由[隔离验证脚本](../../../scripts/check-product-schema.py)核对。复测下架成功，版本 2，价格不变，审计依次为 CREATE、PUBLISH、UNPUBLISH，末次操作者为 43。测试接受任一合法胜方，本次只观察到下架获胜。
+- R-01 已关闭。此前只有同版本通用竞争证据。新增 [priceEditAndUnpublishShareOneVersion](../../../../fluxcore-product/src/test/java/io/fluxcore/product/catalog/CatalogDatabaseTest.java)，两个操作者竞争版本 1，检查成功方与 409、状态、两款价格、公开查询及审计。首次在业务连接读取审计被拒，改由[隔离验证脚本](../../../../scripts/check-product-schema.py)核对。复测下架成功，版本 2，价格不变，审计依次为 CREATE、PUBLISH、UNPUBLISH，末次操作者为 43。测试接受任一合法胜方，本次只观察到下架获胜。
 - R-02 已关闭。补充 publishingRequiresEnabledVariantsAndReferences，分别验证无启用规格及品牌已停用的草稿。两次拒绝后重新读取完整聚合，均与原值一致。
 
 ## 验收边界和回退
 
 锁后授权复核成功到 Product 提交仍有跨库时间窗。单机 SQL 样本不能代表端到端并发性能，深分页仍需处理大量候选行。M4 的断响应测试只丢弃响应体。未测生产部署及跨机网络。库存、交易、ES 均在本期之外。
 
-回退按[本地说明](../../../doc/local-infrastructure.md)关闭页面和 Gateway 商品路由，停止 Product 写入，再关闭 User 商品权限，保留表和审计。M4 已验证回退。验收后新建 product-catalog 主规格并合入 admin-access 增量，本轮未归档。
+回退按[本地说明](../../../../doc/local-infrastructure.md)关闭页面和 Gateway 商品路由，停止 Product 写入，再关闭 User 商品权限，保留表和审计。M4 已验证回退。验收后新建 product-catalog 主规格并合入 admin-access 增量，本轮未归档。

@@ -215,7 +215,7 @@ lsof -nP -iTCP:3306 -sTCP:LISTEN  # 按需替换端口
 | ProductApplication | product-local | FLUXCORE_PRODUCT_SETTINGS 指向 .fluxcore/product-private.properties 的绝对路径 |
 | GatewayApplication | staff-local,mall-local,product-local | 商品路由只转发到 127.0.0.1 的 18083 端口 |
 
-Product 通过本机 3306 连接独占库 fluxcore_product。私有文件仅设置 spring.datasource.username 和 spring.datasource.password，权限 0600，使用受限运行账号。初次搭建时先确认无同名数据，再按[迁移记录](../openspec/changes/add-product-catalog/verification.md)由独立身份执行 V1 并核对授权。应用启动不执行 DDL。商品服务要求 User 本人查询在 18082 端口可用，持锁复核等待上限 1500 毫秒。
+Product 通过本机 3306 连接独占库 fluxcore_product。私有文件仅设置 spring.datasource.username 和 spring.datasource.password，权限 0600，使用受限运行账号。初次搭建时先确认无同名数据，再按[迁移记录](../openspec/changes/archive/2026-12-19-add-product-catalog/verification.md)由独立身份执行 V1 并核对授权。应用启动不执行 DDL。商品服务要求 User 本人查询在 18082 端口可用，持锁复核等待上限 1500 毫秒。
 
 联调启动后可以检查健康、匿名列表及后台未登录拒绝，依次预期 200、200、401。
 
