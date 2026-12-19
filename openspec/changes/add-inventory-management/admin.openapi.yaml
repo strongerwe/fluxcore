@@ -1,0 +1,668 @@
+openapi: 3.0.3
+info:
+  title: FluxCore admin 库存
+  version: 1.0.0-draft
+servers:
+  - url: http://127.0.0.1:18080
+security:
+  - AdminBearer: []
+paths:
+  /api/admin/inventory/skus/{skuId}:
+    get:
+      operationId: adminStock
+      summary: 查询库存，未建账返回 404 STOCK_NOT_INITIALIZED，需 inventory:read
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - in: path
+          name: skuId
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+      responses:
+        "200":
+          $ref: "#/components/responses/BalanceResponse"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+  /api/admin/inventory/skus/{skuId}/initializations:
+    post:
+      operationId: adminInitStock
+      summary: 一次建账，需 inventory:write
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - in: path
+          name: skuId
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - productId
+                - requestId
+                - reason
+                - quantity
+              properties:
+                productId:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+                requestId:
+                  type: string
+                  format: uuid
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                quantity:
+                  type: integer
+                  minimum: 0
+                  maximum: 999999999
+      responses:
+        "200":
+          $ref: "#/components/responses/ReceiptResponse"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+  /api/admin/inventory/skus/{skuId}/adjustments:
+    post:
+      operationId: adminAdjustStock
+      summary: 按版本增减，需 inventory:write
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - in: path
+          name: skuId
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - productId
+                - requestId
+                - reason
+                - version
+                - delta
+              properties:
+                productId:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+                requestId:
+                  type: string
+                  format: uuid
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                version:
+                  type: string
+                  pattern: ^[1-9][0-9]{0,18}$
+                delta:
+                  type: integer
+                  minimum: -999999999
+                  maximum: 999999999
+                  not:
+                    enum:
+                      - 0
+      responses:
+        "200":
+          $ref: "#/components/responses/ReceiptResponse"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "409":
+          $ref: "#/components/responses/Error409"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+  /api/admin/inventory/skus/{skuId}/movements:
+    get:
+      operationId: adminMovements
+      summary: 库存流水，需 inventory:read
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - in: path
+          name: skuId
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+        - in: query
+          name: beforeId
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+          description: 上一页末条流水 ID，按 ID 倒序取 20 条
+      responses:
+        "200":
+          $ref: "#/components/responses/adminMovementsResponse"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+  /api/admin/inventory/receipts/{requestId}:
+    get:
+      operationId: adminReceipt
+      summary: 查询本人已提交回执，需 inventory:read
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - in: path
+          name: requestId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          $ref: "#/components/responses/ReceiptResponse"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+components:
+  securitySchemes:
+    AdminBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Balance:
+      type: object
+      additionalProperties: false
+      required:
+        - skuId
+        - onHand
+        - reserved
+        - available
+        - version
+      properties:
+        skuId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        onHand:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        reserved:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        available:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        version:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+    Receipt:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - movementId
+        - result
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        movementId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        result:
+          $ref: "#/components/schemas/Balance"
+    Movement:
+      type: object
+      additionalProperties: false
+      required:
+        - movementId
+        - kind
+        - beforeOnHand
+        - beforeReserved
+        - after
+        - actor
+        - reason
+        - traceId
+        - createdAt
+      properties:
+        movementId:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        kind:
+          type: string
+          enum:
+            - INIT
+            - ADJUST
+            - RESERVE
+            - RELEASE
+            - CONFIRM
+        beforeOnHand:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        beforeReserved:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        after:
+          $ref: "#/components/schemas/Balance"
+        actor:
+          type: string
+        reason:
+          type: string
+        traceId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+  responses:
+    BalanceResponse:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                $ref: "#/components/schemas/Balance"
+    Error400:
+      description: 参数错误
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error401:
+      description: 身份无效或跨端
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error403:
+      description: 权限不足
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error404:
+      description: 不存在或不可见
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error500:
+      description: 内部错误
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error503:
+      description: 依赖不可用
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    ReceiptResponse:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                $ref: "#/components/schemas/Receipt"
+    Error409:
+      description: 重复建账、版本、数量或请求号冲突
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    adminMovementsResponse:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                additionalProperties: false
+                required:
+                  - items
+                  - hasMore
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Movement"
+                  hasMore:
+                    type: boolean

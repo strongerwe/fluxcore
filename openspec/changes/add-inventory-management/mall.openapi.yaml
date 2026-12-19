@@ -1,0 +1,299 @@
+openapi: 3.0.3
+info:
+  title: FluxCore mall 库存
+  version: 1.0.0-draft
+servers:
+  - url: http://127.0.0.1:18080
+security:
+  - {}
+  - MallBearer: []
+paths:
+  /api/mall/products/{productId}/skus/{skuId}/availability:
+    get:
+      operationId: mallAvailability
+      summary: 只查公开款，带令牌时要求有效消费者身份和 mall.access
+      parameters:
+        - name: X-Trace-Id
+          in: header
+          schema:
+            type: string
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+        - in: path
+          name: skuId
+          required: true
+          schema:
+            type: string
+            pattern: ^[1-9][0-9]{0,18}$
+      responses:
+        "200":
+          $ref: "#/components/responses/mallAvailabilityResponse"
+        "400":
+          $ref: "#/components/responses/Error400"
+        "401":
+          $ref: "#/components/responses/Error401"
+        "403":
+          $ref: "#/components/responses/Error403"
+        "404":
+          $ref: "#/components/responses/Error404"
+        "500":
+          $ref: "#/components/responses/Error500"
+        "503":
+          $ref: "#/components/responses/Error503"
+components:
+  securitySchemes:
+    MallBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas: {}
+  responses:
+    mallAvailabilityResponse:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                additionalProperties: false
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - IN_STOCK
+                      - SOLD_OUT
+                      - UNAVAILABLE
+    Error400:
+      description: 参数错误
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error401:
+      description: 身份无效或跨端
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error403:
+      description: 权限不足
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error404:
+      description: 不存在或不可见
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error500:
+      description: 内部错误
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
+    Error503:
+      description: 依赖不可用
+      headers:
+        X-Trace-Id:
+          required: true
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+              - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - code
+              - message
+              - traceId
+              - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                  - null
