@@ -1,0 +1,20 @@
+server:
+  address: 127.0.0.1
+spring:
+  config:
+    import: file:${FLUXCORE_INVENTORY_SETTINGS}
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/fluxcore_inventory?sslMode=REQUIRED&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    hikari:
+      connection-timeout: 3000
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout=2
+  jackson:
+    deserialization:
+      fail-on-reading-dup-tree-key: true
+      fail-on-trailing-tokens: true
+mybatis-plus:
+  configuration:
+    local-cache-scope: statement
+    cache-enabled: false
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
