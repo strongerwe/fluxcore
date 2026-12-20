@@ -3,6 +3,8 @@ import axios, { type AxiosAdapter } from "axios";
 const prefix = "/api/mall/";
 type Failure =
   | "login"
+  | "conflict"
+  | "invalid"
   | "forbidden"
   | "timeout"
   | "network"
@@ -16,6 +18,7 @@ export class RequestFailure extends Error {
     readonly kind: Failure,
     readonly traceId?: string,
     readonly retryAfter?: number,
+    readonly code?: string,
   ) {
     super(kind);
   }
@@ -38,7 +41,9 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
         headers: token ? { Authorization: "Bearer " + token } : {},
         url: prefix + path,
         method,
-        ...(method === "GET" ? { params: data } : { data }),
+        ...(method === "GET" || method === "DELETE"
+          ? { params: data }
+          : { data }),
       });
       return {
         data: response.data,
@@ -48,19 +53,24 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
       if (!axios.isAxiosError(error)) throw new RequestFailure("network");
       const status = error.response?.status;
       const kind =
-        status === 404
-          ? "missing"
-          : status === 503
-            ? "unavailable"
-            : status === 429
-              ? "limited"
-              : status === 401
-                ? "login"
-                : status === 403
-                  ? "forbidden"
-                  : error.code === "ECONNABORTED" || error.code === "ETIMEDOUT"
-                    ? "timeout"
-                    : "network";
+        status === 409
+          ? "conflict"
+          : status === 400
+            ? "invalid"
+            : status === 404
+              ? "missing"
+              : status === 503
+                ? "unavailable"
+                : status === 429
+                  ? "limited"
+                  : status === 401
+                    ? "login"
+                    : status === 403
+                      ? "forbidden"
+                      : error.code === "ECONNABORTED" ||
+                          error.code === "ETIMEDOUT"
+                        ? "timeout"
+                        : "network";
       throw new RequestFailure(
         kind,
         /^[a-zA-Z0-9_-]{1,64}$/.test(
@@ -69,6 +79,7 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
           ? error.response?.headers["x-trace-id"]
           : undefined,
         Number(error.response?.headers["retry-after"]) || undefined,
+        error.response?.data?.code,
       );
     }
   };

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { addressesEnabled, cartEnabled } from "../member/routes";
+import AddressBook from "../member/AddressBook.vue";
+import CartView from "../member/CartView.vue";
+import "../member/member.scss";
 import ProductView from "../catalog/ProductView.vue";
 import { catalogEnabled } from "../catalog/routes";
 import { useRouter, useRoute } from "vue-router";
@@ -28,9 +32,11 @@ watch(
     }
   },
 );
-function exit() {
+const cartView = ref<InstanceType<typeof CartView>>();
+async function exit() {
   confirmExit.value = false;
-  void session.leave();
+  if (cartView.value && !(await cartView.value.discard())) return;
+  await session.leave();
 }
 const collections = [
   {
@@ -99,9 +105,9 @@ function show(name: string) {
         >
           <Search /></button
         ><button
-          v-if="!catalogEnabled"
+          v-if="!catalogEnabled || cartEnabled"
           aria-label="购物车"
-          @click="show('购物车')"
+          @click="cartEnabled ? router.push('/cart') : show('购物车')"
         >
           <ShoppingBag /></button
         ><button
@@ -135,6 +141,13 @@ function show(name: string) {
         <b>{{ session.profile.displayName }}</b>
         <p>登录名 {{ session.profile.login }}</p>
         <p>会员编号 {{ session.profile.id }}</p>
+        <RouterLink
+          v-if="addressesEnabled"
+          class="address-entry"
+          to="/account/addresses"
+          @click="account = false"
+          >收货地址 <ArrowRight
+        /></RouterLink>
       </div>
       <template #footer
         ><button
@@ -162,7 +175,27 @@ function show(name: string) {
         <button class="cta" @click="exit">确认退出</button>
       </template>
     </ElDialog>
-    <ProductView v-if="route.meta.catalog" />
+    <section v-if="route.meta.member && !session.profile" class="member-page">
+      <h1>{{ route.path === "/cart" ? "购物车" : "收货地址" }}</h1>
+      <p v-if="session.busy">正在验证身份…</p>
+      <button
+        v-else-if="!session.active"
+        class="primary"
+        @click="session.login"
+      >
+        登录后查看
+      </button>
+    </section>
+    <AddressBook
+      v-else-if="route.path === '/account/addresses'"
+      :key="session.profile?.id"
+    />
+    <CartView
+      ref="cartView"
+      v-else-if="route.path === '/cart'"
+      :key="session.profile?.id"
+    />
+    <ProductView v-else-if="route.meta.catalog" />
     <template v-else>
       <section
         class="hero"

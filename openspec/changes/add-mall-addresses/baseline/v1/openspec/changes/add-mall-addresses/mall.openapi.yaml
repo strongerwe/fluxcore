@@ -1,0 +1,587 @@
+---
+openapi: 3.0.3
+info:
+  title: FluxCore Mall add-mall-addresses
+  version: 1.0.0-draft
+servers:
+- url: http://127.0.0.1:18080
+security:
+- MallBearer: []
+paths:
+  "/api/mall/addresses":
+    get:
+      operationId: listAddresses
+      summary: 读取本人地址簿
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/BookOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '503':
+          "$ref": "#/components/responses/Error503"
+    post:
+      operationId: addAddress
+      summary: 新增地址
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '503':
+          "$ref": "#/components/responses/Error503"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Create"
+  "/api/mall/addresses/{addressId}":
+    put:
+      operationId: editAddress
+      summary: 替换收件资料，保留默认关系
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      - in: path
+        name: addressId
+        required: true
+        schema:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '503':
+          "$ref": "#/components/responses/Error503"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Edit"
+    delete:
+      operationId: removeAddress
+      summary: 删除并补足默认项
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      - in: path
+        name: addressId
+        required: true
+        schema:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+      - in: query
+        name: version
+        required: true
+        schema:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/addresses/{addressId}/default":
+    put:
+      operationId: setDefaultAddress
+      summary: 设为唯一默认
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      - in: path
+        name: addressId
+        required: true
+        schema:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '503':
+          "$ref": "#/components/responses/Error503"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Version"
+components:
+  securitySchemes:
+    MallBearer:
+      type: http
+      scheme: bearer
+      description: fluxcore-mall-web / mall.access / customer
+  schemas:
+    Version:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+    Address:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - recipient
+      - phone
+      - province
+      - city
+      - district
+      - detail
+      - isDefault
+      properties:
+        id:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+        recipient:
+          type: string
+          minLength: 1
+          maxLength: 40
+        phone:
+          type: string
+          pattern: "^1[3-9][0-9]{9}$"
+        province:
+          type: string
+          minLength: 1
+          maxLength: 40
+        city:
+          type: string
+          minLength: 1
+          maxLength: 40
+        district:
+          type: string
+          minLength: 1
+          maxLength: 40
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 160
+        isDefault:
+          type: boolean
+    Book:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - items
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+        items:
+          type: array
+          maxItems: 20
+          items:
+            "$ref": "#/components/schemas/Address"
+    Create:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - recipient
+      - phone
+      - province
+      - city
+      - district
+      - detail
+      - makeDefault
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+        recipient:
+          type: string
+          minLength: 1
+          maxLength: 40
+        phone:
+          type: string
+          pattern: "^1[3-9][0-9]{9}$"
+        province:
+          type: string
+          minLength: 1
+          maxLength: 40
+        city:
+          type: string
+          minLength: 1
+          maxLength: 40
+        district:
+          type: string
+          minLength: 1
+          maxLength: 40
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 160
+        makeDefault:
+          type: boolean
+    Edit:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - recipient
+      - phone
+      - province
+      - city
+      - district
+      - detail
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+        recipient:
+          type: string
+          minLength: 1
+          maxLength: 40
+        phone:
+          type: string
+          pattern: "^1[3-9][0-9]{9}$"
+        province:
+          type: string
+          minLength: 1
+          maxLength: 40
+        city:
+          type: string
+          minLength: 1
+          maxLength: 40
+        district:
+          type: string
+          minLength: 1
+          maxLength: 40
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 160
+  responses:
+    BookOK:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+                enum:
+                - OK
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                "$ref": "#/components/schemas/Book"
+    VersionOK:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+                enum:
+                - OK
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                "$ref": "#/components/schemas/Version"
+    Error400:
+      description: INVALID_ARGUMENT
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error401:
+      description: UNAUTHENTICATED
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error403:
+      description: ACCESS_DENIED
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error404:
+      description: NOT_FOUND
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error409:
+      description: VERSION_CONFLICT、LIMIT_EXCEEDED
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error503:
+      description: DEPENDENCY_UNAVAILABLE
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null

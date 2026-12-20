@@ -56,8 +56,10 @@ public final class MallAuthentication implements AuthenticationManager, AutoClos
             var row = accounts.current(Long.parseLong(id), version);
             if (row == null) throw AdminTokens.invalid();
             var customer = new ProfileData(id, row.get("login"), row.get("displayName"));
-            return UsernamePasswordAuthenticationToken.authenticated(customer, null,
+            var result = UsernamePasswordAuthenticationToken.authenticated(customer, null,
                     List.of(new SimpleGrantedAuthority("customer:self")));
+            result.setDetails(version);
+            return result;
         } catch (DataAccessException failure) {
             throw AdminTokens.unavailable();
         }

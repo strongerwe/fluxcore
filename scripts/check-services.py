@@ -12,7 +12,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.getenv("JAVA_HOME") else "java"
-SERVICES = ("gateway", "auth", "user", "product", "inventory", "order", "payment", "marketing")
+SERVICES = ("gateway", "auth", "user", "product", "inventory", "cart", "order", "payment", "marketing")
 
 
 def command(service, port):

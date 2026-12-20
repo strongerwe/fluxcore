@@ -64,7 +64,7 @@ class AdminSecurity {
         };
         String staff = "/api/admin/staff";
         if (mall) {
-            http.securityMatcher("/api/mall/me");
+            http.securityMatcher("/api/mall/me", "/api/mall/addresses", "/api/mall/addresses/**");
         } else {
             http.securityMatcher("/api/admin/me", staff, staff + "/*/profile", staff + "/*/role", staff + "/*/status");
         }
@@ -74,7 +74,8 @@ class AdminSecurity {
                 .requestCache(cache -> cache.disable())
                 .authorizeHttpRequests(auth -> {
                     if (mall) {
-                        auth.requestMatchers(HttpMethod.GET, "/api/mall/me").hasAuthority("customer:self")
+                        auth.requestMatchers("/api/mall/addresses", "/api/mall/addresses/**").hasAuthority("customer:self")
+                                .requestMatchers(HttpMethod.GET, "/api/mall/me").hasAuthority("customer:self")
                                 .anyRequest().denyAll();
                         return;
                     }

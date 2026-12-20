@@ -1,4 +1,5 @@
 import { createRouter, type RouterHistory } from "vue-router";
+import { addressesEnabled, cartEnabled } from "../member/routes";
 import HomeView from "../views/HomeView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
 import { catalogEnabled, validTarget } from "../catalog/routes";
@@ -7,6 +8,16 @@ export function makeRouter(history: RouterHistory, products = catalogEnabled) {
     history,
     routes: [
       { path: "/", name: "home", component: HomeView },
+      ...[
+        ...(addressesEnabled ? ["/account/addresses"] : []),
+        ...(cartEnabled && products ? ["/cart"] : []),
+      ].map((path) => ({
+        path,
+        strict: true,
+        sensitive: true,
+        component: HomeView,
+        meta: { member: true },
+      })),
       ...(products
         ? ["/products", "/products/:id([1-9]\\d*)"].map((path) => ({
             path,

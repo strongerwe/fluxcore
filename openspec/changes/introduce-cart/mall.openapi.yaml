@@ -1,0 +1,542 @@
+---
+openapi: 3.0.3
+info:
+  title: FluxCore Mall introduce-cart
+  version: 1.0.0-draft
+servers:
+- url: http://127.0.0.1:18080
+security:
+- MallBearer: []
+paths:
+  "/api/mall/cart":
+    get:
+      operationId: getCart
+      summary: 读取整车与参考金额
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/CartOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/cart/version":
+    get:
+      operationId: getCartVersion
+      summary: 加购前读取本人版本，无商品聚合
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/cart/items":
+    post:
+      operationId: addCartItem
+      summary: 按 SKU 增量合并
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '503':
+          "$ref": "#/components/responses/Error503"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Add"
+  "/api/mall/cart/items/{skuId}":
+    put:
+      operationId: replaceCartItem
+      summary: 设置绝对数量和选择意向
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      - in: path
+        name: skuId
+        required: true
+        schema:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '503':
+          "$ref": "#/components/responses/Error503"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Replace"
+    delete:
+      operationId: removeCartItem
+      summary: 移除一款
+      parameters:
+      - in: header
+        name: X-Trace-Id
+        schema:
+          type: string
+      - in: path
+        name: skuId
+        required: true
+        schema:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+      - in: query
+        name: version
+        required: true
+        schema:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+      responses:
+        '200':
+          "$ref": "#/components/responses/VersionOK"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '503':
+          "$ref": "#/components/responses/Error503"
+components:
+  securitySchemes:
+    MallBearer:
+      type: http
+      scheme: bearer
+      description: fluxcore-mall-web / mall.access / customer
+  schemas:
+    Version:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+    Add:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - productId
+      - skuId
+      - quantity
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+        productId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+        skuId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+    Replace:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - quantity
+      - selected
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+        selected:
+          type: boolean
+    Cart:
+      type: object
+      additionalProperties: false
+      required:
+      - version
+      - items
+      - estimatedTotalCent
+      properties:
+        version:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,18})$"
+          description: 集合版本，不超过 signed BIGINT
+        items:
+          type: array
+          maxItems: 20
+          items:
+            "$ref": "#/components/schemas/Line"
+        estimatedTotalCent:
+          type: integer
+          format: int64
+          minimum: 0
+    Line:
+      type: object
+      additionalProperties: false
+      required:
+      - productId
+      - skuId
+      - quantity
+      - selected
+      - state
+      - name
+      - specs
+      - priceCent
+      properties:
+        productId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+        skuId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+          description: 正整数，不超过 signed BIGINT
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+        selected:
+          type: boolean
+        state:
+          type: string
+          enum:
+          - ACTIVE
+          - INVALID
+          - UNKNOWN
+        name:
+          type: string
+          nullable: true
+        specs:
+          type: object
+          additionalProperties:
+            type: string
+          nullable: true
+        priceCent:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+          nullable: true
+  responses:
+    CartOK:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+                enum:
+                - OK
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                "$ref": "#/components/schemas/Cart"
+    VersionOK:
+      description: 成功
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+                enum:
+                - OK
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                "$ref": "#/components/schemas/Version"
+    Error400:
+      description: INVALID_ARGUMENT
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error401:
+      description: UNAUTHENTICATED
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error403:
+      description: ACCESS_DENIED
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error404:
+      description: NOT_FOUND
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error409:
+      description: VERSION_CONFLICT、LIMIT_EXCEEDED、ITEM_UNAVAILABLE
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null
+    Error503:
+      description: DEPENDENCY_UNAVAILABLE
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+            - code
+            - message
+            - traceId
+            - data
+            properties:
+              code:
+                type: string
+              message:
+                type: string
+              traceId:
+                type: string
+              data:
+                type: object
+                nullable: true
+                enum:
+                - null

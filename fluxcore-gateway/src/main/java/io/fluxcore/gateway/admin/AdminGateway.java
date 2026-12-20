@@ -12,6 +12,7 @@ import io.fluxcore.security.AdminFailure;
 import io.fluxcore.security.CatalogRoute;
 import io.fluxcore.security.InventoryRoute;
 import io.fluxcore.security.AdminTokens;
+import io.fluxcore.security.MallRoute;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
@@ -150,6 +151,39 @@ class AdminGateway {
         };
     }
 
+    @Bean
+    @Profile("mall-local & address-local")
+    RouteLocator addresses(RouteLocatorBuilder builder) {
+        return privateRoutes(builder, false);
+    }
+
+    @Bean
+    @Profile("mall-local & cart-local")
+    RouteLocator cart(RouteLocatorBuilder builder) {
+        return privateRoutes(builder, true);
+    }
+
+    private RouteLocator privateRoutes(RouteLocatorBuilder builder, boolean cart) {
+        return builder.routes().route(cart ? "cart" : "addresses", r -> r.predicate(exchange -> {
+            var req = exchange.getRequest();
+            var route = MallRoute.match(req.getURI().getRawPath());
+            return route != null && route.cart == cart && route.methods.contains(req.getMethod().name());
+        }).filters(f -> f.removeResponseHeader("Set-Cookie"))
+                .uri(cart ? "http://127.0.0.1:18088" : "http://127.0.0.1:18082")).build();
+    }
+
+    @Bean
+    @Profile("mall-local & (address-local | cart-local)")
+    WebFilter privateAccess(@org.springframework.beans.factory.annotation.Qualifier("mallVerifier") AdminTokens customers,
+                            ObjectMapper json, org.springframework.core.env.Environment env) {
+        return (exchange, chain) -> {
+            var route = MallRoute.match(exchange.getRequest().getURI().getRawPath());
+            if (route == null || !env.matchesProfiles(route.cart ? "cart-local" : "address-local"))
+                return chain.filter(exchange);
+            return access(customers, json, true, route.methods).filter(exchange, chain);
+        };
+    }
+
     private List<HttpMethod> methods(String path, boolean mall) {
         if (!mall) return allowed(path);
         return MALL_ME.equals(path) ? List.of(HttpMethod.GET) : List.of();
@@ -187,7 +221,8 @@ class AdminGateway {
                 return Mono.empty();
             });
             // 公钥缓存未命中时需访问 Auth，避免在 Netty 事件循环执行阻塞操作。
-            boolean anonymous = registered != null && mall && headers.isEmpty();
+            boolean anonymous = registered != null && mall && headers.isEmpty()
+                    && MallRoute.match(request.getURI().getRawPath()) == null;
             return Mono.fromCallable(() -> anonymous ? "" : verify(headers, verifier, trace, domain))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMap(value -> {

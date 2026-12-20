@@ -18,6 +18,8 @@ import {
   publicProducts,
 } from "./products";
 import "./shop.scss";
+import AddCart from "../member/AddCart.vue";
+import { cartEnabled } from "../member/routes";
 
 const api = publicProducts(),
   route = useRoute(),
@@ -300,7 +302,13 @@ onUnmounted(() => {
           <small v-if="stockTrace">追踪号 {{ stockTrace }}</small>
           <small v-else>库存以提交订单时为准</small>
         </div>
-        <p class="muted">当前仅供浏览，暂未开放购买。</p>
+        <AddCart
+          v-if="cartEnabled"
+          :key="selected.id"
+          :product-id="detail.id"
+          :sku-id="selected.id"
+        />
+        <p v-else class="muted">当前仅供浏览，暂未开放购买。</p>
       </div>
     </div>
   </section>

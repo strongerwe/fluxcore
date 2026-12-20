@@ -1,3 +1,4 @@
+import { privateTarget } from "../member/routes";
 import { ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
 import { createClient, RequestFailure } from "../api/client";
@@ -168,7 +169,9 @@ export const useSession = defineStore("mall", () => {
       protocol.clearTransactions();
       destination.value = protocol.targetPath(pathname + search + hash);
       if (
-        (pathname === "/" || destination.value.startsWith("/products")) &&
+        (privateTarget(destination.value) ||
+          pathname === "/" ||
+          destination.value.startsWith("/products")) &&
         sessionStorage.getItem(resumeKey)
       )
         await login();
@@ -206,7 +209,45 @@ export const useSession = defineStore("mall", () => {
       if (epoch === generation) busy.value = false;
     }
   }
+  async function member<T>(
+    path: string,
+    method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
+    body?: unknown,
+  ): Promise<T> {
+    if (
+      !profile.value ||
+      !token ||
+      !/^(addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
+        path,
+      )
+    )
+      throw new RequestFailure("path");
+    const epoch = generation;
+    try {
+      const result = await request<{ code: string; data: T }>(
+        path,
+        method,
+        body,
+      );
+      if (
+        epoch !== generation ||
+        result.data?.code !== "OK" ||
+        result.data.data == null
+      )
+        throw new RequestFailure("network", result.traceId);
+      return result.data.data;
+    } catch (error) {
+      if (
+        epoch === generation &&
+        error instanceof RequestFailure &&
+        error.kind === "login"
+      )
+        reset("登录已失效，请重新登录");
+      throw error;
+    }
+  }
   return {
+    member,
     profile,
     active,
     busy,

@@ -5,11 +5,11 @@
 
 FluxCore 是面向高并发场景的分布式交易与智能运维平台。普通下单、限时秒杀和优惠券抢购共用交易基础设施。订单服务协调库存预占、支付、库存确认及超时补偿。MySQL 保存业务事实，Elasticsearch 承担商品搜索和订单查询。后续计划通过 MCP 接入只读故障诊断。
 
-当前 `initialize-project` 已搭建工程骨架。应用可独立启动并提供健康检查，尚未实现交易、认证或网关路由。
+应用可独立启动并提供健康检查。已接入双端认证、网关、人员、商品、库存、收货地址和购物车。下单与支付尚未接通。
 
 ## 双前端启动与验证
 
-[商城](fluxcore-mall/) 和 [管理后台](fluxcore-admin/) 是两个独立的 Vue 3 工程，各自维护锁文件，均可在后端未启动时预览。商城提供本地分类筛选、主题切换和购物入口，后台提供业务导航与模块说明。插画仅供预览，真实商品、购物车、订单和支付尚未接入。已支持[商城注册登录和后台身份隔离](doc/local-infrastructure.md#商城身份联调)。
+[商城](fluxcore-mall/) 和 [管理后台](fluxcore-admin/) 是两个独立的 Vue 3 工程，各自维护锁文件，均可在后端未启动时预览。商城提供本地分类筛选、主题切换和购物入口，后台提供业务导航与模块说明。真实商品模式支持[收货地址和购物车联调](doc/local-infrastructure.md#收货地址和购物车联调)。已支持[商城注册登录和后台身份隔离](doc/local-infrastructure.md#商城身份联调)。
 
 使用 Node 24.22.3（两个目录均有 `.nvmrc`）及 pnpm 11.25.0。在两个终端分别进入 `fluxcore-mall` 和 `fluxcore-admin`，各自执行以下命令。使用 nvm 时可在目录内运行 `nvm install` 和 `nvm use`。
 
@@ -48,10 +48,11 @@ java -jar fluxcore-order/target/fluxcore-order-0.0.1-SNAPSHOT.jar --server.addre
 | fluxcore-auth | 18081 | fluxcore-order | 18085 |
 | fluxcore-user | 18082 | fluxcore-payment | 18086 |
 | fluxcore-product | 18083 | fluxcore-marketing | 18087 |
+| fluxcore-cart | 18088 | | |
 
-网关使用 WebFlux，其他七个应用使用 MVC。`fluxcore-dependencies` 管理版本，`fluxcore-common` 和 `fluxcore-reliable-message-starter` 是普通库。单独构建订单服务可在根目录执行 `mvn -pl fluxcore-order -am clean package`。
+网关使用 WebFlux，其他八个应用使用 MVC。`fluxcore-dependencies` 管理版本，`fluxcore-common` 和 `fluxcore-reliable-message-starter` 是普通库。单独构建订单服务可在根目录执行 `mvn -pl fluxcore-order -am clean package`。
 
-构建全部模块后，可用 Python 3 执行 `python3 scripts/check-services.py`。脚本在本机临时端口验证八个 JAR 的健康响应、进程隔离及端口冲突，结束时停止本次启动的应用。
+构建全部模块后，可用 Python 3 执行 `python3 scripts/check-services.py`。脚本在本机临时端口验证九个 JAR 的健康响应、进程隔离及端口冲突，结束时停止本次启动的应用。
 
 ## 本地基础设施
 

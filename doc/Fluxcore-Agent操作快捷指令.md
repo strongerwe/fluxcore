@@ -104,8 +104,8 @@ Java 构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行�
 | `run mall auth` | 按[商城身份联调](local-infrastructure.md#商城身份联调)在 IDEA 启动商城、User、Auth 和 Gateway，检查商城发现文档与首页。切换已运行配置前提示会话影响。 |
 | `run web` | 分别启动 Mall、Admin，保留两个控制台。 |
 | `run order` / `run gateway auth order` | 启动一个或多个指定服务，多个目标用空格分隔。 |
-| `run backend` | 启动下表中的八个 Java 服务，逐个报告健康状态。 |
-| `run all` | 启动两个前端和八个 Java 服务，不操作 Docker。 |
+| `run backend` | 启动下表中的九个 Java 服务，逐个报告健康状态。 |
+| `run all` | 启动两个前端和九个 Java 服务，不操作 Docker。 |
 | `app debug order` | 用 IDEA Debug 启动指定 Java 服务，保留断点。原有 `debug <问题>` 用于排障。 |
 | `app ps [目标]` | 查询 IDEA 运行状态、监听端口和健康结果。省略目标时检查全部应用。 |
 | `app logs admin` | 查看指定应用的当前控制台，汇总启动信息和近期异常，隐藏凭据。 |
@@ -125,6 +125,7 @@ Java 构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行�
 | `order` | OrderApplication | 18085 |
 | `payment` | PaymentApplication | 18086 |
 | `marketing` | MarketingApplication | 18087 |
+| `cart` | CartApplication · [联调配置](local-infrastructure.md#收货地址和购物车联调) | 18088 |
 
 **启动与验证约定**
 

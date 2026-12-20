@@ -257,3 +257,14 @@ curl -i http://127.0.0.1:18080/api/admin/products
 核对 [Inventory 健康状态](http://127.0.0.1:18084/actuator/health)。管理员从工作台或侧栏进入[库存管理](http://127.0.0.1:5174/inventory)，展开商品后选择对应 SKU 的库存管理。商品详情也保留相同入口。初始可填零，调整填写正整数并选增减。请求超时先核对回执。消费者进入[商城商品列表](http://127.0.0.1:5173/products)选择规格。未建账显示暂不可售，已建账且无可用量显示售罄。更新商品信息后重新查询库存。
 
 停用时先关闭两个页面开关，再撤 Gateway 库存路由、停 Inventory，最后撤 User 库存权限。保留余额、流水、回执和待处理事件。库存命令仅有本地测试入口，没有下单、消息投递或定时释放进程。
+
+## 收货地址和购物车联调
+
+从[商城首页](http://127.0.0.1:5173/)登录，点昵称 → 收货地址。点顶部购物袋 → 购物车，或从全部商品 → 商品详情 → 选款 → 加入购物车 → 查看购物车。仅使用合成收货资料。购物车按当前价格估算，不预占库存。
+
+1. 先完成商城身份及真实商品联调。首次安装用迁移账号检查重名，已有对象时停止。对已有 V2 的 fluxcore_user 执行 [V3](../fluxcore-user/src/main/resources/db/migration/V3__shipping_address.sql)。新建 utf8mb4 库 fluxcore_cart，执行 [V1](../fluxcore-cart/src/main/resources/db/migration/V1__cart.sql)。无需回填。
+2. User 运行账号仅追加 address_book 的 SELECT、INSERT、UPDATE 和 shipping_address 的同三项及 DELETE。独立 Cart 账号对 cart_header、cart_item 分别授同样的头表和行表权限。把 Cart 的 spring.datasource.username 和 spring.datasource.password 写入权限 600 的本机私有文件 `.fluxcore/cart-private.properties`，禁止提交。
+3. 在 IDEA 保留原有配置。User 的 SPRING_PROFILES_ACTIVE 追加 address-local，Gateway 在 mall-local、product-local 基础上追加 address-local,cart-local。CartApplication 使用 SPRING_PROFILES_ACTIVE=cart-local 和 FLUXCORE_CART_SETTINGS 指向上述文件绝对路径。User 18082、Product 18083、Cart 18088 均用 IPv4 回环。Auth 使用 IPv6 回环。
+4. Mall 的 .env.development.local 打开 VITE_ADDRESS_LOCAL=true、VITE_CART_LOCAL=true 和 VITE_PRODUCT_LOCAL=true，重启开发服务器。地址可独立启用。检查未登录不能读私有接口、登录后刷新能恢复数据。回退按相反顺序关闭入口和对应 profile，停用 Cart，保留表及版本。
+
+浏览器回归可执行 `node scripts/check-mall-members.cjs`。只在隔离库运行，需 Node 可加载 Playwright、本机 Chrome、首个可选商品在售、空地址簿和空车测试账号。设置 FLUXCORE_DAY3_TEST=isolated、FLUXCORE_TEST_BUYER（day3_b 后接八位小写十六进制）和 FLUXCORE_TEST_PASSWORD_FILE（私有文件路径）。脚本会在该账号创建、修改并移除测试数据。

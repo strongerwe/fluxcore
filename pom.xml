@@ -17,6 +17,7 @@
         <module>fluxcore-user</module>
         <module>fluxcore-product</module>
         <module>fluxcore-inventory</module>
+        <module>fluxcore-cart</module>
         <module>fluxcore-order</module>
         <module>fluxcore-payment</module>
         <module>fluxcore-marketing</module>

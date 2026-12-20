@@ -1,3 +1,4 @@
+import { privateTarget } from "../member/routes";
 import { catalogEnabled, validTarget } from "../catalog/routes";
 import * as oauth from "oauth4webapi";
 
@@ -13,7 +14,11 @@ const client = {
 const loginKey = "mall.login";
 export const logoutKey = "mall.logout";
 export const targetPath = (path: string) =>
-  path === "/#categories" || (catalogEnabled && validTarget(path)) ? path : "/";
+  privateTarget(path) ||
+  path === "/#categories" ||
+  (catalogEnabled && validTarget(path))
+    ? path
+    : "/";
 
 function save(key: string, data: object) {
   if (location.origin !== origin) throw new Error();

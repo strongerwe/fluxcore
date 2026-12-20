@@ -82,6 +82,7 @@
                             <sources>
                                 <source>${project.basedir}/../adapters/discovery/src/main/java</source>
                                 <source>${project.basedir}/../adapters/admin-security/src/main/java</source>
+                                <source>${project.basedir}/../adapters/mall-resource/src/main/java</source>
                             </sources>
                         </configuration>
                     </execution>
