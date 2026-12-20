@@ -13,3 +13,11 @@ management:
   endpoint:
     health:
       show-details: never
+---
+spring:
+  config:
+    activate:
+      on-profile: "!order-local"
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

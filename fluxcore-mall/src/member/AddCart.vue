@@ -1,14 +1,39 @@
 <script setup lang="ts">
+import { useRouter } from "vue-router";
+import { ordersEnabled, cartEnabled } from "./routes";
+import { selection } from "../orders/model";
 import { ref } from "vue";
 import { useSession } from "../auth/session";
 import { validQuantity, hint } from "./state";
-const props = defineProps<{ productId: string; skuId: string }>();
+const props = defineProps<{
+  available: boolean;
+  productId: string;
+  skuId: string;
+}>();
 const session = useSession();
 const quantity = ref("1"),
   busy = ref(false),
   message = ref(""),
   added = ref(false);
 const uncertain = ref(false);
+const router = useRouter();
+async function buy() {
+  if (!session.profile) {
+    await session.login();
+    return;
+  }
+  if (!validQuantity(quantity.value)) {
+    message.value = "请输入 1–99 件";
+    return;
+  }
+  selection.value = {
+    source: "DIRECT",
+    productId: props.productId,
+    skuId: props.skuId,
+    quantity: Number(quantity.value),
+  };
+  await router.push("/checkout");
+}
 async function add() {
   if (busy.value || uncertain.value) return;
   if (!session.profile) {
@@ -19,7 +44,11 @@ async function add() {
     message.value = "请输入 1–99 件";
     return;
   }
-  const item = { ...props, quantity: Number(quantity.value) };
+  const item = {
+    productId: props.productId,
+    skuId: props.skuId,
+    quantity: Number(quantity.value),
+  };
   busy.value = true;
   added.value = false;
   message.value = "";
@@ -56,7 +85,7 @@ async function add() {
           v-model="quantity"
           inputmode="numeric"
           :disabled="busy"
-          @keydown.enter.prevent="add"
+          @keydown.enter.prevent="cartEnabled ? add() : available && buy()"
         />
         <button
           aria-label="增加数量"
@@ -67,15 +96,25 @@ async function add() {
         </button>
       </div>
       <button
+        v-if="cartEnabled"
         class="primary"
         :disabled="busy || uncertain || session.busy"
         @click="add"
       >
         {{ busy ? "正在处理…" : session.profile ? "加入购物车" : "登录后加购" }}
       </button>
+      <button
+        v-if="ordersEnabled"
+        class="primary"
+        :disabled="busy || session.busy || !available || uncertain"
+        @click="buy"
+      >
+        立即购买
+      </button>
     </div>
     <div role="status" v-if="message">
-      {{ message }} <RouterLink to="/cart">查看购物车 →</RouterLink>
+      {{ message }}
+      <RouterLink v-if="cartEnabled" to="/cart">查看购物车 →</RouterLink>
       <button v-if="added" @click="message = ''">继续浏览</button>
     </div>
   </div>

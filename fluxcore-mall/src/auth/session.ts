@@ -1,3 +1,4 @@
+import { pendingKey, selection } from "../orders/model";
 import { privateTarget } from "../member/routes";
 import { ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
@@ -40,7 +41,10 @@ export const useSession = defineStore("mall", () => {
     refreshing: Promise<void> | undefined;
   const request = createClient(undefined, () => token);
   let channel: BroadcastChannel;
+  const clockOffset = ref(0);
   function reset(reason: string) {
+    selection.value = undefined;
+    if (profile.value) sessionStorage.removeItem(pendingKey(profile.value.id));
     generation++;
     refreshing = undefined;
     token = subject = "";
@@ -217,7 +221,7 @@ export const useSession = defineStore("mall", () => {
     if (
       !profile.value ||
       !token ||
-      !/^(addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
+      !/^(orders(\/FC[A-F0-9]{32})?|order-previews(\/[a-f0-9-]{36}\/result)?|addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
         path,
       )
     )
@@ -235,6 +239,8 @@ export const useSession = defineStore("mall", () => {
         result.data.data == null
       )
         throw new RequestFailure("network", result.traceId);
+      if (result.serverDate && Number.isFinite(Date.parse(result.serverDate)))
+        clockOffset.value = Date.parse(result.serverDate) - Date.now();
       return result.data.data;
     } catch (error) {
       if (
@@ -247,6 +253,7 @@ export const useSession = defineStore("mall", () => {
     }
   }
   return {
+    clockOffset,
     member,
     profile,
     active,

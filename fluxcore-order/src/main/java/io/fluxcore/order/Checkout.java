@@ -1,0 +1,194 @@
+package io.fluxcore.order;
+
+import com.fasterxml.jackson.databind.*;
+import io.fluxcore.security.AdminTokens;
+import io.fluxcore.security.AdminTokens.Domain;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+import java.net.URI;
+import java.net.http.*;
+import java.time.Duration;
+import java.util.*;
+import java.util.concurrent.*;
+
+import static io.fluxcore.security.AdminTokens.*;
+
+/**
+ * 使用当前主体读取权威地址、商品与库存提示，生成可复核的订单报价。
+ *
+ * <p>类型：class；源文件：Checkout.java</p>
+ * <p>创建时间：2026-12-20 21:35:26</p>
+ *
+ * @author stronger
+ * @version 1.0.0
+ * @since 2026-12-20
+ */
+@Component
+@Profile("order-local")
+class Checkout implements AutoCloseable {
+    record Intent(String source, String addressId, String addressVersion, String cartVersion,
+                  String productId, String skuId, Integer quantity) {
+    }
+
+    record Shipping(String recipient, String phone, String province, String city, String district, String detail) {
+    }
+
+    record Line(String productId, String skuId, int quantity, String name, Map<String, String> specs,
+                int unitPriceCent, long lineCent) {
+    }
+
+    record Quote(Intent intent, Shipping shipping, List<Line> lines, long amountCent) {
+    }
+
+    record Actor(long id, String token, String trace, long deadline) {
+    }
+
+    static class Failure extends RuntimeException {
+        final int status;
+        final String related;
+
+        Failure(int status, String code) {
+            this(status, code, null);
+        }
+
+        Failure(int status, String code, String related) {
+            super(code);
+            this.status = status;
+            this.related = related;
+        }
+    }
+
+    private final AdminTokens mall = new AdminTokens(Domain.MALL), staff = new AdminTokens(Domain.STAFF);
+    private final HttpClient http = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
+            .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(1)).build();
+    private final ObjectMapper json;
+
+    Checkout(ObjectMapper json) {
+        this.json = json;
+    }
+
+    Actor authenticate(HttpServletRequest request, boolean customer, String trace) {
+        var headers = Collections.list(request.getHeaders("Authorization"));
+        if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) throw invalid();
+        var domain = customer ? Domain.MALL : Domain.STAFF;
+        var token = headers.getFirst();
+        var jwt = (customer ? mall : staff).verify(token.substring(7), trace);
+        requireScope(jwt, domain);
+        var actor = new Actor(Long.parseLong(jwt.getSubject().substring(domain.prefix.length())), token, trace,
+                System.nanoTime() + TimeUnit.SECONDS.toNanos(6));
+        verifyActor(actor, customer);
+        return actor;
+    }
+
+    void verifyActor(Actor actor, boolean customer) {
+        var me = get(actor, 18082, customer ? "mall/me" : "admin/me");
+        if (!Long.toString(actor.id).equals(me.path("id").asText())) throw invalid();
+        if (!customer && me.path("permissions").valueStream().noneMatch(p -> "order:read".equals(p.asText())))
+            throw new Failure(403, "FORBIDDEN");
+    }
+
+    private JsonNode get(Actor a, int port, String path) {
+        long remaining = a.deadline - System.nanoTime();
+        if (remaining <= 0) throw unavailable();
+        var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/" + path))
+                .timeout(Duration.ofNanos(Math.min(remaining, 2_000_000_000L))).header("X-Trace-Id", a.trace);
+        if (port == 18082 || port == 18088) req.header("Authorization", a.token);
+        var job = http.sendAsync(req.build(), HttpResponse.BodyHandlers.ofByteArray());
+        try {
+            var response = job.get(Math.min(remaining, 2_000_000_000L), TimeUnit.NANOSECONDS);
+            switch (response.statusCode()) {
+                case 401 -> throw invalid();
+                case 403 -> throw new Failure(403, "FORBIDDEN");
+                case 404 -> throw new Failure(409, "ITEM_CHANGED");
+                case 200 -> {
+                    var body = json.readTree(response.body());
+                    if (body == null || !"OK".equals(body.path("code").asText()) || !body.path("data").isObject())
+                        throw unavailable();
+                    return body.get("data");
+                }
+                default -> throw unavailable();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw unavailable();
+        } catch (ExecutionException | TimeoutException | java.io.IOException e) {
+            throw unavailable();
+        } finally {
+            if (!job.isDone()) job.cancel(true);
+        }
+    }
+
+    Quote quote(Actor a, Intent in) {
+        var book = get(a, 18082, "mall/addresses");
+        if (!in.addressVersion.equals(book.path("version").textValue())) throw new Failure(409, "ADDRESS_CHANGED");
+        var row = book.path("items").valueStream().filter(x -> in.addressId.equals(x.path("id").textValue()))
+                .findFirst().orElseThrow(() -> new Failure(409, "ADDRESS_CHANGED"));
+        var shipping = new Shipping(text(row, "recipient"), text(row, "phone"), text(row, "province"),
+                text(row, "city"), text(row, "district"), text(row, "detail"));
+        var lines = new TreeMap<Long, Line>();
+        if (in.source.equals("CART")) {
+            var cart = get(a, 18088, "mall/cart");
+            if (!in.cartVersion.equals(cart.path("version").textValue())) throw new Failure(409, "CART_CHANGED");
+            for (var item : cart.path("items")) {
+                if (!item.path("selected").asBoolean()) continue;
+                if ("UNKNOWN".equals(item.path("state").asText())) throw unavailable();
+                if (!"ACTIVE".equals(item.path("state").asText())) throw new Failure(409, "ITEM_CHANGED");
+                var line = line(text(item, "productId"), text(item, "skuId"), item.path("quantity").asInt(), text(item, "name"), item);
+                if (lines.put(Long.valueOf(line.skuId), line) != null) throw unavailable();
+            }
+        } else {
+            var product = get(a, 18083, "mall/products/" + in.productId);
+            if (!in.productId.equals(product.path("id").textValue())) throw unavailable();
+            var sku = product.path("skus").valueStream().filter(x -> in.skuId.equals(x.path("id").textValue()))
+                    .findFirst().orElseThrow(() -> new Failure(409, "ITEM_CHANGED"));
+            lines.put(Long.valueOf(in.skuId), line(in.productId, in.skuId, in.quantity, text(product, "name"), sku));
+        }
+        if (lines.isEmpty() || lines.size() > 20) throw new Failure(409, "EMPTY_SELECTION");
+        try (var pool = Executors.newFixedThreadPool(4, Thread.ofVirtual().factory())) {
+            var jobs = new ArrayList<Future<String>>();
+            for (var l : lines.values())
+                jobs.add(pool.submit(() -> get(a, 18084,
+                        "mall/products/" + l.productId + "/skus/" + l.skuId + "/availability").path("status").asText()));
+            for (var job : jobs)
+                switch (job.get()) {
+                    case "IN_STOCK" -> {
+                    }
+                    case "SOLD_OUT" -> throw new Failure(409, "SOLD_OUT");
+                    case "UNAVAILABLE" -> throw new Failure(409, "UNAVAILABLE_SKU");
+                    default -> throw unavailable();
+                }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw unavailable();
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof Failure f) throw f;
+            throw unavailable();
+        }
+        return new Quote(in, shipping, List.copyOf(lines.values()), lines.values().stream()
+                .mapToLong(Line::lineCent).reduce(0L, Math::addExact));
+    }
+
+    private static String text(JsonNode row, String key) {
+        if (!row.path(key).isTextual() || row.get(key).asText().isBlank()) throw unavailable();
+        return row.get(key).textValue();
+    }
+
+    static Line line(String product, String sku, int count, String name, JsonNode item) {
+        var price = item.path("priceCent");
+        if (!product.matches("[1-9][0-9]{0,18}") || !sku.matches("[1-9][0-9]{0,18}")
+                || count < 1 || count > 99 || !price.isIntegralNumber() || !price.canConvertToInt()
+                || price.asInt() < 0 || price.asInt() > 999999999 || !item.path("specs").isObject())
+            throw unavailable();
+        Map<String, String> specs = new TreeMap<>();
+        item.get("specs").properties().forEach(e -> specs.put(e.getKey(), text(item.get("specs"), e.getKey())));
+        return new Line(product, sku, count, name, specs, price.asInt(), Math.multiplyExact((long) price.asInt(), count));
+    }
+
+    public void close() {
+        mall.close();
+        staff.close();
+        http.close();
+    }
+}

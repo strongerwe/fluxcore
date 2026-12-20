@@ -1,0 +1,135 @@
+package io.fluxcore.reliable;
+
+import java.util.*;
+import java.util.function.Consumer;
+
+import org.apache.rocketmq.acl.common.*;
+import org.apache.rocketmq.client.consumer.DefaultMQPushConsumer;
+import org.apache.rocketmq.client.consumer.listener.*;
+import org.apache.rocketmq.client.producer.*;
+import org.apache.rocketmq.common.message.Message;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.slf4j.LoggerFactory;
+
+/**
+ * 使用租约分批投递事务消息，在业务回调提交后确认消费。
+ *
+ * <p>类型：class；源文件：ReliableChannel.java</p>
+ * <p>创建时间：2026-12-20 21:36:13</p>
+ *
+ * @author stronger
+ * @version 1.0.0
+ * @since 2026-12-20
+ */
+public final class ReliableChannel implements AutoCloseable {
+    private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(ReliableChannel.class);
+    private static final int[] BACKOFF = {1, 5, 30, 120, 300};
+    private final DefaultMQProducer producer;
+    private final DefaultMQPushConsumer consumer;
+    private final boolean inventory;
+    private final String outgoing, table;
+    private final JdbcTemplate db;
+    private final TransactionTemplate tx;
+
+    record Delivery(String id, String lease, int attempts, String order, String type, String body) {
+    }
+
+    public ReliableChannel(JdbcTemplate db, TransactionTemplate tx, boolean inventory, String prefix, int port,
+                           String key, String secret, Consumer<byte[]> receive) throws Exception {
+        if (!prefix.matches("fc(_[a-z0-9]+)?")) throw new IllegalArgumentException("消息环境标识无效");
+        this.db = db;
+        this.tx = tx;
+        this.inventory = inventory;
+        table = inventory ? "inventory_delivery" : "order_outbox";
+        String command = prefix + "_order_stock_cmd_v1", result = prefix + "_inventory_order_result_v1";
+        outgoing = inventory ? result : command;
+        String group = prefix + (inventory ? "_inventory_order_v1" : "_order_stock_v1");
+        var hook = new AclClientRPCHook(new SessionCredentials(key, secret));
+        producer = new DefaultMQProducer(group + "_producer", hook);
+        producer.setNamesrvAddr("127.0.0.1:" + port);
+        producer.setInstanceName(group + "_sender");
+        producer.setRetryTimesWhenSendFailed(0);
+        consumer = new DefaultMQPushConsumer(group, hook, new org.apache.rocketmq.client.consumer.rebalance.AllocateMessageQueueAveragely());
+        consumer.setNamesrvAddr("127.0.0.1:" + port);
+        consumer.setInstanceName(group + "_receiver");
+        consumer.setConsumeFromWhere(org.apache.rocketmq.common.consumer.ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
+        consumer.setMaxReconsumeTimes(5);
+        consumer.setConsumeMessageBatchMaxSize(1);
+        consumer.setConsumeThreadMin(2);
+        consumer.setConsumeThreadMax(4);
+        consumer.subscribe(inventory ? command : result, "*");
+        consumer.registerMessageListener((MessageListenerConcurrently) (messages, context) -> {
+            for (var msg : messages)
+                try {
+                    receive.accept(msg.getBody());
+                } catch (RuntimeException error) {
+                    LOG.error("consume group={} id={} attempt={} failure={}", group, msg.getMsgId(),
+                            msg.getReconsumeTimes(), error.getClass().getSimpleName());
+                    return ConsumeConcurrentlyStatus.RECONSUME_LATER;
+                }
+            return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
+        });
+        try {
+            producer.start();
+            consumer.start();
+        } catch (Exception e) {
+            close();
+            throw e;
+        }
+    }
+
+    private Delivery claim() {
+        return tx.execute(status -> {
+            var ids = db.queryForList("SELECT event_id FROM " + table +
+                    " WHERE status='PENDING' AND due_at<=UTC_TIMESTAMP(6) ORDER BY due_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED", String.class);
+            if (ids.isEmpty()) return null;
+            String id = ids.getFirst(), lease = UUID.randomUUID().toString();
+            String fields = inventory ? "d.attempts,o.aggregate_id,o.event_type,o.envelope FROM inventory_delivery d JOIN inventory_outbox o ON d.event_id=o.event_id WHERE d.event_id=?" :
+                    "attempts,order_no,event_type,envelope FROM order_outbox WHERE event_id=?";
+            Delivery item = db.queryForObject("SELECT " + fields, (rs, n) -> new Delivery(id, lease, rs.getInt(1) + 1,
+                    rs.getString(2), rs.getString(3), rs.getString(4)), id);
+            db.update("UPDATE " + table + " SET attempts=attempts+1,lease_id=?,due_at=UTC_TIMESTAMP(6)+INTERVAL 30 SECOND WHERE event_id=?", lease, id);
+            return item;
+        });
+    }
+
+    public void publish() {
+        for (int i = 0; i < 50; i++) {
+            var item = claim();
+            if (item == null) return;
+            if (item.attempts > 6) {
+                finish(item, "LEASE_EXHAUSTED");
+                continue;
+            }
+            String failure = null;
+            try {
+                var msg = new Message(outgoing, item.type, item.order, item.body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                var result = producer.send(msg, 2500);
+                if (result.getSendStatus() != SendStatus.SEND_OK) failure = result.getSendStatus().name();
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                failure = e.getClass().getSimpleName();
+            }
+            finish(item, failure);
+            if (failure != null) return;
+        }
+    }
+
+    private void finish(Delivery d, String error) {
+        String state = error == null ? "SENT" : d.attempts >= 6 ? "DEAD" : "PENDING";
+        int delay = state.equals("PENDING") ? BACKOFF[d.attempts - 1] : 0;
+        if (error != null) LOG.error("delivery={} attempt={} state={} error={}", d.id, d.attempts, state, error);
+        tx.executeWithoutResult(t -> {
+            int n = db.update("UPDATE " + table + " SET status=?,last_error=?,lease_id=NULL,due_at=TIMESTAMPADD(SECOND,?,UTC_TIMESTAMP(6)) WHERE event_id=? AND lease_id=?",
+                    state, error, delay, d.id, d.lease);
+            if (n == 1 && inventory && !state.equals("PENDING"))
+                db.update("UPDATE inventory_outbox SET status=? WHERE event_id=?", state, d.id);
+        });
+    }
+
+    public void close() {
+        consumer.shutdown();
+        producer.shutdown();
+    }
+}

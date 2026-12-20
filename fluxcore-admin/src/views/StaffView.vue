@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrderLookup from "../orders/OrderLookup.vue";
 import LogoutDialog from "./LogoutDialog.vue";
 import StaffDirectory from "./StaffDirectory.vue";
 import { targetPath } from "../auth/protocol";
@@ -68,6 +69,7 @@ watch(
       if (
         route.meta.catalog ||
         route.path === "/" ||
+        route.path === "/trade/orders" ||
         route.path === "/system/staff"
       )
         session.destination = targetPath(route.fullPath);
@@ -261,6 +263,12 @@ watch(
           <p>{{ session.message }}</p>
           <button class="action" @click="session.refresh">重新查询</button>
         </section>
+        <template v-else-if="route.path === '/trade/orders'">
+          <OrderLookup v-if="session.canOrders" :key="session.profile.id" />
+          <p v-else role="alert">
+            无订单查看权限。<RouterLink to="/">返回工作台</RouterLink>
+          </p>
+        </template>
         <template v-else-if="route.meta.catalog">
           <section v-if="session.denied" role="alert">
             权限已发生变化，已关闭当前操作。<button

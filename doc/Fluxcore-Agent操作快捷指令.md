@@ -122,7 +122,7 @@ Java 构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行�
 | `user` | UserApplication | 18082 |
 | `product` | ProductApplication | 18083 |
 | `inventory` | InventoryApplication | 18084 |
-| `order` | OrderApplication | 18085 |
+| `order` | OrderApplication · [联调 JAR 配置](local-infrastructure.md#订单确认与下单联调) | 18085 |
 | `payment` | PaymentApplication | 18086 |
 | `marketing` | MarketingApplication | 18087 |
 | `cart` | CartApplication · [联调配置](local-infrastructure.md#收货地址和购物车联调) | 18088 |

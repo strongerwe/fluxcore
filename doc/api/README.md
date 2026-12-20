@@ -33,7 +33,7 @@
 | 当前身份 | GET /api/admin/me | GET /api/mall/me | 后台返回员工权限；商城不能返回员工角色、后台菜单或内部状态 |
 | 后台员工 | GET /api/admin/staff | 无对应接口 | 员工与消费者分开管理，商城没有 staff 资源 |
 | 商品 | PUT /api/admin/products/{id} | GET /api/mall/products/{id} | 后台校验维护权限；商城仅展示可见商品及公开字段 |
-| 订单详情 | GET /api/admin/orders/{id} | GET /api/mall/orders/{id} | 后台要求订单查询权限和数据范围；商城按订单 ID 与本人 ID 联合查询 |
+| 订单详情 | GET /api/admin/orders/{orderNo} | GET /api/mall/orders/{orderNo} | 后台要求订单查询权限和数据范围；商城按订单 ID 与本人 ID 联合查询 |
 | 下单 | 无默认代客下单能力 | POST /api/mall/orders | 消费者 ID 来自令牌，成交价由服务端重新核定 |
 
 **以订单为例**　Mall 请求订单 42 时，服务端从已校验的主体得到消费者 ID 7，在查询和计数时都带上归属条件。订单属于他人或不存在时统一返回 404。Admin 查询同一订单必须另有订单权限，不能用人员管理的 ADMIN 角色直接获得所有订单。若将来需要代客下单，应额外设计授权、原因和审计。
@@ -72,7 +72,7 @@
 | 从浏览器访问内部认证或内省接口 | 网关无对应路由；服务端拒绝非服务凭据 |
 | 只修改 Admin 响应字段 | Mall 契约快照及用例无需改变，反向同理 |
 
-真实令牌双向互拒已在网关与直连 User 验证。订单、地址等业务的资源隔离仍需随各自功能验收。
+真实令牌双向互拒已在网关与直连 User 验证。订单和地址已在隔离环境验证跨买家访问拒绝。
 
 ### 库存 v1
 
@@ -81,3 +81,9 @@
 ### 商城本人资源
 
 [收货地址](../../openspec/changes/add-mall-addresses/mall.openapi.yaml)由 User 管理，[购物车](../../openspec/changes/introduce-cart/mall.openapi.yaml)由 Cart 管理。只从已校验的消费者身份确定归属。写入携带集合版本，冲突或网络结果不明时重新查询，由用户核对后决定下一步。员工端无代操作入口。
+
+### 订单确认与核对
+
+[Mall 订单接口](../../openspec/changes/add-order-checkout/mall.openapi.yaml)按本人试算、提交、核对提交结果、分页和查询详情。提交仅接受 previewId。202 代表已受理，待预占成功后再显示待支付。响应不明先按本人确认号查结果。另一个确认号命中已下单的购物车版本时，409 CART_ALREADY_ORDERED 携带本人 relatedOrderNo。
+
+[Admin 订单接口](../../openspec/changes/add-order-checkout/admin.openapi.yaml)仅允许具备 order:read 的在职员工按完整订单号查询。订单号为 FC 后接 32 位大写十六进制字符。后台不返回收件字段。

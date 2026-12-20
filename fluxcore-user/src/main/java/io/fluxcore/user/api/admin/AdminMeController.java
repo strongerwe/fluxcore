@@ -23,10 +23,15 @@ import org.springframework.web.bind.annotation.RestController;
 @Profile("staff-local")
 @RestController
 final class AdminMeController {
+    private final java.util.List<String> orderReaders;
     private final boolean products;
     private final boolean inventory;
 
     AdminMeController(org.springframework.core.env.Environment environment) {
+        orderReaders = environment.matchesProfiles("order-local")
+                ? java.util.Arrays.stream(environment.getProperty("fluxcore.order.readers", "").split(","))
+                    .map(String::trim).filter(id -> id.matches("[1-9][0-9]*")).toList()
+                : java.util.List.of();
         inventory = environment.matchesProfiles("inventory-local");
         products = environment.matchesProfiles("product-local");
     }
@@ -34,6 +39,11 @@ final class AdminMeController {
     @GetMapping("/api/admin/me")
     ResponseEntity<ApiResponse<AdminIdentity>> me(@AuthenticationPrincipal AdminIdentity identity,
                                                  @RequestAttribute(TraceId.KEY) String traceId) {
+        if (orderReaders.contains(identity.id())) {
+            var permissions = new java.util.ArrayList<>(identity.permissions());
+            permissions.add("order:read");
+            identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(permissions));
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(products ? identity.withProducts(inventory) : identity, traceId));
     }
 }

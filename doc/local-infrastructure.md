@@ -268,3 +268,43 @@ curl -i http://127.0.0.1:18080/api/admin/products
 4. Mall 的 .env.development.local 打开 VITE_ADDRESS_LOCAL=true、VITE_CART_LOCAL=true 和 VITE_PRODUCT_LOCAL=true，重启开发服务器。地址可独立启用。检查未登录不能读私有接口、登录后刷新能恢复数据。回退按相反顺序关闭入口和对应 profile，停用 Cart，保留表及版本。
 
 浏览器回归可执行 `node scripts/check-mall-members.cjs`。只在隔离库运行，需 Node 可加载 Playwright、本机 Chrome、首个可选商品在售、空地址簿和空车测试账号。设置 FLUXCORE_DAY3_TEST=isolated、FLUXCORE_TEST_BUYER（day3_b 后接八位小写十六进制）和 FLUXCORE_TEST_PASSWORD_FILE（私有文件路径）。脚本会在该账号创建、修改并移除测试数据。
+
+## 订单确认与下单联调
+
+从[商城首页](http://127.0.0.1:5173/)登录，个人中心先添加合成收货地址。全部商品 → 选择有库存的规格 → 立即购买，或购物袋 → 勾选 → 去结算。核对收件人和金额后提交。在昵称 → 我的订单中查看结果。报价有效期 5 分钟，创建超时 60 秒，待支付 15 分钟后自动发起释放。支付和主动取消未接入。原购物车行保留，同版本再次结算会指向原单。
+
+### 首次安装
+
+本机已完成。其他环境先完成上节，再使用迁移身份检查同名对象。新建 utf8mb4 的 fluxcore_order，执行 [Order V1](../fluxcore-order/src/main/resources/db/migration/V1__order_checkout.sql)。已有库存 V1 的 fluxcore_inventory 执行 [Inventory V2](../fluxcore-inventory/src/main/resources/db/migration/V2__inventory_delivery.sql)。不回填历史消息。不要重复运行建表语句。
+
+- Order 独立运行账号对订单头、收件、发件和预览表授 SELECT、INSERT、UPDATE，对明细只授 SELECT、INSERT，DELETE 只授预览表。将 spring.datasource.username、spring.datasource.password 写入 .fluxcore/order-private.properties。库存账号增加 inventory_delivery 的 SELECT、INSERT、UPDATE 和 inventory_outbox 的 SELECT、UPDATE(status)。
+- 在忽略的根 .env 分别配置 MQ_ORDER_SECRET 和 MQ_INVENTORY_SECRET，两份独立随机十六进制值。订单和库存各自的私有 properties 中配置 fluxcore.mq.key、fluxcore.mq.secret。账号分别为 fluxcore_order_mq、fluxcore_inventory_mq，与对应密钥配对。文件权限 600，禁止提交、粘贴凭据或输出展开后的 Compose。
+- 先确认 Broker 数据卷和维护窗口。以下启动命令在 ACL 配置变化时会重建 Broker 并短暂中断消息。初次创建两个专用主题前排查重名。保持命令和结果的发布与消费授权相反，禁止用管理账号启动应用。
+
+```sh
+docker compose config -q
+docker compose up -d --no-deps broker
+docker compose exec -T broker sh mqadmin clusterList -n namesrv:9876
+docker compose exec -T broker sh mqadmin updateTopic -b 127.0.0.1:10911 -n namesrv:9876 -t fc_order_stock_cmd_v1 -r 2 -w 2
+docker compose exec -T broker sh mqadmin updateTopic -b 127.0.0.1:10911 -n namesrv:9876 -t fc_inventory_order_result_v1 -r 2 -w 2
+docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876
+```
+
+### 启动与授权
+
+在根目录使用 JDK 25 执行 `mvn -pl fluxcore-order,fluxcore-inventory -am package`。在 IDEA 运行两个 JAR 配置，日志见 Run。更改 Java 后先重新打包。每个服务只能运行一个实例。当前机器 Maven 打包已包含 RocketMQ 的日志依赖，IDEA 普通 Application 类路径曾缺少该依赖。
+
+| 服务 | 配置 | 附加设置 |
+| --- | --- | --- |
+| Inventory 18084 | FluxCore Inventory JAR | inventory-local,order-local。FLUXCORE_INVENTORY_SETTINGS 指向 .fluxcore/inventory-private.properties 绝对路径 |
+| Order 18085 | FluxCore Order JAR | order-local。FLUXCORE_ORDER_SETTINGS 指向 .fluxcore/order-private.properties 绝对路径 |
+| User、Gateway | 原 Application 配置 | 保留商城、购物车、商品、库存、地址相关 profile，追加 order-local |
+| Mall、Admin | 原前端配置 | 各自 .env.development.local 增加 VITE_ORDER_LOCAL=true，重启 Vite |
+
+**交易中心默认隐藏**。经授权后在 User 的 FLUXCORE_ORDER_READERS 中按逗号列出获准的员工数字 ID。重启 User 并刷新 Admin 身份。工作台 → 订单查询，或顶部交易中心 → 订单查询，手机用后台导航抽屉。撤权时移除对应 ID 并重启 User。保留其他授权配置，不能以角色替代名单。
+
+### 排障与回退
+
+按订单号只读核对 trade_order、order_outbox、order_inbox，再在库存侧核对 reservation、inventory_outbox 和 inventory_delivery。关注 WAIT_GAP、DEAD、CLOSING 停留时间与消费积压。只对登记的新消息按原 ID 重放，禁止批量发送旧 PENDING。先关闭两端入口并在入口层暂停新增预览与提交，保留查询、消费、超时任务和释放。确认无在途订单和异常预占后，移除新增 profile，保留数据库和主题。
+
+[浏览器回归](../scripts/check-order-checkout.cjs)会真实下单，只能使用隔离库、专用 Broker 和合成账号。需 Node 能加载 Playwright、Chrome，FLUXCORE_ORDER_TEST=isolated，FLUXCORE_TEST_BUYER 为 day3_b 后接八位小写十六进制，FLUXCORE_TEST_PASSWORD_FILE 和 FLUXCORE_TEST_ADMIN_PASSWORD_FILE 指向各自私有口令文件。预置默认收件人“核对测试”、可售首款、已授权 local_admin，运行 `node scripts/check-order-checkout.cjs`。不得连接日常库执行。

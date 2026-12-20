@@ -28,7 +28,7 @@ public abstract class PrivateEndpoint {
     protected PrivateEndpoint(ObjectMapper json) { this.json = json; }
 
     public static final class Problem extends RuntimeException {
-        final int status;
+        public final int status;
         public Problem(int status, String code) {
             super(code);
             this.status = status;

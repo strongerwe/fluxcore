@@ -38,6 +38,8 @@ services:
     environment:
       JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=512m"
       MQ_SECRET: ${LOCAL_PASSWORD:?}
+      MQ_ORDER_SECRET: ${MQ_ORDER_SECRET:-}
+      MQ_INVENTORY_SECRET: ${MQ_INVENTORY_SECRET:-}
     ports:
       - "127.0.0.1:10909:10909"
       - "127.0.0.1:10911:10911"
@@ -55,6 +57,36 @@ services:
             defaultTopicPerm: PUB|SUB
             defaultGroupPerm: PUB|SUB
         ACL
+        if [ -n "$$MQ_ORDER_SECRET" ]; then
+          cat >> ../conf/plain_acl.yml <<ACL
+          - accessKey: fluxcore_order_mq
+            secretKey: "$$MQ_ORDER_SECRET"
+            admin: false
+            defaultTopicPerm: DENY
+            defaultGroupPerm: DENY
+            topicPerms:
+              - fc_order_stock_cmd_v1=PUB
+              - fc_inventory_order_result_v1=SUB
+              - "%RETRY%fc_order_stock_v1=PUB|SUB"
+            groupPerms:
+              - fc_order_stock_v1=PUB|SUB
+        ACL
+        fi
+        if [ -n "$$MQ_INVENTORY_SECRET" ]; then
+          cat >> ../conf/plain_acl.yml <<ACL
+          - accessKey: fluxcore_inventory_mq
+            secretKey: "$$MQ_INVENTORY_SECRET"
+            admin: false
+            defaultTopicPerm: DENY
+            defaultGroupPerm: DENY
+            topicPerms:
+              - fc_inventory_order_result_v1=PUB
+              - fc_order_stock_cmd_v1=SUB
+              - "%RETRY%fc_inventory_order_v1=PUB|SUB"
+            groupPerms:
+              - fc_inventory_order_v1=PUB|SUB
+        ACL
+        fi
         printf 'accessKey: fluxcore\nsecretKey: "%s"\n' "$$MQ_SECRET" > ../conf/tools.yml
         printf 'brokerIP1=127.0.0.1\nbrokerName=fluxcore-broker\nbrokerId=0\naclEnable=true\nnamesrvAddr=namesrv:9876\n' > ../conf/fluxcore.conf
         exec sh mqbroker -c "$$ROCKETMQ_HOME/conf/fluxcore.conf"

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { ordersEnabled } from "./routes";
+import { selection } from "../orders/model";
+import { useRouter } from "vue-router";
 import { computed, ref } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import ConfirmAction from "./ConfirmAction.vue";
@@ -52,6 +55,23 @@ async function remove(row: Line) {
     (await write("cart/items/" + row.skuId, "DELETE"))
   )
     refresh.value?.focus();
+}
+const router = useRouter();
+const unavailable = computed(() =>
+  data.value?.items.some((row) => row.selected && row.state !== "ACTIVE"),
+);
+function checkout() {
+  if (
+    !data.value ||
+    !count.value ||
+    unavailable.value ||
+    busy.value ||
+    edit.value ||
+    stale.value
+  )
+    return;
+  selection.value = { source: "CART", cartVersion: data.value.version };
+  void router.push("/checkout");
 }
 async function reload() {
   if (await discard()) await load();
@@ -145,6 +165,16 @@ async function reload() {
         <p>价格和库存以下单时为准</p>
       </div>
       <RouterLink to="/products">继续选购 →</RouterLink>
+      <template v-if="ordersEnabled"
+        ><p v-if="unavailable">请移除失效的已选商品或刷新重查</p>
+        <button
+          class="primary"
+          :disabled="busy || !!edit || stale || !count || unavailable"
+          @click="checkout"
+        >
+          去结算
+        </button></template
+      >
     </div>
     <ConfirmAction ref="confirm" />
   </section>

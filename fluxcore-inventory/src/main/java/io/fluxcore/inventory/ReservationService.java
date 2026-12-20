@@ -43,6 +43,11 @@ class ReservationService {
 
     @Transactional
     public Outcome execute(Command c, String trace) {
+        return execute(c,trace,false);
+    }
+
+    @Transactional
+    public Outcome execute(Command c,String trace,boolean publish) {
         var db = ledger.db;
         String id = c.id.toString();
         byte[] hash = ledger.hash(c);
@@ -66,13 +71,13 @@ class ReservationService {
                 """, c.order);
         Header header = db.queryForObject("SELECT state,version,lines_hash FROM reservation WHERE order_id=? FOR UPDATE",
                 (r,n) -> new Header(r.getString(1),r.getLong(2),r.getBytes(3)), c.order);
-        Outcome result = transition(c,header,trace);
+        Outcome result = transition(c,header,trace,publish);
         one(db.update("UPDATE command_receipt SET result=? WHERE command_id=? AND result IS NULL",
                 ledger.encode(result),id));
         return result;
     }
 
-    private Outcome transition(Command c, Header h, String trace) {
+    private Outcome transition(Command c, Header h, String trace,boolean publish) {
         boolean fresh = h.state.equals("NEW");
         if (fresh && c.action == Action.CONFIRM) throw new StockProblem(409,"RESERVATION_NOT_READY");
         if (!fresh && c.action == Action.RESERVE && Arrays.equals(h.hash,ledger.hash(c.lines)))
@@ -119,8 +124,9 @@ class ReservationService {
                 UPDATE reservation SET state=?,version=version+1,updated_at=UTC_TIMESTAMP(6),lines_hash=?,reason=?
                 WHERE order_id=? AND state=? AND version=?
                 """,next,lines.isEmpty()?null:ledger.hash(lines),reason,c.order,h.state,h.version));
-        ledger.event("ORDER",c.order,h.version+1,"Inventory"+next.charAt(0)+next.substring(1).toLowerCase(Locale.ROOT),
+        String eventId=ledger.event("ORDER",c.order,h.version+1,"Inventory"+next.charAt(0)+next.substring(1).toLowerCase(Locale.ROOT),
                 trace,Map.of("commandId",c.id,"orderId",c.order,"state",next,"reason",reason,"lines",lines));
+        if(publish) one(db.update("INSERT INTO inventory_delivery(event_id,due_at) VALUES(?,UTC_TIMESTAMP(6))",eventId));
         return new Outcome(next,next);
     }
 

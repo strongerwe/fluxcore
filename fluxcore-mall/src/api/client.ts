@@ -19,6 +19,7 @@ export class RequestFailure extends Error {
     readonly traceId?: string,
     readonly retryAfter?: number,
     readonly code?: string,
+    readonly relatedOrderNo?: string,
   ) {
     super(kind);
   }
@@ -47,6 +48,7 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
       });
       return {
         data: response.data,
+        serverDate: response.headers["date"] as string | undefined,
         traceId: response.headers["x-trace-id"] as string | undefined,
       };
     } catch (error) {
@@ -80,6 +82,7 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
           : undefined,
         Number(error.response?.headers["retry-after"]) || undefined,
         error.response?.data?.code,
+        error.response?.data?.relatedOrderNo,
       );
     }
   };

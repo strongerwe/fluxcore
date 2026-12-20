@@ -19,7 +19,7 @@ import {
 } from "./products";
 import "./shop.scss";
 import AddCart from "../member/AddCart.vue";
-import { cartEnabled } from "../member/routes";
+import { cartEnabled, ordersEnabled } from "../member/routes";
 
 const api = publicProducts(),
   route = useRoute(),
@@ -303,7 +303,8 @@ onUnmounted(() => {
           <small v-else>库存以提交订单时为准</small>
         </div>
         <AddCart
-          v-if="cartEnabled"
+          v-if="cartEnabled || ordersEnabled"
+          :available="stock === '有货'"
           :key="selected.id"
           :product-id="detail.id"
           :sku-id="selected.id"

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { addressesEnabled, cartEnabled } from "../member/routes";
+import CheckoutView from "../orders/CheckoutView.vue";
+import OrdersView from "../orders/OrdersView.vue";
+import { addressesEnabled, cartEnabled, ordersEnabled } from "../member/routes";
 import AddressBook from "../member/AddressBook.vue";
 import CartView from "../member/CartView.vue";
 import "../member/member.scss";
@@ -142,6 +144,13 @@ function show(name: string) {
         <p>登录名 {{ session.profile.login }}</p>
         <p>会员编号 {{ session.profile.id }}</p>
         <RouterLink
+          v-if="ordersEnabled"
+          class="address-entry"
+          to="/orders"
+          @click="account = false"
+          >我的订单<ArrowRight
+        /></RouterLink>
+        <RouterLink
           v-if="addressesEnabled"
           class="address-entry"
           to="/account/addresses"
@@ -176,7 +185,17 @@ function show(name: string) {
       </template>
     </ElDialog>
     <section v-if="route.meta.member && !session.profile" class="member-page">
-      <h1>{{ route.path === "/cart" ? "购物车" : "收货地址" }}</h1>
+      <h1>
+        {{
+          route.path === "/cart"
+            ? "购物车"
+            : route.path === "/checkout"
+              ? "确认订单"
+              : route.path.startsWith("/orders")
+                ? "我的订单"
+                : "收货地址"
+        }}
+      </h1>
       <p v-if="session.busy">正在验证身份…</p>
       <button
         v-else-if="!session.active"
@@ -186,6 +205,14 @@ function show(name: string) {
         登录后查看
       </button>
     </section>
+    <CheckoutView
+      v-else-if="route.path === '/checkout'"
+      :key="session.profile?.id"
+    />
+    <OrdersView
+      v-else-if="route.path.startsWith('/orders')"
+      :key="route.path + session.profile?.id"
+    />
     <AddressBook
       v-else-if="route.path === '/account/addresses'"
       :key="session.profile?.id"

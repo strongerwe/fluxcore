@@ -1,3 +1,4 @@
+import { ordersEnabled } from "../orders/model";
 import { inventoryPermission } from "../inventory/model";
 import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
@@ -53,6 +54,34 @@ export const useSession = defineStore("admin", () => {
       profile.value?.permissions.includes("product:" + action),
     );
   const canCatalog = computed(() => canProduct("read"));
+  const canOrders = computed(
+    () =>
+      ordersEnabled &&
+      !message.value &&
+      !!profile.value?.permissions.includes("order:read"),
+  );
+  async function order<T>(no: string): Promise<T> {
+    if (!canOrders.value || !token || !/^FC[A-F0-9]{32}$/.test(no))
+      throw new RequestFailure("path");
+    const epoch = generation;
+    try {
+      const res = await request<{ code: string; data: T }>("orders/" + no);
+      if (
+        epoch !== generation ||
+        !canOrders.value ||
+        res.data.code !== "OK" ||
+        !res.data.data
+      )
+        throw new RequestFailure("http", res.traceId);
+      return res.data.data;
+    } catch (e) {
+      if (epoch === generation && e instanceof RequestFailure) {
+        if (e.kind === "login") reset("登录已失效，请重新登录");
+        if (e.kind === "forbidden") await refresh();
+      }
+      throw e;
+    }
+  }
   const canInventory = computed(
     () =>
       canCatalog.value &&
@@ -307,6 +336,8 @@ export const useSession = defineStore("admin", () => {
     staff: { request: staffRequest },
     catalog: { request: catalogRequest },
     canCatalog,
+    canOrders,
+    order,
     canInventory,
     canEdit,
     canPublish,

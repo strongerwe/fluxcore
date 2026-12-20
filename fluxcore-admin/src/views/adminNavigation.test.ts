@@ -41,3 +41,15 @@ it("四个入口与商品子页归属唯一，工作台不选中业务", () => {
     ),
   ).toBeUndefined();
 });
+it("仅订单权限也能从独立交易中心到达查询页", () => {
+  const groups = visibleCenters({
+    canRead: false,
+    canCatalog: false,
+    canInventory: false,
+    canOrders: true,
+  });
+  expect(groups.map((g) => g.label)).toEqual(["交易中心"]);
+  expect(currentNavigation(groups, "/trade/orders")?.link.label).toBe(
+    "订单查询",
+  );
+});

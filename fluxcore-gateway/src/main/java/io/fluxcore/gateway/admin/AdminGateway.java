@@ -11,6 +11,7 @@ import io.fluxcore.common.TraceId;
 import io.fluxcore.security.AdminFailure;
 import io.fluxcore.security.CatalogRoute;
 import io.fluxcore.security.InventoryRoute;
+import io.fluxcore.security.OrderRoute;
 import io.fluxcore.security.AdminTokens;
 import io.fluxcore.security.MallRoute;
 import org.springframework.cloud.gateway.route.RouteLocator;
@@ -152,6 +153,28 @@ class AdminGateway {
     }
 
     @Bean
+    @Profile("order-local & mall-local")
+    RouteLocator orderRoutes(RouteLocatorBuilder builder) {
+        return builder.routes().route("order", r -> r.predicate(exchange -> {
+            var request = exchange.getRequest();
+            var route = OrderRoute.match(request.getURI().getRawPath());
+            return route != null && route.methods.contains(request.getMethod().name());
+        }).filters(f -> f.removeResponseHeader("Set-Cookie")).uri("http://127.0.0.1:18085")).build();
+    }
+
+    @Bean
+    @Profile("order-local & mall-local")
+    WebFilter orderAccess(AdminTokens staff,
+            @org.springframework.beans.factory.annotation.Qualifier("mallVerifier") AdminTokens customers,
+            ObjectMapper json) {
+        return (exchange, chain) -> {
+            var route = OrderRoute.match(exchange.getRequest().getURI().getRawPath());
+            if (route == null) return chain.filter(exchange);
+            return access(route.mall() ? customers : staff, json, route.mall(), route.methods).filter(exchange, chain);
+        };
+    }
+
+    @Bean
     @Profile("mall-local & address-local")
     RouteLocator addresses(RouteLocatorBuilder builder) {
         return privateRoutes(builder, false);
@@ -222,6 +245,7 @@ class AdminGateway {
             });
             // 公钥缓存未命中时需访问 Auth，避免在 Netty 事件循环执行阻塞操作。
             boolean anonymous = registered != null && mall && headers.isEmpty()
+                    && OrderRoute.match(request.getURI().getRawPath()) == null
                     && MallRoute.match(request.getURI().getRawPath()) == null;
             return Mono.fromCallable(() -> anonymous ? "" : verify(headers, verifier, trace, domain))
                     .subscribeOn(Schedulers.boundedElastic())

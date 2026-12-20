@@ -71,10 +71,11 @@ class Ledger {
         return db.queryForObject("SELECT LAST_INSERT_ID()", String.class);
     }
 
-    void event(String type, String key, long version, String name, String trace, Object data) {
+    String event(String type, String key, long version, String name, String trace, Object data) {
         var envelope = new EventEnvelope<>(UUID.randomUUID().toString(), name, key, version, Instant.now(), trace, 1, data);
         one(db.update("""
                 INSERT INTO inventory_outbox VALUES(?,?,?,?,?,?,'PENDING',UTC_TIMESTAMP(6))
                 """, envelope.eventId(), type, key, version, name, encode(envelope)));
+        return envelope.eventId();
     }
 }

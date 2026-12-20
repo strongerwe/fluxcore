@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { selection } from "../orders/model";
 import { ref, computed } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import ConfirmAction from "./ConfirmAction.vue";
@@ -123,6 +124,7 @@ async function save() {
   <section class="member-page">
     <div class="member-title">
       <h1>收货地址</h1>
+      <RouterLink v-if="selection" to="/checkout">返回确认订单 →</RouterLink>
       <button
         class="primary"
         ref="add"

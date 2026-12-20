@@ -1,3 +1,4 @@
+import { ordersEnabled } from "../orders/model";
 import { createRouter, type RouterHistory } from "vue-router";
 import HomeView from "../views/HomeView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
@@ -17,14 +18,19 @@ export function makeRouter(
     history,
     routes: [
       ...(staff
-        ? ["/", "/login", "/auth/callback", "/signed-out", "/system/staff"].map(
-            (path) => ({
-              path,
-              component: StaffView,
-              strict: true,
-              sensitive: true,
-            }),
-          )
+        ? [
+            ...(ordersEnabled ? ["/trade/orders"] : []),
+            "/",
+            "/login",
+            "/auth/callback",
+            "/signed-out",
+            "/system/staff",
+          ].map((path) => ({
+            path,
+            component: StaffView,
+            strict: true,
+            sensitive: true,
+          }))
         : [{ path: "/", name: "home", component: HomeView }]),
       ...(staff && products
         ? [
