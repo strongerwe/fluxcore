@@ -1,6 +1,6 @@
 # 订单确认与下单 v1 · 2026-12-20 实施评审
 
-分支 0.0.1-SNAPSHOT。开发验证完成，待用户验收。范围见[确认记录](design-confirmation.md)，启动和回滚见[联调说明](../../../doc/local-infrastructure.md#订单确认与下单联调)。
+分支 0.0.1-SNAPSHOT。开发验证完成，用户于 2026-12-20 明确确认订单确认与下单 v1 验收通过。范围见[确认记录](design-confirmation.md)，启动和回滚见[联调说明](../../../../doc/local-infrastructure.md#订单确认与下单联调)。
 
 ## 可复核结果
 
