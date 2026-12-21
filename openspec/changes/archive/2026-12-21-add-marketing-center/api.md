@@ -1,6 +1,6 @@
 # 接口速查 · v1
 
-两份 OpenAPI 以[已归档的订单契约](../archive/2026-12-21-complete-order-flow/design.md)为基础，包含受影响的订单读写及原支付路径，未重定义登录、人员、商品、购物车及地址接口。路径均经 Gateway 18080，新增营销操作转发到 18087，订单仍走 18085。Admin 与 Mall 分端 DTO、错误及测试。HTTP 状态和业务 code 同时处理，响应外壳 code、message、traceId、data。UTC 使用 ISO 8601，金额为人民币分，UI 按北京时间显示完整日期，订单和权益状态均以服务端为准。
+两份 OpenAPI 以[已归档的订单契约](../2026-12-21-complete-order-flow/design.md)为基础，包含受影响的订单读写及原支付路径，未重定义登录、人员、商品、购物车及地址接口。路径均经 Gateway 18080，新增营销操作转发到 18087，订单仍走 18085。Admin 与 Mall 分端 DTO、错误及测试。HTTP 状态和业务 code 同时处理，响应外壳 code、message、traceId、data。UTC 使用 ISO 8601，金额为人民币分，UI 按北京时间显示完整日期，订单和权益状态均以服务端为准。
 
 ## [Admin](admin.openapi.yaml) · /api/admin/marketing
 

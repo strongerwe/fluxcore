@@ -6,7 +6,7 @@
 
 ## 需求与现状
 
-依据 [路线图第 4 周](../../../ROADMAP.md)、[架构](../../../ARCHITECTURE.md)、[双端规范](../../../doc/api/README.md) 和 [交易验证](../archive/2026-12-21-verify-trade-reliability/review.md)。P1 只验证低并发正确性。当前 [Marketing](../../../fluxcore-marketing/src/main/resources/application.yaml) 仅有启动配置。[后台](../../../fluxcore-admin/src/views/adminNavigation.ts) 已有管理、商品、交易三个中心。[OrderStore](../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderStore.java) 的预览有效期 5 分钟，优惠固定为零；[OrderMessages](../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderMessages.java) 依库存回执推进，支付窗口 15 分钟。需要增加权益裁决。
+依据 [路线图第 4 周](../../../../ROADMAP.md)、[架构](../../../../ARCHITECTURE.md)、[双端规范](../../../../doc/api/README.md) 和 [交易验证](../2026-12-21-verify-trade-reliability/review.md)。P1 只验证低并发正确性。当前 [Marketing](../../../../fluxcore-marketing/src/main/resources/application.yaml) 仅有启动配置。[后台](../../../../fluxcore-admin/src/views/adminNavigation.ts) 已有管理、商品、交易三个中心。[OrderStore](../../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderStore.java) 的预览有效期 5 分钟，优惠固定为零；[OrderMessages](../../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderMessages.java) 依库存回执推进，支付窗口 15 分钟。需要增加权益裁决。
 
 ## 方案与取舍
 

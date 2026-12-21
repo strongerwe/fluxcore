@@ -21,7 +21,7 @@
 
 后两条以订单号为 aggregateId，版本是各自来源的业务版本，不沿用库存版本游标。只接受白名单类型、规范 ID 与一致的业务摘要；不得发送收货信息、密码或令牌。每条命令 eventId 即 commandId。消息至少一次，重复同内容返回已有处理证据，同 ID 异内容或错误归属持久隔离并告警。按本地状态、关联原命令和版本处理乱序，不能假设同主题有序。
 
-复用 [ReliableChannel](../../../fluxcore-reliable-message-starter/src/main/java/io/fluxcore/reliable/ReliableChannel.java) 的投递语义，需扩展主题和存储映射，避免新消息被旧发送器抢走。发送和业务处理区分重试：发送上限 6 次，消费首次加 5 次重试，耗尽后分别标 DEAD 或进 DLQ。按活动、单号、事件及 TraceId 定位，核对原始载荷、业务状态与 Inbox，先解除故障，再按原 ID 单条重放并复核。不得把未知结果当失败返还，不提供运营端重放按钮。
+复用 [ReliableChannel](../../../../fluxcore-reliable-message-starter/src/main/java/io/fluxcore/reliable/ReliableChannel.java) 的投递语义，需扩展主题和存储映射，避免新消息被旧发送器抢走。发送和业务处理区分重试：发送上限 6 次，消费首次加 5 次重试，耗尽后分别标 DEAD 或进 DLQ。按活动、单号、事件及 TraceId 定位，核对原始载荷、业务状态与 Inbox，先解除故障，再按原 ID 单条重放并复核。不得把未知结果当失败返还，不提供运营端重放按钮。
 
 ## 订单双回执 · AC-110～114
 

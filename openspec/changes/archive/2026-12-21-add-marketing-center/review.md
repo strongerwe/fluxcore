@@ -1,8 +1,10 @@
 # 营销中心、秒杀与优惠券 · 2026-12-21 开发验证
 
-[设计确认](design-confirmation.md) · [双端页面](frontend-design.md) · [运维与回退](../../../doc/local-infrastructure.md#营销中心与权益交易) · [任务](tasks.md)
+[设计确认](design-confirmation.md) · [双端页面](frontend-design.md) · [运维与回退](../../../../doc/local-infrastructure.md#营销中心与权益交易) · [任务](tasks.md)
 
-已完成开发验证，待用户验收。原评审稿及其 SHA256SUMS 保留在 baseline/v1，原文中的“待确认”描述评审当时状态。未同步主规格、未归档。仅本机模拟支付。
+2026-12-21 用户确认营销中心、秒杀和优惠券均已验收通过。11 项任务全部完成，5 份增量规格已同步并归档。
+
+验收前已按用户要求为本地管理员单独开通营销读写权限，默认授权名单仍为空。原评审稿及其 SHA256SUMS 保留在 baseline/v1，原文中的“待确认”描述评审当时状态。仅本机模拟支付。
 
 ## 活动与权限
 
@@ -12,7 +14,7 @@
 
 ## 领取与恢复
 
-[ClaimFlowTest](../../../fluxcore-marketing/src/test/java/io/fluxcore/marketing/ClaimFlowTest.java) 使用隔离 MySQL、Redis 7.4、RocketMQ 5.3.2。固定 100 份，1000 个不同买家同时调用服务层，各自使用独立测试 IP 标识，另对已受理买家重复 100 次。SQL 复核唯一领取和权益。以下为最终一次 Maven 执行，P95 测量领取调用，不包含浏览器、令牌校验与发放等待。
+[ClaimFlowTest](../../../../fluxcore-marketing/src/test/java/io/fluxcore/marketing/ClaimFlowTest.java) 使用隔离 MySQL、Redis 7.4、RocketMQ 5.3.2。固定 100 份，1000 个不同买家同时调用服务层，各自使用独立测试 IP 标识，另对已受理买家重复 100 次。SQL 复核唯一领取和权益。以下为最终一次 Maven 执行，P95 测量领取调用，不包含浏览器、令牌校验与发放等待。
 
 | AC-106～109 | 202 | 409 已满 | 503 待确认 | P95 | 发放 / 剩余 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -25,13 +27,13 @@
 
 ## 订单、支付与补偿
 
-- AC-110～114。[订单事务测试](../../../fluxcore-order/src/test/java/io/fluxcore/order/OrderTransactionTest.java) 覆盖两个回执先后顺序、重复消费、零元、门槛上下界、取消、关闭后到账和库存乱序。营销测试覆盖释放先到、跨单争用、重复释放与核销。营销库对已锁定后过期的权益仍按同一订单核销。
+- AC-110～114。[订单事务测试](../../../../fluxcore-order/src/test/java/io/fluxcore/order/OrderTransactionTest.java) 覆盖两个回执先后顺序、重复消费、零元、门槛上下界、取消、关闭后到账和库存乱序。营销测试覆盖释放先到、跨单争用、重复释放与核销。营销库对已锁定后过期的权益仍按同一订单核销。
 - 双端经 18080 联调。单件 22900 → 15900 分的两笔秒杀单均 PAID / CONFIRMED / REDEEMED。两件 45800 → 42800 分，一笔取消后 CLOSED / RELEASED / RELEASED 且原券可用。另用同一张券的两个预览并发提交，一笔锁定、另一笔 CLOSED / RELEASED / REJECTED。将胜出单的券模拟为过期，付款后仍核销一次。后台快照仅见活动 ID，本人详情仅见权益 ID。
 - 临时样本库另建 1 万活动、10 万领取和 10 万订单。EXPLAIN ANALYZE 的后台、商城、按 SKU 列表分别走 ix_admin、ix_list、ix_sku，读取首批 20 行。本人唯一键查到 1 行，最早排队走 ix_queue，待核销范围走 ix_benefit_pending（无命中）。仅验证这些查询形状，未据此估计真实容量。首次样本库合放两个域时冲突表重名，仅在样本库改名后重跑。实际服务始终独立分库。
 
 ## 页面与工程
 
-- AC-001～005、103、109～114。Chrome 从真实入口点击。扩展 [后台导航脚本](../../../scripts/check-admin-navigation.cjs)，隔离环境用 FLUXCORE_MARKETING_UI=enabled 运行。工作台、顶部、折叠侧栏、手机抽屉，1440、961、960、375 宽度验证，另测只剩人员和空权限。发现加载期间快速返回被误拦，改为写入或脏表单才拦截后通过。
+- AC-001～005、103、109～114。Chrome 从真实入口点击。扩展 [后台导航脚本](../../../../scripts/check-admin-navigation.cjs)，隔离环境用 FLUXCORE_MARKETING_UI=enabled 运行。工作台、顶部、折叠侧栏、手机抽屉，1440、961、960、375 宽度验证，另测只剩人员和空权限。发现加载期间快速返回被误拦，改为写入或脏表单才拦截后通过。
 - Mall 从 Banner 下入口登录，回到同一活动，再手动领取。首次发现登录后误回首页，已复用 targetPath 并增加回归。我的权益、商品规格活动、选券重算、秒杀确认和支付核销均通过。两端在 360、375、768、1440 宽度检查页面横向溢出。覆盖 BUG-001～005 的金额转换、站内放弃弹窗、焦点、真实入口和旧状态文案。未做真机软键盘、所有浏览器组合和长时间断网测试。
 - Node 24.22.3、pnpm 11.25.0，分别执行 typecheck、lint、format:check、test:unit、build。Admin 59、Mall 43 项单测通过。后续补充后台商品原价信息、翻页及进度状态刷新后重跑 Admin 质量检查。JDK 25 执行 java scripts/CheckJavaBraces.java 检查 143 文件无违规。mvn -o verify 启用订单和营销隔离测试，97 项中 62 通过，35 项因其他域独立环境未启用而跳过。python3 scripts/check-services.py 关闭业务开关验证九服务及端口冲突。OpenSpec 严格检查 15 项通过。
 - 日常订单库私有备份在临时库试恢复后升级。实际 V3 保留原 1 笔 CLOSED / NONE，旧详情读取成功。Redis 及 Broker 核对原卷，新增三个主题。日常 Redis 受限账号无 INFO 权限，健康探针改用 PING。IDEA 恢复日常 7 库，9 服务健康、两个页面 200。无营销授权的管理员看不到营销中心。尚未做真实终端并发、完整死信耗尽、精确到微秒的时间边界与长期稳定性验证。

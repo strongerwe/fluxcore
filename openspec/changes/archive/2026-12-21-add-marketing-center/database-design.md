@@ -16,7 +16,7 @@ Marketing 独占新库 fluxcore_marketing，Order 独占 fluxcore_order，仅靠
 | benefit_binding | order_no PK，benefit_id UUID，customer_id BIGINT，hold_command_id UUID 唯一，state VARCHAR(12) HELD/REJECTED/RELEASED/REDEEMED，reason VARCHAR(40)?，hold_digest CHAR(64)?，version BIGINT，created_at、updated_at。提前释放先建 RELEASED 行，允许同一权益多个历史订单，不允许同时持有 |
 | marketing_outbox | event_id UUID PK，aggregate_id VARCHAR(64)、event_type VARCHAR(40) 联合唯一，envelope JSON，status VARCHAR(12) 默认 PENDING，attempts INT 默认 0，lease_id UUID?，due_at、created_at，last_error VARCHAR(64)?。GrantBenefit 以领取号聚合，结果以订单号聚合 |
 | marketing_inbox、Order 的 order_benefit_inbox | 各库独立，event_id UUID PK，aggregate_id VARCHAR(64)，event_type VARCHAR(40)，command_id UUID，digest CHAR(64)，envelope JSON，received_at。UNIQUE(aggregate_id,event_type)，处理与去重同事务；拒绝或提前释放后迟到的锁请求不产生相反结果 |
-| trade_message_conflict | Marketing 采用 [Order V2](../../../fluxcore-order/src/main/resources/db/migration/V2__payment.sql) 同等冲突结构，增加 aggregate_id VARCHAR(64) 以查领取号；Order 复用现有表。原事件、摘要、原因唯一，不存令牌 |
+| trade_message_conflict | Marketing 采用 [Order V2](../../../../fluxcore-order/src/main/resources/db/migration/V2__payment.sql) 同等冲突结构，增加 aggregate_id VARCHAR(64) 以查领取号；Order 复用现有表。原事件、摘要、原因唯一，不存令牌 |
 
 锁顺序：先活动再领取，或先订单绑定再权益；每条消息仅做一种本地用例。先认领事件 ID，再锁业务行；任何超时整体回滚。发放条件更新与计数同事务。读规则走冻结版本，运营停止不使既有领取失效。
 
@@ -42,4 +42,4 @@ Marketing 独占新库 fluxcore_marketing，Order 独占 fluxcore_order，仅靠
 
 ## 验证证据
 
-实施后保留版本、约束失败样例、执行计划、并发计数、故障前后对账及恢复记录。静态依据为 [Order V1](../../../fluxcore-order/src/main/resources/db/migration/V1__order_checkout.sql)、V2 和 [P1 核对报告](../archive/2026-12-21-verify-trade-reliability/review.md)。未连接或修改日常库。
+实施后保留版本、约束失败样例、执行计划、并发计数、故障前后对账及恢复记录。静态依据为 [Order V1](../../../../fluxcore-order/src/main/resources/db/migration/V1__order_checkout.sql)、V2 和 [P1 核对报告](../2026-12-21-verify-trade-reliability/review.md)。未连接或修改日常库。

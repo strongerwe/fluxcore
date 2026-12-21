@@ -1,6 +1,6 @@
 ## Why
 
-用户要求将 [第 4 周计划](../../../ROADMAP.md) 的营销中心、秒杀和优惠券放在一次前后端评审中。当前 [Marketing](../../../fluxcore-marketing/src/main/resources/application.yaml) 仅有 18087 健康检查，现有订单已支持直购、整车预览、异步预占、取消和模拟支付。需要补齐活动配置、并发领取、结果恢复及用券交易。
+用户要求将 [第 4 周计划](../../../../ROADMAP.md) 的营销中心、秒杀和优惠券放在一次前后端评审中。当前 [Marketing](../../../../fluxcore-marketing/src/main/resources/application.yaml) 仅有 18087 健康检查，现有订单已支持直购、整车预览、异步预占、取消和模拟支付。需要补齐活动配置、并发领取、结果恢复及用券交易。
 
 ## What Changes
 
