@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 final class AdminMeController {
     private final java.util.List<String> orderReaders;
+    private final java.util.Set<String> paymentReaders;
     private final boolean products;
     private final boolean inventory;
 
@@ -32,6 +33,10 @@ final class AdminMeController {
                 ? java.util.Arrays.stream(environment.getProperty("fluxcore.order.readers", "").split(","))
                     .map(String::trim).filter(id -> id.matches("[1-9][0-9]*")).toList()
                 : java.util.List.of();
+        paymentReaders = environment.matchesProfiles("payment-local")
+                ? java.util.Arrays.stream(environment.getProperty("fluxcore.payment.readers", "").split(","))
+                    .map(String::trim).filter(id -> id.matches("[1-9][0-9]*")).collect(java.util.stream.Collectors.toSet())
+                : java.util.Set.of();
         inventory = environment.matchesProfiles("inventory-local");
         products = environment.matchesProfiles("product-local");
     }
@@ -42,6 +47,7 @@ final class AdminMeController {
         if (orderReaders.contains(identity.id())) {
             var permissions = new java.util.ArrayList<>(identity.permissions());
             permissions.add("order:read");
+            if (paymentReaders.contains(identity.id())) permissions.add("payment:read");
             identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(permissions));
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(products ? identity.withProducts(inventory) : identity, traceId));

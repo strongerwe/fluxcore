@@ -187,9 +187,11 @@ class OrderStore {
                     out.put("source", rs.getString("source"));
                     out.put("status", rs.getString("status"));
                     out.put("stockState", rs.getString("stock_state"));
+                    out.put("paymentState", rs.getString("payment_state"));
+                    out.put("stockReview", rs.getBoolean("stock_review"));
                     out.put("closeReason", rs.getString("close_reason"));
                     out.put("amountCent", rs.getLong("amount_cent"));
-                    for (var key : List.of("created", "updated", "reserved", "deadline", "closed")) {
+                    for (var key : List.of("created", "updated", "reserved", "deadline", "closed", "paid")) {
                         var value = rs.getTimestamp(key + "_at");
                         out.put(key + "At", value == null ? null : value.toInstant());
                     }

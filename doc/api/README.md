@@ -87,3 +87,7 @@
 [Mall 订单接口](../../openspec/changes/archive/2026-12-20-add-order-checkout/mall.openapi.yaml)按本人试算、提交、核对提交结果、分页和查询详情。提交仅接受 previewId。202 代表已受理，待预占成功后再显示待支付。响应不明先按本人确认号查结果。另一个确认号命中已下单的购物车版本时，409 CART_ALREADY_ORDERED 携带本人 relatedOrderNo。
 
 [Admin 订单接口](../../openspec/changes/archive/2026-12-20-add-order-checkout/admin.openapi.yaml)仅允许具备 order:read 的在职员工按完整订单号查询。订单号为 FC 后接 32 位大写十六进制字符。后台不返回收件字段。
+
+## 主动取消与模拟支付
+
+[Mall 本人订单操作](../../openspec/changes/complete-order-flow/mall.openapi.yaml)与 [Admin 只读支付核对](../../openspec/changes/complete-order-flow/admin.openapi.yaml)分开授权。支付结果走内部消息，不提供外部到账写入口。

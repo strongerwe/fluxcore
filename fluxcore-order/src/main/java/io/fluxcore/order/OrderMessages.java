@@ -25,10 +25,12 @@ import static io.fluxcore.order.OrderStore.one;
 class OrderMessages {
     private final JdbcTemplate db;
     private final OrderStore store;
+    private final TradeFlow flow;
     private final TransactionTemplate tx;
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(OrderMessages.class);
 
-    OrderMessages(JdbcTemplate db, OrderStore store, TransactionTemplate tx) {
+    OrderMessages(JdbcTemplate db, OrderStore store, TransactionTemplate tx, TradeFlow flow) {
+        this.flow = flow;
         this.db = db;
         this.store = store;
         this.tx = tx;
@@ -55,7 +57,7 @@ class OrderMessages {
         String state = payload.path("state").asText();
         require(UUID.fromString(id).toString().equals(id) && no.matches("FC[A-F0-9]{32}")
                 && no.equals(payload.path("orderId").asText()) && event.path("schemaVersion").asInt() == 1
-                && version >= 1 && version <= 2 && Set.of("RESERVED", "REJECTED", "RELEASED").contains(state)
+                && version >= 1 && version <= 2 && Set.of("RESERVED", "REJECTED", "RELEASED", "CONFIRMED").contains(state)
                 && ("Inventory" + state.charAt(0) + state.substring(1).toLowerCase(Locale.ROOT)).equals(event.path("eventType").asText()));
         tx.executeWithoutResult(t -> {
             lock(no);
@@ -64,15 +66,16 @@ class OrderMessages {
                 require(store.decode(existing.getFirst(), JsonNode.class).equals(event));
                 return;
             }
-            var type = state.equals("RELEASED") ? "ReleaseInventory" : "ReserveInventory";
+            var type = state.equals("CONFIRMED") ? "ConfirmInventory" : state.equals("RELEASED") ? "ReleaseInventory" : "ReserveInventory";
             var command = db.queryForObject("SELECT event_id FROM order_outbox WHERE order_no=? AND event_type=?", String.class, no, type);
             require(command.equals(payload.path("commandId").asText()));
+            if (state.equals("CONFIRMED")) require("OK".equals(payload.path("reason").asText()));
             var lines = payload.path("lines");
             require(lines.isArray());
             if (state.equals("RELEASED") && version == 1)
                 require(lines.isEmpty() && "EARLY_RELEASE".equals(payload.path("reason").asText()));
             else {
-                require(version == (state.equals("RELEASED") ? 2 : 1));
+                require(version == (Set.of("CONFIRMED","RELEASED").contains(state) ? 2 : 1));
                 var expected = db.queryForObject("SELECT envelope FROM order_outbox WHERE order_no=? AND event_type='ReserveInventory'", String.class, no);
                 require(store.decode(expected, JsonNode.class).path("payload").path("lines").equals(lines));
             }
@@ -94,6 +97,15 @@ class OrderMessages {
             expire(no, current);
             current = lock(no);
         }
+        if (result.equals("CONFIRMED")) {
+            require(current.status.equals("PAID"));
+            one(db.update("""
+                    UPDATE trade_order SET stock_state='CONFIRMED',stock_version=2,stock_review=false,
+                      version=version+1,updated_at=UTC_TIMESTAMP(6)
+                    WHERE order_no=? AND version=? AND status='PAID' AND stock_state='RESERVED' AND stock_version=1
+                    """,no,current.version));
+            return;
+        }
         boolean closing = current.status.equals("CLOSING");
         require(closing || current.status.equals("CREATING"));
         boolean reserved = result.equals("RESERVED");
@@ -111,10 +123,14 @@ class OrderMessages {
 
     private void expire(String no, State s) {
         if (!s.expired || !Set.of("CREATING", "PENDING_PAYMENT").contains(s.status)) return;
+        if (s.status.equals("PENDING_PAYMENT")) {
+            flow.expire(no);
+            return;
+        }
         one(db.update("""
                 UPDATE trade_order SET status='CLOSING',deadline_at=NULL,updated_at=UTC_TIMESTAMP(6),
                 version=version+1,close_reason=? WHERE order_no=? AND version=? AND status=? AND deadline_at<=UTC_TIMESTAMP(6)
-                """, s.status.equals("CREATING") ? "CREATE_TIMEOUT" : "PAYMENT_TIMEOUT", no, s.version, s.status));
+                """, "CREATE_TIMEOUT", no, s.version, s.status));
         store.command(no, s.version + 1, UUID.randomUUID().toString(), List.of());
     }
 

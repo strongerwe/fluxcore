@@ -1,0 +1,1130 @@
+---
+openapi: 3.0.3
+info:
+  title: FluxCore mall 订单与模拟支付
+  version: 2.0.0-draft
+  description: mall.access，限本人。完整订单契约，两个新增 POST 仅本地启用。
+servers:
+- url: http://127.0.0.1:18080
+security:
+- MallBearer: []
+paths:
+  "/api/mall/order-previews":
+    post:
+      operationId: previewOrder
+      summary: 按当前本人地址和购买来源试算
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/PreviewInput"
+      responses:
+        '200':
+          description: 成功
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Preview"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/order-previews/{previewId}/result":
+    get:
+      operationId: lookupSubmission
+      summary: 按本人确认号核对结果，404 仅表示暂未找到
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: previewId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 成功
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Receipt"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/orders":
+    post:
+      operationId: placeOrder
+      summary: 按本人确认号提交一次
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/Submit"
+      responses:
+        '200':
+          description: 已受理过，返回原单
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Receipt"
+        '202':
+          description: 首次受理，库存结果待查
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Receipt"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+    get:
+      operationId: listMyOrders
+      summary: 本人订单倒序分页
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: cursor
+        in: query
+        description: 上一页 nextCursor，首屏省略，固定每页 20 条
+        schema:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+      responses:
+        '200':
+          description: 成功
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Page"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/orders/{orderNo}":
+    get:
+      operationId: getMyOrder
+      summary: 本人订单及收货快照
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: orderNo
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+      responses:
+        '200':
+          description: 成功
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Order"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/orders/{orderNo}/cancel":
+    post:
+      operationId: cancelMyOrder
+      summary: 取消待支付订单，已主动取消时重放返回原单
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: orderNo
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+      responses:
+        '200':
+          description: 同动作已受理，返回当前订单详情
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Order"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+        '202':
+          description: 首次受理，后续查询本人订单核实最终状态
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Order"
+        '409':
+          description: ORDER_EXPIRED 到期或 ORDER_STATE_CONFLICT 前置状态不符，刷新详情
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Failure"
+      description: 无请求体和查询参数，携带任何业务字段返回 400。按本人、订单号与动作幂等。响应未知先 GET 原订单。
+  "/api/mall/orders/{orderNo}/simulate-payment":
+    post:
+      operationId: simulateMyPayment
+      summary: 仅模拟，按订单快照金额发起一次，重复调用查询既有结果
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: orderNo
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+      responses:
+        '200':
+          description: 同动作已受理，返回当前订单详情
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Order"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+        '202':
+          description: 首次受理，后续查询本人订单核实最终状态
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Order"
+        '409':
+          description: ORDER_EXPIRED 到期或 ORDER_STATE_CONFLICT 前置状态不符，刷新详情
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Failure"
+      description: 无请求体和查询参数，携带任何业务字段返回 400。按本人、订单号与动作幂等。响应未知先 GET 原订单。
+components:
+  securitySchemes:
+    MallBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Line:
+      type: object
+      additionalProperties: false
+      required:
+      - productId
+      - skuId
+      - quantity
+      - name
+      - specs
+      - unitPriceCent
+      - lineCent
+      properties:
+        productId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+        skuId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+        name:
+          type: string
+        specs:
+          type: object
+          additionalProperties:
+            type: string
+        unitPriceCent:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        lineCent:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1979999998020
+    Order:
+      type: object
+      additionalProperties: false
+      required:
+      - orderNo
+      - status
+      - amountCent
+      - createdAt
+      - source
+      - updatedAt
+      - reservedAt
+      - deadlineAt
+      - closedAt
+      - stockState
+      - closeReason
+      - lines
+      - shipping
+      - paymentState
+      - paidAt
+      - stockReview
+      properties:
+        orderNo:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+        status:
+          type: string
+          enum:
+          - CREATING
+          - PENDING_PAYMENT
+          - CLOSING
+          - CLOSED
+          - PAID
+        amountCent:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1979999998020
+        createdAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum:
+          - CART
+          - DIRECT
+        updatedAt:
+          type: string
+          format: date-time
+        reservedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deadlineAt:
+          type: string
+          format: date-time
+          nullable: true
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        stockState:
+          type: string
+          enum:
+          - UNKNOWN
+          - RESERVED
+          - REJECTED
+          - RELEASED
+          - CONFIRMED
+        closeReason:
+          type: string
+          enum:
+          - USER_CANCELLED
+          - INSUFFICIENT
+          - CREATE_TIMEOUT
+          - PAYMENT_TIMEOUT
+          - 
+          nullable: true
+        lines:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Line"
+          minItems: 1
+          maxItems: 20
+        shipping:
+          "$ref": "#/components/schemas/Shipping"
+        paymentState:
+          type: string
+          enum:
+          - NONE
+          - PROCESSING
+          - SUCCEEDED
+          - CLOSED
+          - REVIEW
+          description: 订单侧当前观察，REVIEW 表示晚到到账待核对
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 已收到的模拟到账时间，UTC
+        stockReview:
+          type: boolean
+          description: 确认超时或冲突需核对，不能视为已扣减
+    Failure:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      - traceId
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          enum:
+          - 
+        traceId:
+          type: string
+        relatedOrderNo:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+    Shipping:
+      type: object
+      additionalProperties: false
+      required:
+      - recipient
+      - phone
+      - province
+      - city
+      - district
+      - detail
+      properties:
+        recipient:
+          type: string
+        phone:
+          type: string
+          pattern: "^1[3-9][0-9]{9}$"
+        province:
+          type: string
+        city:
+          type: string
+        district:
+          type: string
+        detail:
+          type: string
+    PreviewInput:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - source
+        - cartVersion
+        - addressId
+        - addressVersion
+        properties:
+          source:
+            type: string
+            enum:
+            - CART
+          cartVersion:
+            type: string
+            pattern: "^(0|[1-9][0-9]{0,18})$"
+          addressId:
+            type: string
+            pattern: "^[1-9][0-9]{0,18}$"
+          addressVersion:
+            type: string
+            pattern: "^(0|[1-9][0-9]{0,18})$"
+      - type: object
+        additionalProperties: false
+        required:
+        - source
+        - productId
+        - skuId
+        - quantity
+        - addressId
+        - addressVersion
+        properties:
+          source:
+            type: string
+            enum:
+            - DIRECT
+          productId:
+            type: string
+            pattern: "^[1-9][0-9]{0,18}$"
+          skuId:
+            type: string
+            pattern: "^[1-9][0-9]{0,18}$"
+          quantity:
+            type: integer
+            minimum: 1
+            maximum: 99
+          addressId:
+            type: string
+            pattern: "^[1-9][0-9]{0,18}$"
+          addressVersion:
+            type: string
+            pattern: "^(0|[1-9][0-9]{0,18})$"
+    Preview:
+      type: object
+      additionalProperties: false
+      required:
+      - previewId
+      - source
+      - expiresAt
+      - shipping
+      - lines
+      - subtotalCent
+      - freightCent
+      - discountCent
+      - amountCent
+      properties:
+        previewId:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+          - CART
+          - DIRECT
+        expiresAt:
+          type: string
+          format: date-time
+        shipping:
+          "$ref": "#/components/schemas/Shipping"
+        lines:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Line"
+          minItems: 1
+          maxItems: 20
+        subtotalCent:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1979999998020
+        freightCent:
+          type: integer
+          enum:
+          - 0
+        discountCent:
+          type: integer
+          enum:
+          - 0
+        amountCent:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1979999998020
+    Submit:
+      type: object
+      additionalProperties: false
+      required:
+      - previewId
+      properties:
+        previewId:
+          type: string
+          format: uuid
+    Receipt:
+      type: object
+      additionalProperties: false
+      required:
+      - orderNo
+      - status
+      properties:
+        orderNo:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+        status:
+          type: string
+          enum:
+          - CREATING
+          - PENDING_PAYMENT
+          - CLOSING
+          - CLOSED
+          - PAID
+    Summary:
+      type: object
+      additionalProperties: false
+      required:
+      - orderNo
+      - status
+      - amountCent
+      - createdAt
+      - firstItemName
+      - totalQuantity
+      properties:
+        orderNo:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+        status:
+          type: string
+          enum:
+          - CREATING
+          - PENDING_PAYMENT
+          - CLOSING
+          - CLOSED
+          - PAID
+        amountCent:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1979999998020
+        createdAt:
+          type: string
+          format: date-time
+        firstItemName:
+          type: string
+        totalQuantity:
+          type: integer
+          minimum: 1
+          maximum: 1980
+    Page:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Summary"
+          minItems: 0
+          maxItems: 20
+        nextCursor:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+          nullable: true
+  responses:
+    Error400:
+      description: INVALID_ARGUMENT 字段、类型或参数非法
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error401:
+      description: UNAUTHORIZED 身份失效或错端
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error403:
+      description: FORBIDDEN 缺少权限
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error404:
+      description: NOT_FOUND 不存在或不属于本人
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error409:
+      description: >-
+        ADDRESS_CHANGED / CART_CHANGED / ITEM_CHANGED / SOLD_OUT / UNAVAILABLE_SKU / EMPTY_SELECTION / PREVIEW_EXPIRED / CART_ALREADY_ORDERED（仅此码带
+        relatedOrderNo）
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error429:
+      description: RATE_LIMITED 稍后重查
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error503:
+      description: UNAVAILABLE 依赖不可用，写入先核对结果
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"

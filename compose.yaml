@@ -38,6 +38,7 @@ services:
     environment:
       JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=512m"
       MQ_SECRET: ${LOCAL_PASSWORD:?}
+      MQ_PAYMENT_SECRET: ${MQ_PAYMENT_SECRET:-}
       MQ_ORDER_SECRET: ${MQ_ORDER_SECRET:-}
       MQ_INVENTORY_SECRET: ${MQ_INVENTORY_SECRET:-}
     ports:
@@ -66,10 +67,14 @@ services:
             defaultGroupPerm: DENY
             topicPerms:
               - fc_order_stock_cmd_v1=PUB
+              - fc_order_payment_cmd_v1=PUB
+              - fc_payment_order_result_v1=SUB
+              - "%RETRY%fc_order_payment_v1=PUB|SUB"
               - fc_inventory_order_result_v1=SUB
               - "%RETRY%fc_order_stock_v1=PUB|SUB"
             groupPerms:
               - fc_order_stock_v1=PUB|SUB
+              - fc_order_payment_v1=PUB|SUB
         ACL
         fi
         if [ -n "$$MQ_INVENTORY_SECRET" ]; then
@@ -85,6 +90,21 @@ services:
               - "%RETRY%fc_inventory_order_v1=PUB|SUB"
             groupPerms:
               - fc_inventory_order_v1=PUB|SUB
+        ACL
+        fi
+        if [ -n "$$MQ_PAYMENT_SECRET" ]; then
+          cat >> ../conf/plain_acl.yml <<ACL
+          - accessKey: fluxcore_payment_mq
+            secretKey: "$$MQ_PAYMENT_SECRET"
+            admin: false
+            defaultTopicPerm: DENY
+            defaultGroupPerm: DENY
+            topicPerms:
+              - fc_payment_order_result_v1=PUB
+              - fc_order_payment_cmd_v1=SUB
+              - "%RETRY%fc_payment_order_v1=PUB|SUB"
+            groupPerms:
+              - fc_payment_order_v1=PUB|SUB
         ACL
         fi
         printf 'accessKey: fluxcore\nsecretKey: "%s"\n' "$$MQ_SECRET" > ../conf/tools.yml

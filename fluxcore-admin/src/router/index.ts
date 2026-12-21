@@ -1,4 +1,4 @@
-import { ordersEnabled } from "../orders/model";
+import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { createRouter, type RouterHistory } from "vue-router";
 import HomeView from "../views/HomeView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
@@ -19,6 +19,7 @@ export function makeRouter(
     routes: [
       ...(staff
         ? [
+            ...(paymentsEnabled ? ["/trade/payments"] : []),
             ...(ordersEnabled ? ["/trade/orders"] : []),
             "/",
             "/login",

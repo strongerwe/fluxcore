@@ -4,6 +4,7 @@ export function normalizeOrder(value: string) {
   return /^fc[a-f0-9]{32}$/i.test(id) ? id.toUpperCase() : "";
 }
 export const states = {
+  PAID: "已支付",
   CREATING: "正在确认库存",
   PENDING_PAYMENT: "待支付",
   CLOSING: "关闭中",
@@ -12,14 +13,22 @@ export const states = {
 export type Snapshot = {
   orderNo: string;
   status: keyof typeof states;
-  stockState: "UNKNOWN" | "RESERVED" | "RELEASED" | "REJECTED";
+  stockState: "UNKNOWN" | "RESERVED" | "RELEASED" | "REJECTED" | "CONFIRMED";
+  paymentState: "NONE" | "PROCESSING" | "SUCCEEDED" | "REVIEW" | "CLOSED";
+  stockReview: boolean;
+  paidAt: string | null;
   amountCent: number;
   createdAt: string;
   updatedAt: string;
   reservedAt: string | null;
   deadlineAt: string | null;
   closedAt: string | null;
-  closeReason: "INSUFFICIENT" | "CREATE_TIMEOUT" | "PAYMENT_TIMEOUT" | null;
+  closeReason:
+    | "INSUFFICIENT"
+    | "CREATE_TIMEOUT"
+    | "PAYMENT_TIMEOUT"
+    | "USER_CANCELLED"
+    | null;
   lines: {
     skuId: string;
     name: string;
@@ -29,3 +38,32 @@ export type Snapshot = {
     lineCent: number;
   }[];
 };
+export const paymentsEnabled =
+  ordersEnabled && import.meta.env.VITE_PAYMENT_LOCAL === "true";
+export type Payment = {
+  orderNo: string;
+  paymentNo: string;
+  transactionNo: string | null;
+  state: "PENDING" | "SUCCEEDED" | "CLOSED";
+  amountCent: number;
+  createdAt: string;
+  updatedAt: string;
+  paidAt: string | null;
+  closeRequested: boolean;
+};
+export function comparePayment(
+  o: Pick<Snapshot, "amountCent" | "status" | "stockState" | "stockReview">,
+  p: Pick<Payment, "state" | "amountCent">,
+) {
+  if (o.amountCent !== p.amountCent) return "金额不一致，待核对";
+  if (p.state === "SUCCEEDED" && ["CLOSING", "CLOSED"].includes(o.status))
+    return "关单后检测到模拟到账，待核对";
+  if (o.stockReview) return "库存状态待核对";
+  if (p.state === "SUCCEEDED" && o.status === "PAID")
+    return o.stockState === "CONFIRMED"
+      ? "模拟到账与库存扣减均已确认"
+      : "模拟到账，库存确认中";
+  if (p.state === "CLOSED" && o.status === "CLOSED")
+    return "支付与订单均已关闭";
+  return "状态同步中，请稍后重新核对";
+}

@@ -40,14 +40,17 @@ class InventoryMessages implements AutoCloseable {
             var payload = event.path("payload");
             var action = switch (event.path("eventType").asText()) {
                 case "ReserveInventory" -> Action.RESERVE;
+                case "ConfirmInventory" -> Action.CONFIRM;
                 case "ReleaseInventory" -> Action.RELEASE;
                 default -> throw new IllegalArgumentException("命令类型错误");
             };
             var command = decode(event, payload, action);
             tx.executeWithoutResult(t -> {
                 var result = reservations.execute(command, event.get("traceId").asText(), true);
-                if (result.result().equals("CONFLICT") && !result.state().equals("RELEASED"))
-                    throw new IllegalStateException("预占冲突");
+                if (result.result().equals("CONFLICT")) {
+                    io.fluxcore.reliable.MessageConflict.record(ledger.db, event.toString(), event.path("eventId").asText(),
+                            event.path("aggregateId").asText(), event.path("traceId").asText(), "STOCK_TERMINAL_CONFLICT");
+                }
                 // 已提交的命令有回执；仅通过本次执行的事件回调登记投递。
             });
         });

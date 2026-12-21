@@ -153,11 +153,23 @@ class AdminGateway {
     }
 
     @Bean
+    @Profile("order-local & mall-local & payment-local")
+    RouteLocator paymentRoutes(RouteLocatorBuilder builder) {
+        return builder.routes().route("payment-record", r -> r.predicate(exchange -> {
+            var request=exchange.getRequest();
+            return OrderRoute.match(request.getURI().getRawPath())==OrderRoute.PAYMENT_RECORD
+                    && request.getMethod()==HttpMethod.GET;
+        }).filters(f -> f.removeResponseHeader("Set-Cookie")).uri("http://127.0.0.1:18086")).build();
+    }
+
+    @Bean
     @Profile("order-local & mall-local")
-    RouteLocator orderRoutes(RouteLocatorBuilder builder) {
+    RouteLocator orderRoutes(RouteLocatorBuilder builder, org.springframework.core.env.Environment env) {
         return builder.routes().route("order", r -> r.predicate(exchange -> {
             var request = exchange.getRequest();
             var route = OrderRoute.match(request.getURI().getRawPath());
+            if (route==OrderRoute.PAYMENT_RECORD || ((route==OrderRoute.CANCEL || route==OrderRoute.PAY)
+                    && !env.matchesProfiles("payment-local"))) return false;
             return route != null && route.methods.contains(request.getMethod().name());
         }).filters(f -> f.removeResponseHeader("Set-Cookie")).uri("http://127.0.0.1:18085")).build();
     }

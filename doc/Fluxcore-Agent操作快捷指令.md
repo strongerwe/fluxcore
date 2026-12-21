@@ -123,7 +123,7 @@ Java 构建和测试统一使用 JDK 25，先通过 `mvn -v` 核对实际运行�
 | `product` | ProductApplication | 18083 |
 | `inventory` | InventoryApplication | 18084 |
 | `order` | OrderApplication · [联调 JAR 配置](local-infrastructure.md#订单确认与下单联调) | 18085 |
-| `payment` | PaymentApplication | 18086 |
+| `payment` | PaymentApplication（联调用 FluxCore Payment JAR，见[本地配置](local-infrastructure.md#主动取消和本地模拟支付)） | 18086 |
 | `marketing` | MarketingApplication | 18087 |
 | `cart` | CartApplication · [联调配置](local-infrastructure.md#收货地址和购物车联调) | 18088 |
 

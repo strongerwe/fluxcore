@@ -2,6 +2,7 @@ const { chromium } = require("playwright"),
   fs = require("fs"),
   assert = require("node:assert/strict");
 assert.equal(process.env.FLUXCORE_ORDER_TEST, "isolated");
+const payments = process.env.FLUXCORE_PAYMENT_TEST === "isolated";
 const buyer = process.env.FLUXCORE_TEST_BUYER;
 assert(/^day3_b[a-f0-9]{8}$/.test(buyer));
 const read = (f) => fs.readFileSync(f, "utf8").trim();
@@ -45,6 +46,7 @@ const base = "http://127.0.0.1:",
     await p.fill("#password", read(process.env.FLUXCORE_TEST_PASSWORD_FILE));
     await p.keyboard.press("Enter");
     await p.waitForURL(url + "cart");
+    await see(/购物车还是空的|去结算/);
     await p.locator(".logo").click();
     await link("全部商品").click();
     await p.locator('a[href^="/products/"]').first().click();
@@ -73,6 +75,30 @@ const base = "http://127.0.0.1:",
     await link("我的订单").click();
     await see(no);
     await layout("orders");
+    if (payments) {
+      await p.locator('a[href="/orders/' + no + '"]').click();
+      await btn("模拟支付").click();
+      await btn("返回详情").waitFor();
+      assert(
+        await btn("返回详情").evaluate((e) => e === document.activeElement),
+      );
+      await p.keyboard.press("Escape");
+      await btn("模拟支付").click();
+      await layout("收银台");
+      let actions = 0;
+      await p.route("**/simulate-payment", async (route) => {
+        actions++;
+        const reply = await route.fetch({ maxRetries: 0 });
+        assert.equal(reply.status(), 202);
+        await route.abort("failed");
+      });
+      await btn("确认模拟支付").click();
+      await see("库存已扣减");
+      assert.equal(actions, 1);
+      await p.reload();
+      await see("库存已扣减");
+      console.log("模拟支付回包丢失、库存确认与刷新通过");
+    }
     console.log("立即购买与响应丢失核对通过");
     await p.unroute("**/api/mall/orders");
     await p.setViewportSize({ width: 375, height: 800 });
@@ -85,6 +111,15 @@ const base = "http://127.0.0.1:",
     await see("核对测试");
     await p.getByRole("button", { name: /提交订单/ }).click();
     await see("已预占库存");
+    if (payments) {
+      await btn("取消订单").click();
+      await p.keyboard.press("Escape");
+      await btn("取消订单").click();
+      await btn("确认取消").click();
+      await see("已主动取消");
+      await p.getByRole("heading", { name: "已关闭", exact: true }).waitFor();
+      console.log("取消与释放通过");
+    }
     console.log("购物车结算通过");
     p = await browser.newPage({ viewport: { width: 1440, height: 850 } });
     setup();
@@ -102,7 +137,35 @@ const base = "http://127.0.0.1:",
     await p.locator('.centers a[href="/trade/orders"]').click();
     await p.getByLabel("订单号").fill(" " + no.toLowerCase() + " ");
     await p.keyboard.press("Enter");
-    await see("已预占");
+    await see(payments ? "已扣减" : "已预占");
+    if (payments) {
+      await link("核对支付 →").click();
+      await see("模拟到账与库存扣减均已确认");
+      await layout("支付记录");
+      await link("查看订单 →").click();
+      await see("已扣减");
+      await link("工作台").click();
+      await p.locator('.centers a[href="/trade/payments"]').click();
+      await p.getByLabel("订单号").fill(" " + no.toLowerCase() + " ");
+      await p.keyboard.press("Enter");
+      await see("模拟到账与库存扣减均已确认");
+      await btn("折叠侧栏").click();
+      await p.locator('aside a[href="/trade/orders"]').click();
+      await p.locator('aside a[href="/trade/payments"]').click();
+      await btn("展开侧栏").click();
+      await p.locator('aside a[href="/trade/orders"]').click();
+      await p.locator('aside a[href="/trade/payments"]').click();
+      await link("工作台").click();
+      await link("交易中心").click();
+      await p.locator('aside a[href="/trade/payments"]').click();
+      await link("工作台").click();
+      await p.setViewportSize({ width: 375, height: 800 });
+      await btn("后台导航").click();
+      await p.locator('dialog a[href="/trade/payments"]').click();
+      await p.getByRole("heading", { name: "支付记录", exact: true }).waitFor();
+      await p.setViewportSize({ width: 1440, height: 850 });
+      console.log("交易中心支付查询四种入口通过");
+    }
     assert(!(await p.locator("body").innerText()).includes("核对测试"));
     await layout("admin");
     await btn("折叠侧栏").click();

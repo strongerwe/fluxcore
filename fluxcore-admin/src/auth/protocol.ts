@@ -1,4 +1,4 @@
-import { ordersEnabled } from "../orders/model";
+import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { catalogEnabled, validTarget } from "../catalog/routes";
 import * as oauth from "oauth4webapi";
 
@@ -14,6 +14,7 @@ const client = {
 const loginKey = "admin.login";
 export const logoutKey = "admin.logout";
 export const targetPath = (path: string) =>
+  (paymentsEnabled && path === "/trade/payments") ||
   (ordersEnabled && path === "/trade/orders") ||
   path === "/system/staff" ||
   (catalogEnabled && validTarget(path))

@@ -1,4 +1,4 @@
-import { ordersEnabled } from "../orders/model";
+import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { inventoryPermission } from "../inventory/model";
 import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
@@ -60,15 +60,25 @@ export const useSession = defineStore("admin", () => {
       !message.value &&
       !!profile.value?.permissions.includes("order:read"),
   );
-  async function order<T>(no: string): Promise<T> {
+  const canPayments = computed(
+    () =>
+      paymentsEnabled &&
+      canOrders.value &&
+      !!profile.value?.permissions.includes("payment:read"),
+  );
+  async function order<T>(no: string, payment = false): Promise<T> {
+    if (payment && !canPayments.value) throw new RequestFailure("forbidden");
     if (!canOrders.value || !token || !/^FC[A-F0-9]{32}$/.test(no))
       throw new RequestFailure("path");
     const epoch = generation;
     try {
-      const res = await request<{ code: string; data: T }>("orders/" + no);
+      const res = await request<{ code: string; data: T }>(
+        (payment ? "payments/by-order/" : "orders/") + no,
+      );
       if (
         epoch !== generation ||
         !canOrders.value ||
+        (payment && !canPayments.value) ||
         res.data.code !== "OK" ||
         !res.data.data
       )
@@ -337,6 +347,7 @@ export const useSession = defineStore("admin", () => {
     catalog: { request: catalogRequest },
     canCatalog,
     canOrders,
+    canPayments,
     order,
     canInventory,
     canEdit,

@@ -1,0 +1,496 @@
+---
+openapi: 3.0.3
+info:
+  title: FluxCore admin 订单与模拟支付
+  version: 2.0.0-draft
+  description: admin.access。订单要求 order:read，支付记录另需 payment:read。仅本地核对。
+servers:
+- url: http://127.0.0.1:18080
+security:
+- AdminBearer: []
+paths:
+  "/api/admin/orders/{orderNo}":
+    get:
+      operationId: inspectOrder
+      summary: 必须有 order:read，仅精确核对，不返回收件资料
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: orderNo
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+      responses:
+        '200':
+          description: 成功
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Order"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/admin/payments/by-order/{orderNo}":
+    get:
+      operationId: inspectSimulatedPayment
+      summary: 按完整订单号核对模拟流水，需 order:read 和 payment:read
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: orderNo
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+      responses:
+        '200':
+          description: 成功
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/PaymentRecord"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          description: PAYMENT_NOT_FOUND 尚无本地支付记录，不能据此判定未到账
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Failure"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+components:
+  securitySchemes:
+    AdminBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Line:
+      type: object
+      additionalProperties: false
+      required:
+      - productId
+      - skuId
+      - quantity
+      - name
+      - specs
+      - unitPriceCent
+      - lineCent
+      properties:
+        productId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+        skuId:
+          type: string
+          pattern: "^[1-9][0-9]{0,18}$"
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 99
+        name:
+          type: string
+        specs:
+          type: object
+          additionalProperties:
+            type: string
+        unitPriceCent:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+        lineCent:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1979999998020
+    Order:
+      type: object
+      additionalProperties: false
+      required:
+      - orderNo
+      - status
+      - amountCent
+      - createdAt
+      - source
+      - updatedAt
+      - reservedAt
+      - deadlineAt
+      - closedAt
+      - stockState
+      - closeReason
+      - lines
+      - paymentState
+      - paidAt
+      - stockReview
+      properties:
+        orderNo:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+        status:
+          type: string
+          enum:
+          - CREATING
+          - PENDING_PAYMENT
+          - CLOSING
+          - CLOSED
+          - PAID
+        amountCent:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1979999998020
+        createdAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum:
+          - CART
+          - DIRECT
+        updatedAt:
+          type: string
+          format: date-time
+        reservedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deadlineAt:
+          type: string
+          format: date-time
+          nullable: true
+        closedAt:
+          type: string
+          format: date-time
+          nullable: true
+        stockState:
+          type: string
+          enum:
+          - UNKNOWN
+          - RESERVED
+          - REJECTED
+          - RELEASED
+          - CONFIRMED
+        closeReason:
+          type: string
+          enum:
+          - USER_CANCELLED
+          - INSUFFICIENT
+          - CREATE_TIMEOUT
+          - PAYMENT_TIMEOUT
+          - 
+          nullable: true
+        lines:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Line"
+          minItems: 1
+          maxItems: 20
+        paymentState:
+          type: string
+          enum:
+          - NONE
+          - PROCESSING
+          - SUCCEEDED
+          - CLOSED
+          - REVIEW
+          description: 订单侧当前观察，REVIEW 表示晚到到账待核对
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 已收到的模拟到账时间，UTC
+        stockReview:
+          type: boolean
+          description: 确认超时或冲突需核对，不能视为已扣减
+    Failure:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      - traceId
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          enum:
+          - 
+        traceId:
+          type: string
+        relatedOrderNo:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+    PaymentRecord:
+      type: object
+      additionalProperties: false
+      required:
+      - orderNo
+      - paymentNo
+      - amountCent
+      - currency
+      - state
+      - channel
+      - transactionNo
+      - createdAt
+      - paidAt
+      - closeRequested
+      - updatedAt
+      properties:
+        orderNo:
+          type: string
+          pattern: "^FC[A-F0-9]{32}$"
+        paymentNo:
+          type: string
+          pattern: "^PM[A-F0-9]{32}$"
+        amountCent:
+          type: integer
+          format: int64
+          minimum: 0
+        currency:
+          type: string
+          enum:
+          - CNY
+        state:
+          type: string
+          enum:
+          - PENDING
+          - SUCCEEDED
+          - CLOSED
+        channel:
+          type: string
+          enum:
+          - SIMULATED
+        transactionNo:
+          type: string
+          nullable: true
+          pattern: "^TX[A-F0-9]{32}$"
+        createdAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 已收到的模拟到账时间，UTC
+        closeRequested:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+  responses:
+    Error400:
+      description: INVALID_ARGUMENT 字段、类型或参数非法
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error401:
+      description: UNAUTHORIZED 身份失效或错端
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error403:
+      description: FORBIDDEN 缺少权限
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error404:
+      description: NOT_FOUND 不存在或不属于本人
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error429:
+      description: RATE_LIMITED 稍后重查
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error503:
+      description: UNAVAILABLE 依赖不可用，写入先核对结果
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"

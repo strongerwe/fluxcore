@@ -275,7 +275,7 @@ curl -i http://127.0.0.1:18080/api/admin/products
 
 ### 首次安装
 
-本机已完成。其他环境先完成上节，再使用迁移身份检查同名对象。新建 utf8mb4 的 fluxcore_order，执行 [Order V1](../fluxcore-order/src/main/resources/db/migration/V1__order_checkout.sql)。已有库存 V1 的 fluxcore_inventory 执行 [Inventory V2](../fluxcore-inventory/src/main/resources/db/migration/V2__inventory_delivery.sql)。不回填历史消息。不要重复运行建表语句。
+本机已完成。其他环境先完成上节，再使用迁移身份检查同名对象。新建 utf8mb4 的 fluxcore_order，执行 [Order V1](../fluxcore-order/src/main/resources/db/migration/V1__order_checkout.sql)。已有库存 V1 的 fluxcore_inventory 执行 [Inventory V2](../fluxcore-inventory/src/main/resources/db/migration/V2__inventory_delivery.sql)。当前版本启用 order-local 前还须执行下节的 Order V2 和 Inventory V3，即使不开模拟支付也需要。跳过已执行版本，不回填历史消息。
 
 - Order 独立运行账号对订单头、收件、发件和预览表授 SELECT、INSERT、UPDATE，对明细只授 SELECT、INSERT，DELETE 只授预览表。将 spring.datasource.username、spring.datasource.password 写入 .fluxcore/order-private.properties。库存账号增加 inventory_delivery 的 SELECT、INSERT、UPDATE 和 inventory_outbox 的 SELECT、UPDATE(status)。
 - 在忽略的根 .env 分别配置 MQ_ORDER_SECRET 和 MQ_INVENTORY_SECRET，两份独立随机十六进制值。订单和库存各自的私有 properties 中配置 fluxcore.mq.key、fluxcore.mq.secret。账号分别为 fluxcore_order_mq、fluxcore_inventory_mq，与对应密钥配对。文件权限 600，禁止提交、粘贴凭据或输出展开后的 Compose。
@@ -308,3 +308,39 @@ docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876
 按订单号只读核对 trade_order、order_outbox、order_inbox，再在库存侧核对 reservation、inventory_outbox 和 inventory_delivery。关注 WAIT_GAP、DEAD、CLOSING 停留时间与消费积压。只对登记的新消息按原 ID 重放，禁止批量发送旧 PENDING。先关闭两端入口并在入口层暂停新增预览与提交，保留查询、消费、超时任务和释放。确认无在途订单和异常预占后，移除新增 profile，保留数据库和主题。
 
 [浏览器回归](../scripts/check-order-checkout.cjs)会真实下单，只能使用隔离库、专用 Broker 和合成账号。需 Node 能加载 Playwright、Chrome，FLUXCORE_ORDER_TEST=isolated，FLUXCORE_TEST_BUYER 为 day3_b 后接八位小写十六进制，FLUXCORE_TEST_PASSWORD_FILE 和 FLUXCORE_TEST_ADMIN_PASSWORD_FILE 指向各自私有口令文件。预置默认收件人“核对测试”、可售首款、已授权 local_admin，运行 `node scripts/check-order-checkout.cjs`。不得连接日常库执行。
+
+## 主动取消和本地模拟支付
+
+仅用于本机模拟，无真实资金、退款和外部回调接口。商城首页 → 昵称 → 我的订单 → 待支付详情，可取消或确认模拟支付。请求超时先刷新详情，禁止重复自动提交。支付中仍可取消，最终状态由 Order 裁决。
+
+### 首次升级
+
+1. 暂停下单，核实无未决预占和积压，备份订单与库存并在独立库试恢复。用迁移账号分库依次执行 [Order V2](../fluxcore-order/src/main/resources/db/migration/V2__payment.sql)、[Inventory V3](../fluxcore-inventory/src/main/resources/db/migration/V3__trade_conflict.sql)。各服务仅对本库 trade_message_conflict 增加 SELECT、INSERT、UPDATE，Order 同样授权 order_payment_inbox。
+2. 创建独立 utf8mb4 库 fluxcore_payment，执行 [Payment V1](../fluxcore-payment/src/main/resources/db/migration/V1__payment.sql)。专用账号 fluxcore_payment_app 对 payment_inbox、payment_ledger 仅 SELECT、INSERT，其他四表另加 UPDATE。不给 DDL 和跨库权限。
+3. 根目录私有 .env 新增随机 MQ_PAYMENT_SECRET。权限 600 的 .fluxcore/payment-private.properties 写入 spring.datasource.username、spring.datasource.password、fluxcore.mq.key（fluxcore_payment_mq）与 fluxcore.mq.secret（同 MQ_PAYMENT_SECRET）。保留原 Broker 数据卷，核对挂载后更新 ACL 和主题。
+
+```sh
+docker compose config -q
+docker compose up -d --no-deps broker
+# 等待 brokerStatus 成功后执行
+docker compose exec -T broker sh mqadmin brokerStatus -n namesrv:9876 -b 127.0.0.1:10911
+for topic in fc_order_payment_cmd_v1 fc_payment_order_result_v1; do
+  docker compose exec -T broker sh mqadmin updateTopic -n namesrv:9876 -b 127.0.0.1:10911 -t "$topic" -r 2 -w 2
+done
+mvn -pl fluxcore-order,fluxcore-inventory,fluxcore-payment -am package
+```
+
+### 日常启动和排障
+
+在上节配置基础上，User、Gateway、Order 追加 payment-local。IDEA 启动 FluxCore Payment JAR（18086），启用 payment-local，FLUXCORE_PAYMENT_SETTINGS 指向上述 properties 绝对路径。先启动依赖和消费服务，再开网关。两端 .env.development.local 同时设置 VITE_ORDER_LOCAL=true 和 VITE_PAYMENT_LOCAL=true 后重启 Vite。
+
+Admin 工作台 → 交易中心 → 支付记录，仅按完整订单号只读核对。User 取 FLUXCORE_ORDER_READERS 和 FLUXCORE_PAYMENT_READERS 两个逗号分隔的员工 ID 名单交集。后者默认空，单有订单权限看不到流水。经单独授权变更名单后重启 User 并刷新身份。
+
+```sh
+curl -fsS http://127.0.0.1:18086/actuator/health
+docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876
+```
+
+按订单号、支付号、事件号与 TraceId 核对 order_outbox、payment_order、payment_ledger、payment_outbox、order_payment_inbox、库存流水及各库 trade_message_conflict。关闭后到账保留 REVIEW，人工核对，禁止自动退款或回改订单。回退先关双端开关，在网关拦截新增交易写入并隔离直连，保留消费、超时与核对。清空在途并确认无异常余额后再停 payment-local，保留库表和主题，不用旧版本覆盖新状态。
+
+仅在专用隔离库和 Broker 下扩展上节浏览器回归，追加 FLUXCORE_PAYMENT_TEST=isolated 和测试员工双权限。Maven 集成测试另需 FLUXCORE_ORDER_TEST=isolated、FLUXCORE_ORDER_SETTINGS 和 FLUXCORE_PAYMENT_SETTINGS 指向隔离配置，禁止复用日常凭据。

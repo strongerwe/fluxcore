@@ -221,7 +221,7 @@ export const useSession = defineStore("mall", () => {
     if (
       !profile.value ||
       !token ||
-      !/^(orders(\/FC[A-F0-9]{32})?|order-previews(\/[a-f0-9-]{36}\/result)?|addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
+      !/^(orders(\/FC[A-F0-9]{32}(\/(cancel|simulate-payment))?)?|order-previews(\/[a-f0-9-]{36}\/result)?|addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
         path,
       )
     )

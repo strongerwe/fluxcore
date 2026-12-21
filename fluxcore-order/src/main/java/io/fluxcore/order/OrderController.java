@@ -25,14 +25,18 @@ import static io.fluxcore.order.Checkout.*;
 @RestController
 @Profile("order-local")
 class OrderController extends PrivateEndpoint {
+    private final TradeFlow flow;
+    private final boolean enabled;
     private final OrderStore store;
     private final Checkout remote;
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(OrderController.class);
 
-    OrderController(ObjectMapper json, OrderStore store, Checkout remote) {
+    OrderController(ObjectMapper json, OrderStore store, Checkout remote, TradeFlow flow, org.springframework.core.env.Environment env) {
         super(json);
         this.store = store;
         this.remote = remote;
+        this.flow = flow;
+        enabled=env.matchesProfiles("payment-local");
     }
 
     record Conflict(String code, String message, Object data, String traceId, String relatedOrderNo) {
@@ -44,13 +48,18 @@ class OrderController extends PrivateEndpoint {
         String path = req.getRequestURI(), trace = (String) req.getAttribute(TraceId.KEY);
         var route = OrderRoute.match(path);
         try {
-            if (route == null) throw new Failure(404, "NOT_FOUND");
+            if (route == null || route==OrderRoute.PAYMENT_RECORD || (!enabled && (route==OrderRoute.PAY || route==OrderRoute.CANCEL))) throw new Failure(404, "NOT_FOUND");
             if (!route.methods.contains(req.getMethod())) throw new Failure(405, "INVALID_ARGUMENT");
             var actor = remote.authenticate(req, route.mall(), trace);
             long owner = actor.id();
             Object data;
             int status = 200;
-            if (route == OrderRoute.ORDERS && req.getMethod().equals("GET")) {
+            if (route==OrderRoute.CANCEL || route==OrderRoute.PAY) {
+                check(req.getQueryString()==null && req.getContentLengthLong()<=0 && req.getHeader("Transfer-Encoding")==null);
+                String no=path.split("/")[4];
+                status=flow.request(owner,no,route==OrderRoute.CANCEL,trace);
+                data=store.detail(owner,no);
+            } else if (route == OrderRoute.ORDERS && req.getMethod().equals("GET")) {
                 var query = req.getQueryString();
                 check(req.getContentLengthLong() <= 0 && req.getHeader("Transfer-Encoding") == null);
                 check(query == null || query.matches("cursor=FC[A-F0-9]{32}"));

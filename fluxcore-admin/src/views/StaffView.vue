@@ -70,6 +70,7 @@ watch(
         route.meta.catalog ||
         route.path === "/" ||
         route.path === "/trade/orders" ||
+        route.path === "/trade/payments" ||
         route.path === "/system/staff"
       )
         session.destination = targetPath(route.fullPath);
@@ -263,6 +264,16 @@ watch(
           <p>{{ session.message }}</p>
           <button class="action" @click="session.refresh">重新查询</button>
         </section>
+        <template v-else-if="route.path === '/trade/payments'">
+          <OrderLookup
+            v-if="session.canPayments"
+            payment
+            :key="'payment' + session.profile.id"
+          />
+          <p v-else role="alert">
+            无支付记录查看权限。<RouterLink to="/">返回工作台</RouterLink>
+          </p>
+        </template>
         <template v-else-if="route.path === '/trade/orders'">
           <OrderLookup v-if="session.canOrders" :key="session.profile.id" />
           <p v-else role="alert">

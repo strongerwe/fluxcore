@@ -19,3 +19,21 @@ it("到期只显示零，轮询仅用于非稳态", () => {
   ).toEqual(["CREATING", "CLOSING"]);
   expect(mask("13800001234")).toBe("138****1234");
 });
+import { watchTrade, progressText } from "./model";
+it("区分到账、扣减和关闭后到账", () => {
+  const row = {
+    status: "PAID",
+    stockState: "RESERVED",
+    paymentState: "SUCCEEDED",
+    stockReview: false,
+  } as const;
+  expect(watchTrade(row)).toBe(true);
+  expect(progressText(row)).toContain("确认中");
+  expect(watchTrade({ ...row, stockState: "CONFIRMED" })).toBe(false);
+  expect(
+    progressText({ ...row, status: "CLOSED", paymentState: "REVIEW" }),
+  ).toContain("待核对");
+  expect(
+    watchTrade({ ...row, status: "CLOSED", paymentState: "PROCESSING" }),
+  ).toBe(true);
+});

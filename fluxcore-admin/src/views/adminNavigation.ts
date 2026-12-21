@@ -1,6 +1,13 @@
-import { Tickets, Box, Collection, Goods, User } from "@element-plus/icons-vue";
+import {
+  Wallet,
+  Tickets,
+  Box,
+  Collection,
+  Goods,
+  User,
+} from "@element-plus/icons-vue";
 
-type Access = { canOrders?: boolean } & Record<
+type Access = { canOrders?: boolean; canPayments?: boolean } & Record<
   "canRead" | "canCatalog" | "canInventory",
   boolean | undefined
 >;
@@ -53,6 +60,13 @@ const centers = [
         permission: "canOrders",
         icon: Tickets,
         description: "交易快照、预占与关闭原因",
+      },
+      {
+        label: "支付记录",
+        to: "/trade/payments",
+        permission: "canPayments",
+        icon: Wallet,
+        description: "模拟流水、到账与库存核对",
       },
     ],
   },

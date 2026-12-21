@@ -28,7 +28,16 @@ class OrderTransport implements AutoCloseable {
         channel=new ReliableChannel(db,tx,false,env.getProperty("fluxcore.mq.prefix","fc"),
                 env.getProperty("fluxcore.mq.port",Integer.class,9876),
                 env.getRequiredProperty("fluxcore.mq.key"),env.getRequiredProperty("fluxcore.mq.secret"),
-                bytes->messages.accept(store.decode(new String(bytes,StandardCharsets.UTF_8),JsonNode.class)));
+                bytes->{
+                    var body=new String(bytes,StandardCharsets.UTF_8);
+                    var event=store.decode(body,JsonNode.class);
+                    try {
+                        messages.accept(event);
+                    } catch(IllegalArgumentException | org.springframework.dao.EmptyResultDataAccessException error) {
+                        io.fluxcore.reliable.MessageConflict.record(db,body,event.path("eventId").asText(),
+                                event.path("aggregateId").asText(),event.path("traceId").asText(),"STOCK_RESULT_CONFLICT");
+                    }
+                });
     }
     @Scheduled(fixedDelay=300)
     void publish() { channel.publish(); }

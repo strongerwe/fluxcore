@@ -1,20 +1,35 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { normalizeOrder, states, type Snapshot } from "./model";
+import { onMounted, ref } from "vue";
+import {
+  comparePayment,
+  type Payment,
+  normalizeOrder,
+  states,
+  type Snapshot,
+} from "./model";
 import { useSession } from "../auth/session";
 import { RequestFailure } from "../api/client";
 const session = useSession();
-const text = ref(""),
+const props = defineProps<{ payment?: boolean }>();
+const linked = normalizeOrder(
+  String(globalThis.history?.state?.linkedOrder ?? ""),
+);
+const paymentData = ref<Payment>(),
+  paymentError = ref(""),
+  payBusy = ref(false);
+const text = ref(linked),
   data = ref<Snapshot>(),
   busy = ref(false),
   error = ref("");
 const stock = {
+  CONFIRMED: "已扣减",
   UNKNOWN: "待核实",
   RESERVED: "已预占",
   RELEASED: "已释放",
   REJECTED: "预占失败",
 };
 const reasons = {
+  USER_CANCELLED: "买家主动取消",
   INSUFFICIENT: "库存不足",
   CREATE_TIMEOUT: "确认库存超时",
   PAYMENT_TIMEOUT: "待支付超时",
@@ -25,10 +40,38 @@ const price = (n: number) => "¥" + (n / 100).toFixed(2);
 let revision = 0;
 function clear() {
   revision++;
+  paymentData.value = undefined;
+  paymentError.value = "";
+  payBusy.value = false;
   data.value = undefined;
   busy.value = false;
   error.value = "";
 }
+async function paymentLookup(id: string, current: number) {
+  payBusy.value = true;
+  try {
+    const result = await session.order<Payment>(id, true);
+    if (current === revision && session.canPayments) paymentData.value = result;
+  } catch (e) {
+    if (current !== revision) return;
+    const f = e instanceof RequestFailure ? e : undefined;
+    if (f?.status === 403 || f?.status === 401) {
+      clear();
+      error.value = "访问权限已改变，请刷新身份";
+      return;
+    }
+    paymentError.value =
+      (f?.status === 404
+        ? "暂无模拟支付记录，请稍后重新核对"
+        : "支付查询失败，请重试") +
+      (f?.traceId ? " · 追踪号 " + f.traceId : "");
+  } finally {
+    if (current === revision) payBusy.value = false;
+  }
+}
+onMounted(() => {
+  if (linked) void lookup();
+});
 async function lookup() {
   clear();
   const id = normalizeOrder(text.value);
@@ -39,11 +82,18 @@ async function lookup() {
   text.value = id;
   const current = revision;
   busy.value = true;
+  if (props.payment) void paymentLookup(id, current);
   try {
     const result = await session.order<Snapshot>(id);
     if (current === revision) data.value = result;
   } catch (e) {
     if (current !== revision) return;
+    if (
+      props.payment &&
+      e instanceof RequestFailure &&
+      (e.status === 403 || e.status === 401)
+    )
+      clear();
     const f = e instanceof RequestFailure ? e : undefined;
     error.value =
       (f?.status === 404
@@ -58,7 +108,8 @@ async function lookup() {
 </script>
 <template>
   <section class="lookup">
-    <h1>订单查询</h1>
+    <h1>{{ payment ? "支付记录" : "订单查询" }}</h1>
+    <p v-if="payment">仅模拟 · 只读，按订单号核对到账与库存</p>
     <form @submit.prevent="lookup">
       <label for="number">订单号</label>
       <input
@@ -68,32 +119,90 @@ async function lookup() {
         placeholder="粘贴完整订单号"
         @input="clear"
       />
-      <button class="action" :disabled="busy">
-        {{ busy ? "查询中…" : data ? "刷新" : "查询" }}
+      <button class="action" :disabled="busy || payBusy">
+        {{
+          busy || payBusy
+            ? "查询中…"
+            : payment && (data || paymentData)
+              ? "重新核对"
+              : data
+                ? "刷新"
+                : "查询"
+        }}
       </button>
     </form>
     <p role="alert" v-if="error">{{ error }}</p>
-    <article v-if="data" aria-live="polite">
-      <small>{{ data.orderNo }}</small>
-      <h2>{{ states[data.status] }} · {{ stock[data.stockState] }}</h2>
-      <p>提交 {{ time(data.createdAt) }} · 更新 {{ time(data.updatedAt) }}</p>
-      <p v-if="data.reservedAt">预占 {{ time(data.reservedAt) }}</p>
-      <p v-if="data.deadlineAt">截止 {{ time(data.deadlineAt) }}</p>
-      <p v-if="data.closeReason">关闭原因 · {{ reasons[data.closeReason] }}</p>
-      <div v-for="line in data.lines" :key="line.skuId">
-        <span
-          >{{ line.name }} · {{ Object.values(line.specs).join(" / ")
-          }}<br />SKU {{ line.skuId }}</span
+    <p role="alert" v-if="paymentError">{{ paymentError }}</p>
+    <p v-if="payment && data && paymentData" class="comparison" role="status">
+      {{ comparePayment(data, paymentData) }}
+    </p>
+    <section :class="{ pair: payment }">
+      <article v-if="paymentData" aria-live="polite">
+        <small>本地模拟 · {{ paymentData.orderNo }}</small>
+        <h2>
+          {{
+            {
+              PENDING: "支付处理中",
+              SUCCEEDED: "模拟到账",
+              CLOSED: "支付已关闭",
+            }[paymentData.state]
+          }}
+          · {{ price(paymentData.amountCent) }} CNY
+        </h2>
+        <p>支付号 {{ paymentData.paymentNo }}</p>
+        <p>交易号 {{ paymentData.transactionNo ?? "暂无" }}</p>
+        <p>创建 {{ time(paymentData.createdAt) }}</p>
+        <p v-if="paymentData.paidAt">到账 {{ time(paymentData.paidAt) }}</p>
+        <p>更新 {{ time(paymentData.updatedAt) }}</p>
+        <p v-if="paymentData.closeRequested">已收到关闭请求</p>
+      </article>
+      <article v-if="data" aria-live="polite">
+        <small>{{ data.orderNo }}</small>
+        <h2>{{ states[data.status] }} · {{ stock[data.stockState] }}</h2>
+        <p v-if="data.stockReview">库存确认待核对</p>
+        <p v-if="data.paymentState === 'REVIEW'">
+          已关闭订单检测到模拟到账，待核对
+        </p>
+        <RouterLink
+          v-if="session.canPayments"
+          :to="{
+            path: payment ? '/trade/orders' : '/trade/payments',
+            state: { linkedOrder: data.orderNo },
+          }"
+          >{{ payment ? "查看订单" : "核对支付" }} →</RouterLink
         >
-        <span>{{ price(line.unitPriceCent) }} × {{ line.quantity }}</span>
-        <b>{{ price(line.lineCent) }}</b>
-      </div>
-      <h3>应付 {{ price(data.amountCent) }}</h3>
-      <small>支付暂未接入 · 仅供核对</small>
-    </article>
+        <p>提交 {{ time(data.createdAt) }} · 更新 {{ time(data.updatedAt) }}</p>
+        <p v-if="data.reservedAt">预占 {{ time(data.reservedAt) }}</p>
+        <p v-if="data.deadlineAt">截止 {{ time(data.deadlineAt) }}</p>
+        <p v-if="data.closeReason">
+          关闭原因 · {{ reasons[data.closeReason] }}
+        </p>
+        <div v-for="line in data.lines" :key="line.skuId">
+          <span
+            >{{ line.name }} · {{ Object.values(line.specs).join(" / ")
+            }}<br />SKU {{ line.skuId }}</span
+          >
+          <span>{{ price(line.unitPriceCent) }} × {{ line.quantity }}</span>
+          <b>{{ price(line.lineCent) }}</b>
+        </div>
+        <h3>应付 {{ price(data.amountCent) }}</h3>
+        <small>支付暂未接入 · 仅供核对</small>
+      </article>
+    </section>
   </section>
 </template>
 <style scoped lang="scss">
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr));
+  gap: 14px;
+}
+.comparison {
+  padding: 14px;
+  border-radius: 10px;
+  background: #f4eee1;
+  color: #693c0a;
+}
 .lookup {
   max-width: 920px;
   overflow-wrap: anywhere;

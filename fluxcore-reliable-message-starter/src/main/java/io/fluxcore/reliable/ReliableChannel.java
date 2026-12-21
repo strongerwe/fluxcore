@@ -28,7 +28,7 @@ public final class ReliableChannel implements AutoCloseable {
     private final DefaultMQProducer producer;
     private final DefaultMQPushConsumer consumer;
     private final boolean inventory;
-    private final String outgoing, table;
+    private final String outgoing, table, selector;
     private final JdbcTemplate db;
     private final TransactionTemplate tx;
 
@@ -37,14 +37,34 @@ public final class ReliableChannel implements AutoCloseable {
 
     public ReliableChannel(JdbcTemplate db, TransactionTemplate tx, boolean inventory, String prefix, int port,
                            String key, String secret, Consumer<byte[]> receive) throws Exception {
+        this(db, tx, inventory ? Lane.INVENTORY : Lane.ORDER_STOCK, prefix, port, key, secret, receive);
+    }
+
+    public enum Lane { INVENTORY, ORDER_STOCK, ORDER_PAYMENT, PAYMENT }
+
+    public ReliableChannel(JdbcTemplate db, TransactionTemplate tx, Lane lane, String prefix, int port,
+                           String key, String secret, Consumer<byte[]> receive) throws Exception {
         if (!prefix.matches("fc(_[a-z0-9]+)?")) throw new IllegalArgumentException("消息环境标识无效");
         this.db = db;
         this.tx = tx;
-        this.inventory = inventory;
-        table = inventory ? "inventory_delivery" : "order_outbox";
-        String command = prefix + "_order_stock_cmd_v1", result = prefix + "_inventory_order_result_v1";
-        outgoing = inventory ? result : command;
-        String group = prefix + (inventory ? "_inventory_order_v1" : "_order_stock_v1");
+        inventory = lane == Lane.INVENTORY;
+        boolean payment = lane == Lane.PAYMENT || lane == Lane.ORDER_PAYMENT;
+        boolean reply = inventory || lane == Lane.PAYMENT;
+        table = inventory ? "inventory_delivery" : reply ? "payment_outbox" : "order_outbox";
+        selector = switch (lane) {
+            case ORDER_STOCK -> " AND event_type IN ('ReserveInventory','ReleaseInventory','ConfirmInventory')";
+            case ORDER_PAYMENT -> " AND event_type IN ('StartPayment','ClosePayment')";
+            default -> "";
+        };
+        String command = prefix + (payment ? "_order_payment_cmd_v1" : "_order_stock_cmd_v1");
+        String result = prefix + (payment ? "_payment_order_result_v1" : "_inventory_order_result_v1");
+        outgoing = reply ? result : command;
+        String group = prefix + switch (lane) {
+            case INVENTORY -> "_inventory_order_v1";
+            case ORDER_STOCK -> "_order_stock_v1";
+            case ORDER_PAYMENT -> "_order_payment_v1";
+            case PAYMENT -> "_payment_order_v1";
+        };
         var hook = new AclClientRPCHook(new SessionCredentials(key, secret));
         producer = new DefaultMQProducer(group + "_producer", hook);
         producer.setNamesrvAddr("127.0.0.1:" + port);
@@ -58,7 +78,7 @@ public final class ReliableChannel implements AutoCloseable {
         consumer.setConsumeMessageBatchMaxSize(1);
         consumer.setConsumeThreadMin(2);
         consumer.setConsumeThreadMax(4);
-        consumer.subscribe(inventory ? command : result, "*");
+        consumer.subscribe(reply ? command : result, "*");
         consumer.registerMessageListener((MessageListenerConcurrently) (messages, context) -> {
             for (var msg : messages)
                 try {
@@ -82,11 +102,11 @@ public final class ReliableChannel implements AutoCloseable {
     private Delivery claim() {
         return tx.execute(status -> {
             var ids = db.queryForList("SELECT event_id FROM " + table +
-                    " WHERE status='PENDING' AND due_at<=UTC_TIMESTAMP(6) ORDER BY due_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED", String.class);
+                    " WHERE status='PENDING' AND due_at<=UTC_TIMESTAMP(6)" + selector + " ORDER BY due_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED", String.class);
             if (ids.isEmpty()) return null;
             String id = ids.getFirst(), lease = UUID.randomUUID().toString();
             String fields = inventory ? "d.attempts,o.aggregate_id,o.event_type,o.envelope FROM inventory_delivery d JOIN inventory_outbox o ON d.event_id=o.event_id WHERE d.event_id=?" :
-                    "attempts,order_no,event_type,envelope FROM order_outbox WHERE event_id=?";
+                    "attempts,order_no,event_type,envelope FROM " + table + " WHERE event_id=?";
             Delivery item = db.queryForObject("SELECT " + fields, (rs, n) -> new Delivery(id, lease, rs.getInt(1) + 1,
                     rs.getString(2), rs.getString(3), rs.getString(4)), id);
             db.update("UPDATE " + table + " SET attempts=attempts+1,lease_id=?,due_at=UTC_TIMESTAMP(6)+INTERVAL 30 SECOND WHERE event_id=?", lease, id);
