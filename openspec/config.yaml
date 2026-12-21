@@ -5,6 +5,7 @@ context: |
   先核对 README.md、AGENTS.md、ARCHITECTURE.md、ROADMAP.md 及相关已有规范、在途变更。
   需求来自用户指令、路线图或指定文件。保留真实编号与相对路径，没有编号时以变更名标识。
   Java 25、Maven 多模块、io.fluxcore、MyBatis-Plus，具体依赖以架构基线和构建证据为准。
+  MyBatis-Plus 持久层 Mapper 必须继承 BaseMapper<本域表实体>。常规 CRUD 优先内置方法与 Lambda 条件，自定义 SQL 使用同名 XML，禁止接口 SQL 注解和 Provider。
   Java 的 if、else if、else、普通 for 和增强 for 必须用大括号包围语句体，含单句及空语句。遵循 AGENTS.md。
   Java 生成与修改时，所有显式实现接口或重写父类的方法必须单独一行标注 @Override，含测试和匿名类。按实际继承关系区分重载。
   规划 Vue 3 + TypeScript 双前端 fluxcore-mall、fluxcore-admin，pnpm 独立构建，不参与 Maven 聚合。
@@ -37,6 +38,7 @@ operations:
       - 实施及恢复前比较确认版本与当前文档。若范围变化，说明差异并重新评审，保留有效勾选并重新验证受影响项。
       - Java 变更须在项目根目录运行 java scripts/CheckJavaBraces.java，修复所有省略大括号的分支和循环，并在评审中记录结果。
       - Java 变更按 AGENTS.md 生成 Maven 类路径并执行 java scripts/CheckJavaOverrides.java，解析失败或漏标均不得通过，评审记录结果。
+      - 涉及 Mapper 时核对表实体及主键、扫描、XML 装载和内置语句冲突，验证最小字段投影、权限过滤、并发条件和受影响行数。
       - Maven 使用 JDK 25。记录命令、测试数、结果、失败及替代环境，未通过的任务保持开放。
       - 前端按受影响应用核验锁文件安装、格式、静态检查、类型、单测、构建及页面交互，跨端权限需服务端证据。
       - 在变更目录写 review.md，按 AC 核对实际差异。后续报告用 review-v2.md 等，沿用问题编号，将修复、回归、复审加入 tasks.md。

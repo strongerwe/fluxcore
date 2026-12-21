@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.fluxcore.inventory.StockMapper">
+
+    <sql id="balance">
+        SELECT sku_id, product_id, on_hand, reserved, version FROM stock WHERE sku_id = #{id}
+    </sql>
+
+    <select id="lock" resultType="io.fluxcore.inventory.StockMapper$Row">
+        <include refid="balance"/> FOR UPDATE
+    </select>
+
+    <insert id="create">
+        INSERT INTO stock (sku_id, product_id, on_hand, reserved, version, updated_at)
+        VALUES (#{skuId}, #{productId}, #{onHand}, 0, 1, UTC_TIMESTAMP(6))
+    </insert>
+
+    <update id="replace">
+        UPDATE stock SET on_hand=#{onHand}, reserved=#{reserved}, version=#{version}, updated_at=UTC_TIMESTAMP(6)
+        WHERE sku_id=#{skuId} AND product_id=#{productId} AND version=#{version}-1
+          AND #{reserved} BETWEEN 0 AND #{onHand} AND #{onHand} &lt;= 999999999
+    </update>
+</mapper>

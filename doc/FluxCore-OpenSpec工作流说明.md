@@ -174,3 +174,19 @@ java scripts/CheckJavaOverrides.java
 ```
 
 检查器读取各模块 target 下的依赖路径，用编译器分析 Git 管理及未忽略的新 Java 源文件，覆盖生产、测试、适配器和工具。缺失时报告文件、行号及方法，源码无法解析或存在遗漏均返回非零。可追加源文件路径做独立样例验证。评审记录全仓结果及 Maven 验证结果，检查器不改写源码。
+
+## MyBatis-Plus Mapper 检查
+
+参考 fdps-system 的实体、Mapper 和 Lambda 查询方式。FluxCore 沿用服务内的包结构、事务边界与扫描配置。以下示例假设实体 `StockEntity` 已用 `@TableName("stock")` 和 `@TableId(value = "sku_id", type = IdType.INPUT)` 映射库存表。
+
+```java
+@Mapper
+public interface StockMapper extends BaseMapper<StockEntity> {
+    StockEntity lockBySkuId(@Param("skuId") long skuId);
+}
+```
+
+- **先对照 DDL**。自增键使用 `IdType.AUTO`，业务传入的主键使用 `IdType.INPUT`。确认字段类型、空值、列名及时间精度。表实体留在所属服务，联表结果、对外 DTO 和鉴权投影独立定义。
+- **先查内置能力**。例如普通主键读取使用 `selectById(skuId)`，条件查询优先 `Wrappers.<StockEntity>lambdaQuery()`。账号默认查询排除密码散列，认证查询显式选择必要列。避免为复用通用方法而丢失状态、数据归属或版本限制。
+- **自定义 SQL 放 XML**。例如将加锁读取写入 `src/main/resources/mapper/StockMapper.xml`，在原事务中执行。namespace 等于接口全限定名，语句 id 对应唯一方法名，禁止重载或复用内置的 insert、update 等名称。使用 `#{skuId}` 绑定参数，不拼接客户端输入。接口不使用 `@Select`、`@Insert`、`@Update`、`@Delete` 及对应 Provider。纯内置操作无需空 XML。
+- **验证实际装载**。检查打包资源、Mapper 扫描和语句注册，至少执行一个内置方法及每类自定义语句。用隔离库回归空结果、分页、字段投影、越权、版本冲突及事务回滚等适用场景。写入核对受影响行数。记录实际验证范围，编译通过不能代替数据库验证。

@@ -75,7 +75,7 @@ class StaffService {
         return transactions.execute(tx -> {
             lockActor(actor, "staff:create");
             try {
-                checkOne(staff.insert(login, name, hash, role));
+                checkOne(staff.insertStaff(login, name, hash, role));
             } catch (DuplicateKeyException duplicate) {
                 if (!duplicate.getMostSpecificCause().getMessage().contains("uk_staff_login")) {
                     throw duplicate;
@@ -114,7 +114,7 @@ class StaffService {
             if (version >= MAX_VERSION) {
                 throw new IllegalStateException("人员版本达到上限");
             }
-            checkOne(staff.update(id, version, name, role, enabled, target.enabled() && !enabled ? 1 : 0));
+            checkOne(staff.updateStaff(id, version, name, role, enabled, target.enabled() && !enabled ? 1 : 0));
             switch (field) {
                 case PROFILE -> audit(actor, id, "EDIT_PROFILE", Map.of("rowVersion", version),
                         Map.of("rowVersion", version + 1, "changedFields", List.of("displayName")), trace);

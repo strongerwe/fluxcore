@@ -48,6 +48,12 @@ JDK 25、Maven 多模块、统一 BOM；每服务可独立构建部署。建议�
 - 统一处理 HTTP 状态、业务错误和 TraceId。区分加载、空结果、失败与拒绝访问。禁止自动重试非幂等写入、在浏览器配置中放入密钥或记录令牌。前端路由守卫只改善体验，资源归属与授权由服务端校验。
 - 按受影响应用执行 ESLint、Prettier 检查、类型检查、Vitest 和生产构建，记录桌面及移动端适配、键盘操作与异常场景。跨端变更分别提供证据。
 
+## MyBatis-Plus Mapper 规范
+
+- 新增或修改持久层 Mapper 时，接口必须继承 `com.baomidou.mybatisplus.core.mapper.BaseMapper<T>`。泛型使用本服务对应表的持久化实体，明确 `@TableName` 和 `@TableId` 的列名及主键策略。禁止使用 DTO、Map 或无关实体占位。
+- 普通增删改查优先使用内置方法和 Lambda 条件构造器。不得在 Mapper 接口使用 SQL 注解或 SQL Provider。允许 `@Mapper`、`@Param` 等扫描和绑定注解。
+- 自定义 SQL 置于模块 `src/main/resources/mapper` 下同名 XML。不得与内置语句重名。保留最小字段投影、权限及归属过滤、事务、锁、版本和更新行数校验。按[Mapper 检查清单](doc/FluxCore-OpenSpec工作流说明.md#mybatis-plus-mapper-检查)验证再交付。
+
 ## Java 控制语句规范
 
 - 所有 Java 生产代码、测试、适配器及工具源码中，`if`、`else if`、`else`、普通 `for` 和增强 `for` 必须显式使用 `{}`。允许 `else if` 连写，每个分支都要有自己的块。

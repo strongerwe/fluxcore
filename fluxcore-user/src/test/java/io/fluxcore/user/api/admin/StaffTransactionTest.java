@@ -42,6 +42,16 @@ class StaffTransactionTest {
     @Test
     void rollbackAndCheckFreshSessionAfterPasswordRead() {
         long adminId = staff.idOf("local_admin");
+        var account = staff.selectById(adminId);
+        assertNull(account.getPasswordHash());
+        assertNull(credentials.selectById(adminId).getPasswordHash());
+        assertEquals(1L, staff.count("local_admin"));
+        assertTrue(staff.count(null) >= 1);
+        assertEquals(0L, staff.count("missing_" + UUID.randomUUID()));
+        assertEquals(staff.find(adminId), staff.page("local_admin", 1, 0).getFirst());
+        long version = account.getSessionVersion();
+        assertEquals("local_admin", credentials.currentStaff(adminId, version).get("login"));
+        assertNull(credentials.currentStaff(adminId, version + 1));
         var admin = new StaffService.Actor(adminId, staff.lockOperator(adminId).sessionVersion());
         String login = "m6_" + UUID.randomUUID();
         String password = UUID.randomUUID().toString();

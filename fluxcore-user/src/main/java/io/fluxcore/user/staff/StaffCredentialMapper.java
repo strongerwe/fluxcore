@@ -1,6 +1,8 @@
 package io.fluxcore.user.staff;
 
-import org.apache.ibatis.annotations.Select;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.apache.ibatis.annotations.Param;
 import java.util.Map;
 
 /**
@@ -13,22 +15,16 @@ import java.util.Map;
  * @version 1.0.0
  * @since 2026-12-18
  */
-public interface StaffCredentialMapper {
-    @Select("""
-            SELECT id, password_hash AS passwordHash, enabled, session_version AS sessionVersion
-            FROM staff_account WHERE login = #{login}
-            """)
+public interface StaffCredentialMapper extends BaseMapper<StaffAccountEntity> {
+
+    default boolean active(long id, long version) {
+        return exists(Wrappers.<StaffAccountEntity>lambdaQuery()
+                .eq(StaffAccountEntity::getId, id)
+                .eq(StaffAccountEntity::getEnabled, true)
+                .eq(StaffAccountEntity::getSessionVersion, version));
+    }
+
     Map<String, Object> credentials(String login);
 
-    @Select("""
-            SELECT login, display_name AS displayName, role_code AS roleCode
-            FROM staff_account WHERE id = #{id} AND enabled = 1 AND session_version = #{version}
-            """)
-    Map<String, String> currentStaff(long id, long version);
-
-    @Select("""
-            SELECT EXISTS(SELECT 1 FROM staff_account
-                          WHERE id = #{id} AND enabled = 1 AND session_version = #{version})
-            """)
-    boolean active(long id, long version);
+    Map<String, String> currentStaff(@Param("id") long id, @Param("version") long version);
 }

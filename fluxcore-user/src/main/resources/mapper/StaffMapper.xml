@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.fluxcore.user.staff.StaffMapper">
+
+    <sql id="person">
+        SELECT id, login, display_name, role_code, enabled, row_version, created_at, updated_at
+        FROM staff_account
+    </sql>
+
+    <select id="page" resultType="io.fluxcore.user.staff.StaffMapper$Person">
+        <include refid="person"/>
+        <if test="login != null">WHERE login = #{login}</if>
+        ORDER BY id DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="find" resultType="io.fluxcore.user.staff.StaffMapper$Person">
+        <include refid="person"/> WHERE id = #{id}
+    </select>
+
+    <select id="lockTarget" resultType="io.fluxcore.user.staff.StaffMapper$Person">
+        <include refid="person"/> WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="lockOperator" resultType="io.fluxcore.user.staff.StaffMapper$Operator">
+        SELECT role_code, enabled, session_version FROM staff_account WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <insert id="insertStaff">
+        INSERT INTO staff_account(login, display_name, password_hash, role_code, created_at, updated_at)
+        VALUES (#{login}, #{name}, #{hash}, #{role}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
+    </insert>
+
+    <update id="updateStaff">
+        UPDATE staff_account SET display_name = #{name}, role_code = #{role}, enabled = #{enabled},
+            session_version = session_version + #{revoke}, row_version = row_version + 1,
+            updated_at = UTC_TIMESTAMP(3)
+        WHERE id = #{id} AND row_version = #{version}
+    </update>
+
+    <insert id="audit">
+        INSERT INTO staff_audit(actor_id, target_id, action, before_state, after_state, trace_id, created_at)
+        VALUES (#{actor}, #{target}, #{action}, #{before,jdbcType=VARCHAR}, #{after}, #{trace}, UTC_TIMESTAMP(3))
+    </insert>
+</mapper>

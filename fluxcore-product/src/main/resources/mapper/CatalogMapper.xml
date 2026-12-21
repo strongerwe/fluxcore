@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.fluxcore.product.catalog.CatalogMapper">
+
+    <sql id="summaryColumns">
+        SELECT id, code, name, category_id, brand_id, status, version FROM product_spu
+    </sql>
+
+    <sql id="filter">
+        WHERE (#{q.code} IS NULL OR code = #{q.code})
+          AND (#{q.keyword} IS NULL OR INSTR(name, #{q.keyword}) > 0)
+    </sql>
+
+    <sql id="visibleProducts">
+        FROM product_spu p
+        JOIN category c ON c.id=p.category_id AND c.enabled=1
+        JOIN brand b ON b.id=p.brand_id AND b.enabled=1
+        WHERE p.status='ONLINE'
+          AND EXISTS (SELECT 1 FROM product_sku k WHERE k.spu_id=p.id AND k.enabled=1)
+    </sql>
+
+    <sql id="search">
+        AND (#{q.keyword} IS NULL OR INSTR(p.name, #{q.keyword}) > 0)
+    </sql>
+
+    <sql id="publicHeader">
+        SELECT p.id, p.name, c.name categoryName, b.name brandName
+        <include refid="visibleProducts"/>
+    </sql>
+
+    <sql id="skuRows">
+        SELECT id, code, specs, price_cent, enabled FROM product_sku WHERE spu_id = #{id} ORDER BY id
+    </sql>
+
+    <select id="products" resultType="io.fluxcore.product.catalog.CatalogMapper$Summary">
+        <include refid="summaryColumns"/>
+        <include refid="filter"/>
+        ORDER BY id DESC LIMIT #{q.size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM product_spu <include refid="filter"/>
+    </select>
+
+    <select id="lock" resultType="io.fluxcore.product.catalog.CatalogMapper$Summary">
+        <include refid="summaryColumns"/> WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="variants" resultType="io.fluxcore.product.catalog.CatalogMapper$SkuRow">
+        <include refid="skuRows"/>
+    </select>
+
+    <select id="lockVariants" resultType="io.fluxcore.product.catalog.CatalogMapper$SkuRow">
+        <include refid="skuRows"/> FOR UPDATE
+    </select>
+
+    <select id="visibleCount" resultType="long">
+        SELECT COUNT(*) <include refid="visibleProducts"/> <include refid="search"/>
+    </select>
+
+    <select id="visible" resultType="io.fluxcore.product.catalog.CatalogMapper$Card">
+        SELECT v.id, v.name, v.categoryName, v.brandName, MIN(s.price_cent) minPriceCent
+        FROM (
+            <include refid="publicHeader"/> <include refid="search"/>
+            ORDER BY p.id DESC LIMIT #{q.size} OFFSET #{offset}
+        ) v
+        JOIN product_sku s ON s.spu_id = v.id AND s.enabled = 1
+        GROUP BY v.id, v.name, v.categoryName, v.brandName ORDER BY v.id DESC
+    </select>
+
+    <select id="header" resultType="io.fluxcore.product.catalog.CatalogMapper$Header">
+        <include refid="publicHeader"/> AND p.id = #{id}
+    </select>
+
+    <select id="publicVariants" resultType="io.fluxcore.product.catalog.CatalogMapper$PublicRow">
+        SELECT id,specs,price_cent FROM product_sku WHERE spu_id=#{id} AND enabled=1 ORDER BY id
+    </select>
+</mapper>

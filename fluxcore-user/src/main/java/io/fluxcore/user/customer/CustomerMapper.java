@@ -1,6 +1,8 @@
 package io.fluxcore.user.customer;
 
-import org.apache.ibatis.annotations.*;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.apache.ibatis.annotations.Param;
 import java.util.Map;
 
 /**
@@ -13,19 +15,18 @@ import java.util.Map;
  * @version 1.0.0
  * @since 2026-12-18
  */
-public interface CustomerMapper {
-    @Insert("""
-            INSERT INTO customer_account(login, display_name, password_hash, created_at, updated_at)
-            VALUES(#{login}, #{name}, #{hash}, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))
-            """)
-    int register(String login, String name, String hash);
+public interface CustomerMapper extends BaseMapper<CustomerAccountEntity> {
 
-    @Select("SELECT id,password_hash AS hash,session_version AS version FROM customer_account WHERE login=#{login}")
+    default Map<String, String> current(long id, long version) {
+        var account = selectOne(Wrappers.<CustomerAccountEntity>lambdaQuery()
+                .select(CustomerAccountEntity::getLogin, CustomerAccountEntity::getDisplayName)
+                .eq(CustomerAccountEntity::getId, id)
+                .eq(CustomerAccountEntity::getEnabled, true)
+                .eq(CustomerAccountEntity::getSessionVersion, version));
+        return account == null ? null : Map.of("login", account.getLogin(), "displayName", account.getDisplayName());
+    }
+
+    int register(@Param("login") String login, @Param("name") String name, @Param("hash") String hash);
+
     Map<String, Object> credentials(String login);
-
-    @Select("""
-            SELECT login, display_name AS displayName FROM customer_account
-            WHERE id=#{id} AND enabled=1 AND session_version=#{version}
-            """)
-    Map<String, String> current(long id, long version);
 }

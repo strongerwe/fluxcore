@@ -1,6 +1,7 @@
 package io.fluxcore.inventory;
 
-import org.apache.ibatis.annotations.*;
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Mapper;
 import org.springframework.context.annotation.Profile;
 
 /**
@@ -15,26 +16,20 @@ import org.springframework.context.annotation.Profile;
  */
 @Mapper
 @Profile("inventory-local")
-interface StockMapper {
+interface StockMapper extends BaseMapper<StockEntity> {
     record Row(long skuId, long productId, int onHand, int reserved, long version) {
         int available() { return onHand - reserved; }
     }
 
-    String READ = "SELECT sku_id,product_id,on_hand,reserved,version FROM stock WHERE sku_id=#{id}";
+    default Row find(long id) {
+        var stock = selectById(id);
+        return stock == null ? null : new Row(stock.getSkuId(), stock.getProductId(),
+                stock.getOnHand(), stock.getReserved(), stock.getVersion());
+    }
 
-    @Select(READ)
-    Row find(long id);
-
-    @Select(READ + " FOR UPDATE")
     Row lock(long id);
 
-    @Insert("INSERT INTO stock VALUES(#{skuId},#{productId},#{onHand},0,1,UTC_TIMESTAMP(6))")
     int create(Row row);
 
-    @Update("""
-            UPDATE stock SET on_hand=#{onHand}, reserved=#{reserved}, version=#{version}, updated_at=UTC_TIMESTAMP(6)
-            WHERE sku_id=#{skuId} AND product_id=#{productId} AND version=#{version}-1
-              AND #{reserved} BETWEEN 0 AND #{onHand} AND #{onHand} <= 999999999
-            """)
     int replace(Row row);
 }

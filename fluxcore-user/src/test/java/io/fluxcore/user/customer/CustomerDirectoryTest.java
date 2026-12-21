@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class CustomerDirectoryTest {
     @Autowired CustomerDirectory directory;
+    @Autowired CustomerMapper accounts;
     @Autowired JdbcTemplate db;
     @Autowired ObjectMapper json;
 
@@ -50,6 +51,9 @@ class CustomerDirectoryTest {
         var check = json.valueToTree(result.getBody());
         assertTrue(check.path("sub").asText().startsWith("customer:"));
         assertFalse(check.has("password"));
+        long id = Long.parseLong(check.path("sub").asText().substring("customer:".length()));
+        assertNull(accounts.selectById(id).getPasswordHash());
+        assertEquals(java.util.Map.of("login", name, "displayName", "小禾"), accounts.current(id, 0));
         assertTrue(json.valueToTree(directory.check(check).getBody()).path("active").asBoolean());
         var stale = json.createObjectNode().put("sub", check.path("sub").asText()).put("sessionVersion", 1);
         assertFalse(json.valueToTree(directory.check(stale).getBody()).path("active").asBoolean());
