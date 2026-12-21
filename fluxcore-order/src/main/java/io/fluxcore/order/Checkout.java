@@ -282,6 +282,7 @@ class Checkout implements AutoCloseable {
         return new Line(product, sku, count, name, specs, price.asInt(), Math.multiplyExact((long) price.asInt(), count));
     }
 
+    @Override
     public void close() {
         mall.close();
         staff.close();

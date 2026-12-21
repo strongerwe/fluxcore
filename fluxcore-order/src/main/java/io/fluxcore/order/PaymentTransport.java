@@ -38,6 +38,7 @@ class PaymentTransport implements AutoCloseable {
         channel.publish();
     }
 
+    @Override
     public void close() {
         channel.close();
     }

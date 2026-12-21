@@ -177,6 +177,7 @@ public final class ReliableChannel implements AutoCloseable {
         });
     }
 
+    @Override
     public void close() {
         consumer.shutdown();
         producer.shutdown();

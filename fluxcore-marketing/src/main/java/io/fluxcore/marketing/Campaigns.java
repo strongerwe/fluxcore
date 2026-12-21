@@ -308,6 +308,7 @@ class Campaigns implements AutoCloseable {
         }
     }
 
+    @Override
     public void close() {
         http.close();
     }

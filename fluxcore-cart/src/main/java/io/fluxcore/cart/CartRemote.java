@@ -170,6 +170,7 @@ final class CartRemote implements AutoCloseable {
         }
     }
 
+    @Override
     public void close() {
         workers.shutdownNow();
         http.close();

@@ -41,5 +41,6 @@ class OrderTransport implements AutoCloseable {
     }
     @Scheduled(fixedDelay=300)
     void publish() { channel.publish(); }
+    @Override
     public void close() { channel.close(); }
 }

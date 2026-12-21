@@ -81,6 +81,7 @@ class InventoryMessages implements AutoCloseable {
         channel.publish();
     }
 
+    @Override
     public void close() {
         channel.close();
     }

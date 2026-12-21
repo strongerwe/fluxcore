@@ -54,6 +54,12 @@ JDK 25、Maven 多模块、统一 BOM；每服务可独立构建部署。建议�
 - 即便只有一条语句或空循环也不得省略。左大括号与条件同行，非空语句体换行并缩进，右大括号对齐控制语句。
 - 每次修改 Java 后，在仓库根目录运行 `java scripts/CheckJavaBraces.java`，零违规才交付。评审时检查嵌套层级与分支归属，详见[工作流检查项](doc/FluxCore-OpenSpec工作流说明.md#java-控制语句检查)。
 
+## Java 重写方法规范
+
+- 生成或修改 Java 生产代码、测试、适配器和工具时，凡实现接口方法或重写父类方法，都必须在方法声明上方单独一行写 `@Override`。包括匿名类、测试替身、泛型实现、接口默认方法重写及 `AutoCloseable.close()`。
+- 依据实际继承关系判断。普通重载、静态方法、构造器和仅名称相同的方法不得误标。若编译器拒绝注解，先核对父类型和方法签名，禁止直接删除注解掩盖错误。
+- 每次修改 Java 后，在根目录执行 `mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt`，再运行 `java scripts/CheckJavaOverrides.java`。源码解析成功且零遗漏才交付，见[工作流检查项](doc/FluxCore-OpenSpec工作流说明.md#java-重写方法检查)。
+
 ## Java 类型注释规范
 
 新建 Java 源文件时，在每个顶层类型声明上方添加 Javadoc。若有注解，将 Javadoc 放在首个注解之前。生产代码和测试代码均遵循此规范。

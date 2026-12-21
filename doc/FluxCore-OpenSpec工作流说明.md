@@ -161,3 +161,16 @@ for (var item : items) {
 ```
 
 使用 JDK 25 在仓库根目录执行 `java scripts/CheckJavaBraces.java`。检查器解析 Git 管理和未忽略的新 Java 文件，输出文件、行号和语句类型。发现遗漏时返回非零退出码，不会改写源码。检查独立于 Maven，在交付前与构建一起执行。
+
+## Java 重写方法检查
+
+生成代码时，显式实现接口方法或重写父类方法均要在声明上方单独一行添加 `@Override`。例如实现 `AutoCloseable` 的类需要标注 `close()`。重载的 `close(boolean force)` 只有在它也实现或重写了对应签名时才标注。遇到编译错误先检查父类型、参数和返回值。
+
+在仓库根目录使用 JDK 25 依次执行，前一步失败时停止，避免使用旧类路径。
+
+```sh
+mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt &&
+java scripts/CheckJavaOverrides.java
+```
+
+检查器读取各模块 target 下的依赖路径，用编译器分析 Git 管理及未忽略的新 Java 源文件，覆盖生产、测试、适配器和工具。缺失时报告文件、行号及方法，源码无法解析或存在遗漏均返回非零。可追加源文件路径做独立样例验证。评审记录全仓结果及 Maven 验证结果，检查器不改写源码。

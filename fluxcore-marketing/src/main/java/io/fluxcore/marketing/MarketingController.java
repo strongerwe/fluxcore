@@ -154,6 +154,7 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
         return status == 429 ? result.header("Retry-After","1") : result;
     }
 
+    @Override
     public void close() {
         staff.close();
         buyers.close();
