@@ -1,10 +1,10 @@
 # Day 3 联合评审 · 购物车 v1
 
-[联合评审入口](../add-mall-addresses/design.md) · [提案](proposal.md) · [规格](specs/shopping-cart/spec.md) · [页面示意](frontend-design.md) · [数据库](database-design.md) · [Mall OpenAPI](mall.openapi.yaml)
+[联合评审入口](../2026-12-21-add-mall-addresses/design.md) · [提案](proposal.md) · [规格](specs/shopping-cart/spec.md) · [页面示意](frontend-design.md) · [数据库](database-design.md) · [Mall OpenAPI](mall.openapi.yaml)
 
 ## 需求与现状
 
-当前八个 Java 应用，真实商品模式隐藏静态购物袋。[路线图](../../../ROADMAP.md)要求独立 Cart，拟作为第九个应用，监听本机 18088，可覆盖。加入根聚合与 [启动检查](../../../scripts/check-services.py)，独立构建、健康检查，默认无外部凭据可启动。不依赖 User、Product 或 Inventory 的 Java 实现。沿用地址提案列出的项目版本，不增基础设施。当前只核对源码，未建模块或占用端口。
+当前八个 Java 应用，真实商品模式隐藏静态购物袋。[路线图](../../../../ROADMAP.md)要求独立 Cart，拟作为第九个应用，监听本机 18088，可覆盖。加入根聚合与 [启动检查](../../../../scripts/check-services.py)，独立构建、健康检查，默认无外部凭据可启动。不依赖 User、Product 或 Inventory 的 Java 实现。沿用地址提案列出的项目版本，不增基础设施。当前只核对源码，未建模块或占用端口。
 
 ## 验收场景
 
@@ -25,7 +25,7 @@ MySQL 单一事实源，先控制到每人 20 种 SKU、每款 1–99 件，含�
 
 ## 接口、事件与故障处理
 
-- Gateway 精确放行契约方法和路径，固定转发 Cart 18088。沿用[地址设计的身份、错误及日志约定](../add-mall-addresses/design.md#接口事件与故障处理)。Cart 独立验签后只向固定 User 18082 的 GET /api/mall/me 转发商城凭据，禁止重定向，核对 ID 与主体一致。身份依赖异常整单 503，身份失效 401。写入前在商品查询结束后再复核身份，限制锁等待，最终复核至提交仍有短暂时间差。
+- Gateway 精确放行契约方法和路径，固定转发 Cart 18088。沿用[地址设计的身份、错误及日志约定](../2026-12-21-add-mall-addresses/design.md#接口事件与故障处理)。Cart 独立验签后只向固定 User 18082 的 GET /api/mall/me 转发商城凭据，禁止重定向，核对 ID 与主体一致。身份依赖异常整单 503，身份失效 401。写入前在商品查询结束后再复核身份，限制锁等待，最终复核至提交仍有短暂时间差。
 - GET /api/mall/cart/version 只读版本。POST /items 按 productId 查询 Product 18083 的公开 GET /api/mall/products/{id}，核验 skuId 在该 SPU 的公开款中。PUT /items/{skuId} 同传数量和选择，按本人行记录的 SPU 核验，行锁内再核版本。下架或无此款 409 ITEM_UNAVAILABLE，查询失败 503。DELETE 按版本和本人 SKU 移除，无需商品依赖。所有成功写返回版本。跨账号与不存在的目标行统一 404。
 - GET /api/mall/cart 在一致性快照取行后释放连接，再按 SPU 去重并发查 Product。只拼已校验的正整数 ID，不转发令牌，禁重定向。单请求最多 20 款、并发上限 4，商品请求单次上限 500 ms，整批预算 2 秒，超限剩余标未知。不自动重试。权威商品 404、正常详情缺款为 INVALID。超时、5xx、格式异常等为 UNKNOWN。两类均保留行并允许移除，名称、规格、单价为 null，显示 SKU 标识。ACTIVE 仅表示商品款可见，返回现价和规格。
 - 参考合计只累加 selected 且 ACTIVE 的数量乘当前分价，后端 long 计算。未知或失效时标注未计入，重新可见恢复原勾选。价格或上下架变化不改变车版本，读取与写入间允许商品变化。只记录意向，无交易事件或 Outbox，本期不接结算。

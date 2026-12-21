@@ -1,6 +1,6 @@
 ## Why
 
-[路线图](../../../ROADMAP.md)明确需要独立购物车。[HomeView](../../../fluxcore-mall/src/views/HomeView.vue)只有静态购物车提示，真实商品模式缺入口。需要让消费者保留购物意向并可核实数量。
+[路线图](../../../../ROADMAP.md)明确需要独立购物车。[HomeView](../../../../fluxcore-mall/src/views/HomeView.vue)只有静态购物车提示，真实商品模式缺入口。需要让消费者保留购物意向并可核实数量。
 
 ## What Changes
 

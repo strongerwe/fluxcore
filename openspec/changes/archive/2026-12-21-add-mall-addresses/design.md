@@ -1,6 +1,6 @@
 # Day 3 联合评审 · 收货地址 v1
 
-**统一评审入口**　先评审本页和[购物车 v1](../introduce-cart/design.md)，一次确认两份设计。实施顺序为 User 地址簿、独立 Cart，分别验证和回退。当前均为草案。
+**统一评审入口**　先评审本页和[购物车 v1](../2026-12-21-introduce-cart/design.md)，一次确认两份设计。实施顺序为 User 地址簿、独立 Cart，分别验证和回退。当前均为草案。
 
 [提案](proposal.md) · [规格](specs/mall-addresses/spec.md) · [页面示意](frontend-design.md) · [数据库](database-design.md) · [Mall OpenAPI](mall.openapi.yaml)
 
@@ -25,13 +25,13 @@
 ## 接口、事件与故障处理
 
 - Mall 经 Gateway 18080 精确匹配 /api/mall/addresses 和契约列出的子资源，进入 User 18082。GET 返回本人完整地址簿；新增 POST，编辑和设默认 PUT，移除 DELETE。成功写仅返回新版本，再查本人列表。ID 和版本均用十进制字符串。
-- 两份契约共同遵循[本人查询规则](../../../doc/api/mall.md)。网关和资源服务分别校验签名、时效、Mall issuer、唯一受众 fluxcore-mall-api、客户端 fluxcore-mall-web、mall.access 与 customer 主体。身份只取认证上下文，拒绝未知字段、重复参数、非法路径和超范围数值，剥离伪造身份头。User 内省后核对账号启用及会话版本，写锁后再核当前账号状态，回滚失败写入。
+- 两份契约共同遵循[本人查询规则](../../../../doc/api/mall.md)。网关和资源服务分别校验签名、时效、Mall issuer、唯一受众 fluxcore-mall-api、客户端 fluxcore-mall-web、mall.access 与 customer 主体。身份只取认证上下文，拒绝未知字段、重复参数、非法路径和超范围数值，剥离伪造身份头。User 内省后核对账号启用及会话版本，写锁后再核当前账号状态，回滚失败写入。
 - 收件字段去首尾空白，拒绝空值和控制字符。手机号前端先去空格及短横线，线上契约为规范 11 位，服务端同样先归一再验证。明文仅在本人操作所需响应和授权库内使用，不持久化至浏览器。仅本机合成资料，生产前另审敏感字段保护和留存周期。
 - 通用响应 code、message、data、traceId，错误 data=null，X-Trace-Id 与正文一致，Cache-Control 为 no-store。400 参数错误、401 身份无效、403 缺 scope、404 非本人或缺失、409 版本或容量冲突、503 依赖不可用。网络结果未知只允许重查。仅记录操作、状态、耗时和追踪号，禁止输出请求体、地址和令牌。本人直接维护本地资料，无跨域状态传播，不新增事件。
 
 ## 联合评审范围
 
-Mall 首页 → 个人中心 → 地址簿 → 编辑抽屉。Admin 无入口，Auth 沿用托管登录。两份提案共同扩展 [targetPath](../../../fluxcore-mall/src/auth/protocol.ts) 和 session 恢复分支，仅精确放行已启用的 /account/addresses、/cart，保留原商品和首页规则，拒绝外站和附加参数。未登录需用户触发登录，取消不循环。开关独立，不要求先建购物车。
+Mall 首页 → 个人中心 → 地址簿 → 编辑抽屉。Admin 无入口，Auth 沿用托管登录。两份提案共同扩展 [targetPath](../../../../fluxcore-mall/src/auth/protocol.ts) 和 session 恢复分支，仅精确放行已启用的 /account/addresses、/cart，保留原商品和首页规则，拒绝外站和附加参数。未登录需用户触发登录，取消不循环。开关独立，不要求先建购物车。
 
 ## 数据库影响
 
@@ -43,4 +43,4 @@ Mall 首页 → 个人中心 → 地址簿 → 编辑抽屉。Admin 无入口，
 
 ## 待确认事项
 
-本版建议 User 同库、每人 20 条、大陆手机号、首条自动默认、删除默认自动接替、集合版本并发控制。与[购物车决策](../introduce-cart/design.md#待确认事项)同批确认。暂不涉及下单、投递及支付。
+本版建议 User 同库、每人 20 条、大陆手机号、首条自动默认、删除默认自动接替、集合版本并发控制。与[购物车决策](../2026-12-21-introduce-cart/design.md#待确认事项)同批确认。暂不涉及下单、投递及支付。

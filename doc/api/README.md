@@ -80,7 +80,7 @@
 
 ### 商城本人资源
 
-[收货地址](../../openspec/changes/add-mall-addresses/mall.openapi.yaml)由 User 管理，[购物车](../../openspec/changes/introduce-cart/mall.openapi.yaml)由 Cart 管理。只从已校验的消费者身份确定归属。写入携带集合版本，冲突或网络结果不明时重新查询，由用户核对后决定下一步。员工端无代操作入口。
+[收货地址](../../openspec/changes/archive/2026-12-21-add-mall-addresses/mall.openapi.yaml)由 User 管理，[购物车](../../openspec/changes/archive/2026-12-21-introduce-cart/mall.openapi.yaml)由 Cart 管理。只从已校验的消费者身份确定归属。写入携带集合版本，冲突或网络结果不明时重新查询，由用户核对后决定下一步。员工端无代操作入口。
 
 ### 订单确认与核对
 

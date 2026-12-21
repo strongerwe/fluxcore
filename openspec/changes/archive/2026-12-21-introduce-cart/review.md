@@ -1,6 +1,6 @@
 # 购物车 v1 实施评审 · 2026-12-20
 
-开发验证通过，待用户验收。联合构建和终端覆盖见[地址评审](../add-mall-addresses/review.md)。
+开发验证通过。2026-12-21 用户明确验收通过。联合构建和终端覆盖见[地址评审](../2026-12-21-add-mall-addresses/review.md)。
 
 - AC-001。根目录 `mvn -o package -DskipTests` 及 `python3 scripts/check-services.py` 验证九个 JAR 健康与冲突隔离。Gateway 与 Cart 直连拒绝匿名、员工，跨买家移除 404。日常 IDEA 服务恢复后本人读车与版本均 200。
 - AC-002、003。隔离 MySQL 8.4.13 同版加 2 一成一冲突，新版加 1 得 3。改为 5、取消勾选合计归零、移除、旧版本重放和数量边界通过。CartStoreTest 验证容量。模拟一万人按本人查行，EXPLAIN 为 ref，使用 PRIMARY，估计 1 行。实测持锁超时返回 503，版本未变，成功写入后重启 Cart 仍可读取。

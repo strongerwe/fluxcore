@@ -112,7 +112,7 @@
 
 | 开发分支提交 | 交付 | 状态 |
 | --- | --- | --- |
-| `d62799ba` | [收货地址](openspec/changes/add-mall-addresses/review.md)与[独立购物车](openspec/changes/introduce-cart/review.md) | 两项各完成 4 个任务，开发验证通过，分别待用户验收 |
+| `d62799ba` | [收货地址](openspec/changes/archive/2026-12-21-add-mall-addresses/review.md)与[独立购物车](openspec/changes/archive/2026-12-21-introduce-cart/review.md) | 两项各完成 4 个任务，开发验证通过，分别待用户验收 |
 | `496d9311` | [订单确认、提交、异步预占与双端查询](openspec/changes/archive/2026-12-20-add-order-checkout/review.md) | 6 项任务完成，用户验收通过。已为本地指定管理员开通查询权限，其他员工仍按名单校验 |
 | `5c091b90` | [正式订单规格](openspec/specs/order-checkout/spec.md)及归档 | 4 条需求、11 个场景，8 份设计基线校验通过。OpenSpec 全量严格校验 13/13 通过 |
 

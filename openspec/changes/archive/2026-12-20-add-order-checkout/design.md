@@ -6,7 +6,7 @@
 
 ## 需求与现状
 
-承接[架构](../../../../ARCHITECTURE.md)和[路线图](../../../../ROADMAP.md)第 3 周的第一段。Order 18085 目前仅有 OrderApplication。已核对[购物车](../../introduce-cart/mall.openapi.yaml)、[地址](../../add-mall-addresses/mall.openapi.yaml)、[库存契约](../2026-12-19-add-inventory-management/mall.openapi.yaml)、ReservationService 与 Ledger。前两项尚待用户验收，实施前按实际契约复核。库存提示只能说明是否有货，无法承诺购买数量。现有 Starter 只有基础依赖，可靠投递需要补齐。
+承接[架构](../../../../ARCHITECTURE.md)和[路线图](../../../../ROADMAP.md)第 3 周的第一段。Order 18085 目前仅有 OrderApplication。已核对[购物车](../2026-12-21-introduce-cart/mall.openapi.yaml)、[地址](../2026-12-21-add-mall-addresses/mall.openapi.yaml)、[库存契约](../2026-12-19-add-inventory-management/mall.openapi.yaml)、ReservationService 与 Ledger。前两项尚待用户验收，实施前按实际契约复核。库存提示只能说明是否有货，无法承诺购买数量。现有 Starter 只有基础依赖，可靠投递需要补齐。
 
 ## 联合评审范围
 

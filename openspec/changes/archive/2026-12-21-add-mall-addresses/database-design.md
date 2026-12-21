@@ -2,7 +2,7 @@
 
 ## 需求与数据归属
 
-AC-001 至 005。User 独占 fluxcore_user，承接 [V2](../../../fluxcore-user/src/main/resources/db/migration/V2__customer.sql)。以已有隔离实验的 MySQL 8.4.13 为基线，拟用 InnoDB、utf8mb4、utf8mb4_0900_ai_ci、UTC。实施前核对实例及连接时区。
+AC-001 至 005。User 独占 fluxcore_user，承接 [V2](../../../../fluxcore-user/src/main/resources/db/migration/V2__customer.sql)。以已有隔离实验的 MySQL 8.4.13 为基线，拟用 InnoDB、utf8mb4、utf8mb4_0900_ai_ci、UTC。实施前核对实例及连接时区。
 
 ## 表、字段与约束
 
