@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { benefitState, yuan } from "../marketing/model";
 import { onMounted, ref } from "vue";
 import {
   comparePayment,
@@ -30,6 +31,7 @@ const stock = {
 };
 const reasons = {
   USER_CANCELLED: "买家主动取消",
+  BENEFIT_REJECTED: "权益锁定失败",
   INSUFFICIENT: "库存不足",
   CREATE_TIMEOUT: "确认库存超时",
   PAYMENT_TIMEOUT: "待支付超时",
@@ -159,6 +161,15 @@ async function lookup() {
       <article v-if="data" aria-live="polite">
         <small>{{ data.orderNo }}</small>
         <h2>{{ states[data.status] }} · {{ stock[data.stockState] }}</h2>
+        <p v-if="data.promotion">
+          {{ data.promotion.kind === "FLASH" ? "秒杀" : "满减券" }} ·
+          {{ data.promotion.title }}<br />商品
+          {{ yuan(data.promotion.subtotalCent) }} · 优惠 −{{
+            yuan(data.promotion.discountCent)
+          }}
+          · {{ benefitState[data.promotion.state] }}
+          {{ data.promotion.review ? " · 待核对" : "" }}
+        </p>
         <p v-if="data.stockReview">库存确认待核对</p>
         <p v-if="data.paymentState === 'REVIEW'">
           已关闭订单检测到模拟到账，待核对

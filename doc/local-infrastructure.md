@@ -344,3 +344,39 @@ docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876
 按订单号、支付号、事件号与 TraceId 核对 order_outbox、payment_order、payment_ledger、payment_outbox、order_payment_inbox、库存流水及各库 trade_message_conflict。关闭后到账保留 REVIEW，人工核对，禁止自动退款或回改订单。回退先关双端开关，在网关拦截新增交易写入并隔离直连，保留消费、超时与核对。清空在途并确认无异常余额后再停 payment-local，保留库表和主题，不用旧版本覆盖新状态。
 
 仅在专用隔离库和 Broker 下扩展上节浏览器回归，追加 FLUXCORE_PAYMENT_TEST=isolated 和测试员工双权限。Maven 集成测试另需 FLUXCORE_ORDER_TEST=isolated、FLUXCORE_ORDER_SETTINGS 和 FLUXCORE_PAYMENT_SETTINGS 指向隔离配置，禁止复用日常凭据。
+
+## 营销中心与权益交易
+
+### 本机启用
+
+1. 在已有订单、支付、库存和双端登录都可用的环境，先关闭新增写入，核对各库待发消息、订单及卷挂载。备份 fluxcore_order，在隔离 MySQL 试恢复并应用 [Order V3](../fluxcore-order/src/main/resources/db/migration/V3__order_benefit.sql)。历史订单须保持原金额、空优惠和 NONE。
+2. 由迁移身份新建独立库 fluxcore_marketing，执行 [Marketing V1](../fluxcore-marketing/src/main/resources/db/migration/V1__marketing.sql)。核对版本后对 fluxcore_order 只执行一次 V3。营销应用仅在本库拥有 SELECT、INSERT，除回执与 Inbox 外按需加 UPDATE。原订单账号增加本库 order_benefit_inbox 的 SELECT、INSERT。应用账号不授予 DDL 或跨库权限。
+3. 私有 .env 增加独立的 MQ_MARKETING_SECRET 和 MARKETING_REDIS_SECRET，使用随机十六进制值。私有 .fluxcore/marketing-private.properties 填写 spring.datasource.username、spring.datasource.password、spring.data.redis.username（fluxcore_marketing）、spring.data.redis.password、fluxcore.mq.key（fluxcore_marketing_mq）、fluxcore.mq.secret。Redis 与 MQ 密钥分别对应 .env 两项。权限 600，禁止入库。仅允许 Redis 操作 mk:* 键。健康检查使用 PING。
+4. 核实 redis-data、broker-data 挂载，确认可短暂重启。以下命令更新两个容器的 ACL，保留卷。等待 Broker 就绪再创建主题。
+
+```sh
+docker compose config --quiet
+docker compose up -d --no-deps redis broker
+docker compose exec -T broker sh mqadmin brokerStatus -n namesrv:9876 -b 127.0.0.1:10911
+for topic in fc_marketing_grant_v1 fc_order_benefit_cmd_v1 fc_benefit_order_result_v1; do
+  docker compose exec -T broker sh mqadmin updateTopic -n namesrv:9876 -b 127.0.0.1:10911 -t "$topic" -r 2 -w 2
+done
+mvn -pl fluxcore-marketing,fluxcore-order,fluxcore-user,fluxcore-gateway -am package
+```
+
+5. 在 IDEA 启动 FluxCore Marketing JAR（18087），启用 marketing-local，FLUXCORE_MARKETING_SETTINGS 指向上述 properties 绝对路径。User、Order、Gateway 保留原有配置并追加 marketing-local。迁移后重启 Order 刷新列信息。先启动业务服务再开网关。Admin、Mall 各自私有 .env.development.local 设置 VITE_MARKETING_LOCAL=true 并确认 Vite 已重载。
+6. User 的 FLUXCORE_MARKETING_READERS、FLUXCORE_MARKETING_WRITERS 为逗号分隔的员工 ID，默认空。使用 properties 时对应 fluxcore.marketing.readers、fluxcore.marketing.writers。写入要求同时在两份名单、具有 ADMIN 角色和商品读取权限。仅按明确授权修改。重启 User 后刷新权限。订单与支付查询仍各自授权。
+
+### 核验与回退
+
+- 查健康和公开活动。空活动时 items 为空，未授权后台账号不显示中心。具备权限后，从工作台或顶部营销中心进入「秒杀活动」「优惠券」。商城首页 Banner 下方可进入两类活动，昵称菜单进入「我的权益」。
+- 排查时按 requestId 查 operation_receipt，按 campaign_id 复核 campaign.queued、issued、claim 和 benefit。按 order_no 查 benefit_binding 与订单快照，按 event_id 查双侧 Inbox、Outbox 和 trade_message_conflict。对账关注已关闭单残留锁、已付未核销、负余额和单人重复发放。禁止凭 Redis 数值补发。
+- 降级时 Marketing 设置 FLUXCORE_MARKETING_WRITES=false 停新发放，保留停止操作、本人查询和消息。待现有权益处理完再设置 Order 的 FLUXCORE_MARKETING_CHECKOUT=false，关闭新优惠试算和提交。配置变更需重启相应服务。必要时关闭两端入口。保留营销消费、支付、超时和对账，未清账前不移除服务、库表或主题。不要直接回退至不认识权益状态的旧订单版本。
+
+```sh
+curl -fsS http://127.0.0.1:18087/actuator/health
+curl -fsS 'http://127.0.0.1:18080/api/mall/marketing/campaigns?kind=FLASH'
+for group in fc_marketing_grant_v1_c fc_marketing_order_v1 fc_order_benefit_v1; do
+  docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876 -g "$group"
+done
+```

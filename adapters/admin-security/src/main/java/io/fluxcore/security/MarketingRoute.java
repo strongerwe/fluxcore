@@ -1,0 +1,53 @@
+package io.fluxcore.security;
+
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * 限定两端营销请求的路径、方法与匿名读取范围。
+ *
+ * <p>类型：enum；源文件：MarketingRoute.java</p>
+ * <p>创建时间：2026-12-21 11:57:49</p>
+ *
+ * @author stronger
+ * @version 1.0.0
+ * @since 2026-12-21
+ */
+public enum MarketingRoute {
+    LIST(false, "campaigns","GET","POST"),
+    SINGLE(false,"campaigns/:id","GET","PUT"),
+    PUBLISH(false,"campaigns/:id/publish","POST"),
+    STOP(false,"campaigns/:id/stop","POST"),
+    PROGRESS(false,"campaigns/:id/progress","GET"),
+    RECEIPT(false,"operations/:id","GET"),
+    PUBLIC_LIST(true,"campaigns","GET"),
+    PUBLIC_SINGLE(true,"campaigns/:id","GET"),
+    CLAIM(true,"campaigns/:id/claim","GET","POST"),
+    HISTORY(true,"claims","GET"),
+    WALLET(true,"benefits","GET"),
+    BENEFIT(true,"benefits/:id","GET");
+
+    public final boolean mall;
+    public final List<String> methods;
+    private final Pattern path;
+
+    MarketingRoute(boolean mall, String suffix, String... methods) {
+        this.mall = mall;
+        this.methods = List.of(methods);
+        path = Pattern.compile("/api/" + (mall ? "mall" : "admin") + "/marketing/" +
+                suffix.replace(":id", "[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"));
+    }
+
+    public boolean anonymous() {
+        return this == PUBLIC_LIST || this == PUBLIC_SINGLE;
+    }
+
+    public static MarketingRoute match(String path) {
+        for (var route : values()) {
+            if (route.path.matcher(path).matches()) {
+                return route;
+            }
+        }
+        return null;
+    }
+}

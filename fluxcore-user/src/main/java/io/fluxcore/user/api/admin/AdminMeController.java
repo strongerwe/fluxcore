@@ -28,7 +28,19 @@ final class AdminMeController {
     private final boolean products;
     private final boolean inventory;
 
+    private final java.util.Set<String> marketingReaders, marketingWriters;
+
+    private static java.util.Set<String> allowed(org.springframework.core.env.Environment env, String key) {
+        if (!env.matchesProfiles("marketing-local")) {
+            return java.util.Set.of();
+        }
+        return java.util.Arrays.stream(env.getProperty("fluxcore.marketing." + key, "").split(","))
+                .map(String::trim).filter(i -> i.matches("[1-9][0-9]*")).collect(java.util.stream.Collectors.toSet());
+    }
+
     AdminMeController(org.springframework.core.env.Environment environment) {
+        marketingReaders = allowed(environment, "readers");
+        marketingWriters = allowed(environment, "writers");
         orderReaders = environment.matchesProfiles("order-local")
                 ? java.util.Arrays.stream(environment.getProperty("fluxcore.order.readers", "").split(","))
                     .map(String::trim).filter(id -> id.matches("[1-9][0-9]*")).toList()
@@ -44,6 +56,14 @@ final class AdminMeController {
     @GetMapping("/api/admin/me")
     ResponseEntity<ApiResponse<AdminIdentity>> me(@AuthenticationPrincipal AdminIdentity identity,
                                                  @RequestAttribute(TraceId.KEY) String traceId) {
+        if (marketingReaders.contains(identity.id())) {
+            var access = new java.util.ArrayList<>(identity.permissions());
+            access.add("marketing:read");
+            if (products && "ADMIN".equals(identity.role()) && marketingWriters.contains(identity.id())) {
+                access.add("marketing:write");
+            }
+            identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(access));
+        }
         if (orderReaders.contains(identity.id())) {
             var permissions = new java.util.ArrayList<>(identity.permissions());
             permissions.add("order:read");

@@ -1,3 +1,4 @@
+import { publicOffer } from "../marketing/model";
 import { privateTarget } from "../member/routes";
 import { catalogEnabled, validTarget } from "../catalog/routes";
 import * as oauth from "oauth4webapi";
@@ -14,6 +15,7 @@ const client = {
 const loginKey = "mall.login";
 export const logoutKey = "mall.logout";
 export const targetPath = (path: string) =>
+  publicOffer(path) ||
   privateTarget(path) ||
   path === "/#categories" ||
   (catalogEnabled && validTarget(path))

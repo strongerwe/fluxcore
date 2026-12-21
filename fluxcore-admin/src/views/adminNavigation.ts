@@ -1,4 +1,6 @@
 import {
+  AlarmClock,
+  PriceTag,
   Wallet,
   Tickets,
   Box,
@@ -7,10 +9,11 @@ import {
   User,
 } from "@element-plus/icons-vue";
 
-type Access = { canOrders?: boolean; canPayments?: boolean } & Record<
-  "canRead" | "canCatalog" | "canInventory",
-  boolean | undefined
->;
+type Access = {
+  canMarketing?: boolean;
+  canOrders?: boolean;
+  canPayments?: boolean;
+} & Record<"canRead" | "canCatalog" | "canInventory", boolean | undefined>;
 
 const centers = [
   {
@@ -70,6 +73,25 @@ const centers = [
       },
     ],
   },
+  {
+    label: "营销中心",
+    links: [
+      {
+        label: "秒杀活动",
+        to: "/marketing/flash",
+        permission: "canMarketing",
+        icon: AlarmClock,
+        description: "单件限时抢购资格与发放进度",
+      },
+      {
+        label: "优惠券",
+        to: "/marketing/coupons",
+        permission: "canMarketing",
+        icon: PriceTag,
+        description: "全场满减券与发放进度",
+      },
+    ],
+  },
 ] as const;
 
 export function visibleCenters(access: Access) {
@@ -89,6 +111,7 @@ export function currentNavigation(
     const link = center.links.find(
       (item) =>
         item.to === path ||
+        (item.to.startsWith("/marketing/") && path.startsWith(item.to + "/")) ||
         (item.to === "/products" && path.startsWith("/products/")),
     );
     if (link) return { center, link };

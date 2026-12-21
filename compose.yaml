@@ -20,7 +20,18 @@ services:
     image: redis:7.4-alpine
     environment:
       REDISCLI_AUTH: ${LOCAL_PASSWORD:?}
-    command: ["sh", "-ec", "umask 077; echo \"requirepass $$REDISCLI_AUTH\" > /tmp/redis.conf; chown redis:redis /tmp/redis.conf; exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes"]
+      MARKETING_REDIS_SECRET: ${MARKETING_REDIS_SECRET:-}
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        echo "requirepass $$REDISCLI_AUTH" > /tmp/redis.conf
+        if [ -n "$$MARKETING_REDIS_SECRET" ]; then
+          echo "user fluxcore_marketing on >$$MARKETING_REDIS_SECRET ~mk:* +ping +hello +client|setinfo +client|setname +eval +evalsha +get +set +incr +decr +exists +pexpire +expireat +pexpireat +hexists +hset +hmset +hget +hdel +hlen +zadd +zrem +zcount +zcard" >> /tmp/redis.conf
+        fi
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes
     ports: ["127.0.0.1:6379:6379"]
     volumes: ["redis-data:/data"]
     healthcheck:
@@ -38,6 +49,7 @@ services:
     environment:
       JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=512m"
       MQ_SECRET: ${LOCAL_PASSWORD:?}
+      MQ_MARKETING_SECRET: ${MQ_MARKETING_SECRET:-}
       MQ_PAYMENT_SECRET: ${MQ_PAYMENT_SECRET:-}
       MQ_ORDER_SECRET: ${MQ_ORDER_SECRET:-}
       MQ_INVENTORY_SECRET: ${MQ_INVENTORY_SECRET:-}
@@ -68,6 +80,9 @@ services:
             topicPerms:
               - fc_order_stock_cmd_v1=PUB
               - fc_order_payment_cmd_v1=PUB
+              - fc_order_benefit_cmd_v1=PUB
+              - fc_benefit_order_result_v1=SUB
+              - "%RETRY%fc_order_benefit_v1=PUB|SUB"
               - fc_payment_order_result_v1=SUB
               - "%RETRY%fc_order_payment_v1=PUB|SUB"
               - fc_inventory_order_result_v1=SUB
@@ -75,6 +90,7 @@ services:
             groupPerms:
               - fc_order_stock_v1=PUB|SUB
               - fc_order_payment_v1=PUB|SUB
+              - fc_order_benefit_v1=PUB|SUB
         ACL
         fi
         if [ -n "$$MQ_INVENTORY_SECRET" ]; then
@@ -90,6 +106,24 @@ services:
               - "%RETRY%fc_inventory_order_v1=PUB|SUB"
             groupPerms:
               - fc_inventory_order_v1=PUB|SUB
+        ACL
+        fi
+        if [ -n "$$MQ_MARKETING_SECRET" ]; then
+          cat >> ../conf/plain_acl.yml <<ACL
+          - accessKey: fluxcore_marketing_mq
+            secretKey: "$$MQ_MARKETING_SECRET"
+            admin: false
+            defaultTopicPerm: DENY
+            defaultGroupPerm: DENY
+            topicPerms:
+              - fc_marketing_grant_v1=PUB|SUB
+              - fc_order_benefit_cmd_v1=SUB
+              - fc_benefit_order_result_v1=PUB
+              - "%RETRY%fc_marketing_grant_v1_c=PUB|SUB"
+              - "%RETRY%fc_marketing_order_v1=PUB|SUB"
+            groupPerms:
+              - fc_marketing_grant_v1_c=PUB|SUB
+              - fc_marketing_order_v1=PUB|SUB
         ACL
         fi
         if [ -n "$$MQ_PAYMENT_SECRET" ]; then

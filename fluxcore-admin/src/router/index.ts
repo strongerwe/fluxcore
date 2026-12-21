@@ -1,3 +1,4 @@
+import { marketingEnabled } from "../marketing/model";
 import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { createRouter, type RouterHistory } from "vue-router";
 import HomeView from "../views/HomeView.vue";
@@ -19,6 +20,13 @@ export function makeRouter(
     routes: [
       ...(staff
         ? [
+            ...(marketingEnabled
+              ? ["/marketing/flash", "/marketing/coupons"].flatMap((p) => [
+                  p,
+                  p + "/new",
+                  p + "/:campaignId([a-f0-9-]{36})",
+                ])
+              : []),
             ...(paymentsEnabled ? ["/trade/payments"] : []),
             ...(ordersEnabled ? ["/trade/orders"] : []),
             "/",

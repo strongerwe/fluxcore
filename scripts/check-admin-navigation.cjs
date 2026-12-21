@@ -21,11 +21,13 @@ async function run() {
     const sidebar = p.locator("aside nav");
     const toggle = p.getByRole("button", { name: "后台导航" });
     const drawer = p.locator("#admin-menu");
+    const marketing = process.env.FLUXCORE_MARKETING_UI === "enabled";
     const pages = [
       ["人员管理", "/system/staff"],
       ["商品管理", "/products"],
       ["类目与品牌", "/product/catalog"],
       ["库存管理", "/inventory"],
+      ...(marketing ? [["秒杀活动", "/marketing/flash"], ["优惠券", "/marketing/coupons"]] : []),
     ];
     const check = async (label, path) => {
       await p.locator("h1").filter({ hasText: label }).waitFor();
@@ -36,7 +38,7 @@ async function run() {
       );
       assert.equal(
         await top.locator("[aria-current]").innerText(),
-        path === "/system/staff" ? "管理中心" : "商品中心",
+        path === "/system/staff" ? "管理中心" : path.startsWith("/marketing/") ? "营销中心" : "商品中心",
       );
       assert((await p.locator(".crumb").innerText()).includes(label));
       assert(
@@ -84,7 +86,7 @@ async function run() {
         const card = p.locator('.centers a[href="' + path + '"]');
         await card.waitFor();
         assert.equal(await p.locator("aside").count(), 0);
-        assert.equal(await p.getByText("营销中心").count(), 0);
+        assert.equal(await p.locator('.centers a[href="/marketing/flash"]').count(), marketing ? 1 : 0);
         await card.click();
         await check(label, path);
         await back();
@@ -108,14 +110,21 @@ async function run() {
         await top.getByText("商品中心").click();
         await check(...pages[1]);
         await p.getByLabel("折叠侧栏").click();
-        for (const [label, path] of pages.slice(1)) {
+        for (const [label, path] of pages.slice(1,4)) {
           await sidebar.getByLabel(label).press("Enter");
           await check(label, path);
+        }
+        if (marketing) {
+          await top.getByText("营销中心").click();
+          for (const [label,path] of pages.slice(4)) {
+            await sidebar.getByLabel(label).press("Enter");
+            await check(label,path);
+          }
         }
         await p.getByLabel("展开侧栏").click();
       }
       await back();
-      console.log(width, "工作台与导航四项通过");
+      console.log(width, "工作台与导航通过", pages.length);
     }
     let staff = true;
     await p.route("**/api/admin/me", async (r) => {

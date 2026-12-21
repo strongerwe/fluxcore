@@ -42,6 +42,19 @@ class OrderStore {
         this.tx = tx;
     }
 
+    // 允许兼容读端先于 V3 部署。迁移完成后重启服务刷新元数据。
+    private volatile Boolean benefitSchema;
+
+    boolean benefitsInstalled() {
+        if (benefitSchema == null) {
+            benefitSchema = db.queryForObject("""
+                SELECT COUNT(*)=3 FROM information_schema.columns WHERE table_schema=DATABASE()
+                AND table_name='trade_order' AND column_name IN ('promotion','benefit_state','benefit_review')
+                """, Boolean.class);
+        }
+        return Boolean.TRUE.equals(benefitSchema);
+    }
+
     String encode(Object o) {
         try {
             return json.writeValueAsString(o);
@@ -76,6 +89,9 @@ class OrderStore {
     }
 
     Object preview(long owner, Quote q) {
+        if (q.promotion()!=null && !benefitsInstalled()) {
+            throw new Failure(503,"MARKETING_UNAVAILABLE");
+        }
         var in = q.intent();
         unused(owner, in.cartVersion());
         String id = UUID.randomUUID().toString();
@@ -83,9 +99,20 @@ class OrderStore {
                 INSERT INTO order_preview(preview_id,customer_id,source,cart_version,address_id,address_version,
                   snapshot,created_at,expires_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)+INTERVAL 5 MINUTE)
                 """, id, owner, in.source(), in.cartVersion(), in.addressId(), in.addressVersion(), encode(q)));
+        var promo = q.promotion();
+        if (promo != null) {
+            db.update("UPDATE order_preview SET expires_at=LEAST(expires_at,?) WHERE preview_id=?",
+                    java.sql.Timestamp.from(promo.expiresAt()),id);
+        }
         var expires = db.queryForObject("SELECT expires_at FROM order_preview WHERE preview_id=?", java.sql.Timestamp.class, id);
-        return Map.of("previewId", id, "expiresAt", expires.toInstant(), "source", in.source(), "shipping", q.shipping(),
-                "lines", q.lines(), "subtotalCent", q.amountCent(), "freightCent", 0, "discountCent", 0, "amountCent", q.amountCent());
+        var result = new LinkedHashMap<String,Object>(Map.of("previewId", id, "expiresAt", expires.toInstant(), "source", in.source(), "shipping", q.shipping(),
+                "lines", q.lines(), "subtotalCent", q.amountCent(), "freightCent", 0, "discountCent", 0, "amountCent", q.amountCent()));
+        if (promo != null) {
+            result.put("subtotalCent",promo.subtotalCent());
+            result.put("discountCent",promo.discountCent());
+            result.put("promotion",Map.of("benefitId",promo.benefitId(),"title",promo.title(),"kind",promo.kind(),"expiresAt",promo.expiresAt()));
+        }
+        return result;
     }
 
     Receipt find(long owner, String id) {
@@ -116,7 +143,7 @@ class OrderStore {
             unused(owner, old.intent().cartVersion());
             var fresh = remote.quote(a, old.intent());
             if (!fresh.equals(old)) {
-                throw new Failure(409, "ITEM_CHANGED");
+                throw new Failure(409,old.promotion() == null ? "ITEM_CHANGED" : "PRICE_CHANGED");
             }
             remote.verifyActor(a, true);
             try {
@@ -163,6 +190,9 @@ class OrderStore {
                     key, l.productId(), l.skuId(), l.name(), encode(l.specs()), l.unitPriceCent(), l.quantity(), l.lineCent()));
         }
         command(no, 1, a.trace(), quote.lines());
+        if (quote.promotion() != null) {
+            BenefitFlow.hold(db,this,no,owner,quote,a.trace());
+        }
         if (db.update("""
                 UPDATE order_preview SET order_no=? WHERE preview_id=? AND customer_id=? AND order_no IS NULL
                 AND expires_at>UTC_TIMESTAMP(6)
@@ -214,6 +244,12 @@ class OrderStore {
                     out.put("status", rs.getString("status"));
                     out.put("stockState", rs.getString("stock_state"));
                     out.put("paymentState", rs.getString("payment_state"));
+                    if (benefitsInstalled() && rs.getString("promotion") != null) {
+                        var p = decode(rs.getString("promotion"),Promotion.class);
+                        out.put("promotion",Map.of("kind",p.kind(),"title",p.title(),"subtotalCent",p.subtotalCent(),
+                                "discountCent",p.discountCent(),"state",rs.getString("benefit_state"),"review",rs.getBoolean("benefit_review"),
+                                owner == null ? "campaignId" : "benefitId",owner == null ? p.campaignId() : p.benefitId()));
+                    }
                     out.put("stockReview", rs.getBoolean("stock_review"));
                     out.put("closeReason", rs.getString("close_reason"));
                     out.put("amountCent", rs.getLong("amount_cent"));

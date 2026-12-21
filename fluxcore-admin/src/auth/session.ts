@@ -1,3 +1,4 @@
+import { marketingEnabled, uuid } from "../marketing/model";
 import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { inventoryPermission } from "../inventory/model";
 import { computed, ref, shallowRef } from "vue";
@@ -54,6 +55,62 @@ export const useSession = defineStore("admin", () => {
       profile.value?.permissions.includes("product:" + action),
     );
   const canCatalog = computed(() => canProduct("read"));
+  const canMarketing = computed(
+    () =>
+      marketingEnabled &&
+      !message.value &&
+      !!profile.value?.permissions.includes("marketing:read"),
+  );
+  const canRunMarketing = computed(
+    () =>
+      canMarketing.value &&
+      canCatalog.value &&
+      !!profile.value?.permissions.includes("marketing:write"),
+  );
+  async function marketing<T>(
+    path: string,
+    method: "GET" | "POST" | "PUT" = "GET",
+    data?: unknown,
+  ): Promise<T> {
+    const permitted = () =>
+      canMarketing.value &&
+      ((method === "GET" && !path.startsWith("operations/")) ||
+        canRunMarketing.value);
+    if (
+      !token ||
+      !permitted() ||
+      !new RegExp(
+        "^(campaigns(/" +
+          uuid +
+          "(/(publish|stop|progress))?)?|operations/" +
+          uuid +
+          ")$",
+      ).test(path)
+    )
+      throw new RequestFailure("forbidden");
+    const epoch = generation;
+    try {
+      const res = await request<{ code: string; data: T }>(
+        "marketing/" + path,
+        method,
+        data,
+      );
+      if (
+        epoch !== generation ||
+        !permitted() ||
+        res.data.code !== "OK" ||
+        !res.data.data
+      )
+        throw new RequestFailure("http", res.traceId);
+      return res.data.data;
+    } catch (e) {
+      if (epoch === generation && e instanceof RequestFailure) {
+        if (e.kind === "login") reset("登录已失效，请重新登录");
+        if (e.kind === "forbidden") await refresh();
+      }
+      throw e;
+    }
+  }
   const canOrders = computed(
     () =>
       ordersEnabled &&
@@ -346,6 +403,9 @@ export const useSession = defineStore("admin", () => {
     staff: { request: staffRequest },
     catalog: { request: catalogRequest },
     canCatalog,
+    marketing,
+    canMarketing,
+    canRunMarketing,
     canOrders,
     canPayments,
     order,

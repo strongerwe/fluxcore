@@ -12,6 +12,7 @@ import io.fluxcore.security.AdminFailure;
 import io.fluxcore.security.CatalogRoute;
 import io.fluxcore.security.InventoryRoute;
 import io.fluxcore.security.OrderRoute;
+import io.fluxcore.security.MarketingRoute;
 import io.fluxcore.security.AdminTokens;
 import io.fluxcore.security.MallRoute;
 import org.springframework.cloud.gateway.route.RouteLocator;
@@ -163,6 +164,30 @@ class AdminGateway {
     }
 
     @Bean
+    @Profile("marketing-local & mall-local")
+    RouteLocator marketingRoutes(RouteLocatorBuilder builder) {
+        return builder.routes().route("marketing", r -> r.predicate(exchange -> {
+            var req = exchange.getRequest();
+            var route = MarketingRoute.match(req.getURI().getRawPath());
+            return route != null && route.methods.contains(req.getMethod().name());
+        }).filters(f -> f.removeResponseHeader("Set-Cookie")).uri("http://127.0.0.1:18087")).build();
+    }
+
+    @Bean
+    @Profile("marketing-local & mall-local")
+    WebFilter marketingAccess(AdminTokens staff,
+            @org.springframework.beans.factory.annotation.Qualifier("mallVerifier") AdminTokens customers,
+            ObjectMapper json) {
+        return (exchange, chain) -> {
+            var route = MarketingRoute.match(exchange.getRequest().getURI().getRawPath());
+            if (route == null) {
+                return chain.filter(exchange);
+            }
+            return access(route.mall ? customers : staff, json, route.mall, route.methods).filter(exchange, chain);
+        };
+    }
+
+    @Bean
     @Profile("order-local & mall-local & payment-local")
     RouteLocator paymentRoutes(RouteLocatorBuilder builder) {
         return builder.routes().route("payment-record", r -> r.predicate(exchange -> {
@@ -273,10 +298,11 @@ class AdminGateway {
                 return Mono.empty();
             });
             // 公钥缓存未命中时需访问 Auth，避免在 Netty 事件循环执行阻塞操作。
-            boolean anonymous = registered != null && mall && headers.isEmpty()
+            var marketing = MarketingRoute.match(request.getURI().getRawPath());
+            boolean anonymous = (marketing == null || marketing.anonymous()) && registered != null && mall && headers.isEmpty()
                     && OrderRoute.match(request.getURI().getRawPath()) == null
                     && MallRoute.match(request.getURI().getRawPath()) == null;
-            return Mono.fromCallable(() -> anonymous ? "" : verify(headers, verifier, trace, domain))
+            return Mono.fromCallable(() -> anonymous ? "" : verify(headers, verifier, trace, domain, marketing, request.getMethod().name(), json))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMap(value -> {
                         boolean body = request.getHeaders().getContentLength() > 0
@@ -312,13 +338,16 @@ class AdminGateway {
         };
     }
 
-    private String verify(List<String> headers, AdminTokens verifier, String trace, AdminTokens.Domain domain) {
+    private String verify(List<String> headers, AdminTokens verifier, String trace, AdminTokens.Domain domain, MarketingRoute route, String method, ObjectMapper mapper) {
         if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw AdminTokens.invalid();
         }
         String value = headers.getFirst();
         var jwt = verifier.verify(value.substring(7), trace);
         AdminTokens.requireScope(jwt, domain);
+        if (route != null) {
+            io.fluxcore.security.MarketingAccess.verify(mapper, route, method, value, trace, jwt.getSubject());
+        }
         return value;
     }
 

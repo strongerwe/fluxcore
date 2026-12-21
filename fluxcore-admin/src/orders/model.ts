@@ -11,6 +11,15 @@ export const states = {
   CLOSED: "已关闭",
 };
 export type Snapshot = {
+  promotion?: {
+    title: string;
+    kind: "FLASH" | "COUPON";
+    discountCent: number;
+    subtotalCent: number;
+    state: string;
+    review: boolean;
+  };
+
   orderNo: string;
   status: keyof typeof states;
   stockState: "UNKNOWN" | "RESERVED" | "RELEASED" | "REJECTED" | "CONFIRMED";
@@ -24,6 +33,7 @@ export type Snapshot = {
   deadlineAt: string | null;
   closedAt: string | null;
   closeReason:
+    | "BENEFIT_REJECTED"
     | "INSUFFICIENT"
     | "CREATE_TIMEOUT"
     | "PAYMENT_TIMEOUT"

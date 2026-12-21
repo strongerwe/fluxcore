@@ -1,3 +1,4 @@
+import { accessPath, publicOffer } from "../marketing/model";
 import { pendingKey, selection } from "../orders/model";
 import { privateTarget } from "../member/routes";
 import { ref, shallowRef } from "vue";
@@ -173,7 +174,8 @@ export const useSession = defineStore("mall", () => {
       protocol.clearTransactions();
       destination.value = protocol.targetPath(pathname + search + hash);
       if (
-        (privateTarget(destination.value) ||
+        (publicOffer(destination.value) ||
+          privateTarget(destination.value) ||
           pathname === "/" ||
           destination.value.startsWith("/products")) &&
         sessionStorage.getItem(resumeKey)
@@ -221,9 +223,10 @@ export const useSession = defineStore("mall", () => {
     if (
       !profile.value ||
       !token ||
-      !/^(orders(\/FC[A-F0-9]{32}(\/(cancel|simulate-payment))?)?|order-previews(\/[a-f0-9-]{36}\/result)?|addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
-        path,
-      )
+      (!accessPath(path, method) &&
+        !/^(orders(\/FC[A-F0-9]{32}(\/(cancel|simulate-payment))?)?|order-previews(\/[a-f0-9-]{36}\/result)?|addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
+          path,
+        ))
     )
       throw new RequestFailure("path");
     const epoch = generation;

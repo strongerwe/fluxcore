@@ -1,3 +1,4 @@
+import { privateOffer } from "../marketing/model";
 import { catalogEnabled } from "../catalog/routes";
 export const addressesEnabled = import.meta.env.VITE_ADDRESS_LOCAL === "true";
 export const cartEnabled =
@@ -14,6 +15,7 @@ export function privateTarget(
   orders = ordersEnabled,
 ) {
   return (
+    privateOffer(path) ||
     (orders && /^\/(checkout|orders(\/FC[A-F0-9]{32})?)$/.test(path)) ||
     (addresses && path === "/account/addresses") ||
     (cart && path === "/cart")

@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import {
+  marketingEnabled,
+  missing,
+  yuan,
+  type Benefit,
+  type Page,
+} from "../marketing/model";
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 import { useSession } from "../auth/session";
@@ -21,6 +28,34 @@ const session = useSession(),
   router = useRouter();
 const key = pendingKey(session.profile!.id);
 const source = selection.value;
+const coupons = ref<Benefit[]>([]),
+  coupon = ref(""),
+  couponError = ref(""),
+  nextCoupon = ref<string | null>(),
+  loadingCoupons = ref(false);
+async function loadCoupons() {
+  if (loadingCoupons.value) return;
+  loadingCoupons.value = true;
+  couponError.value = "";
+  try {
+    const result = await session.member<Page<Benefit>>(
+      "marketing/benefits",
+      "GET",
+      { kind: "COUPON", cursor: nextCoupon.value || undefined },
+    );
+    if (!live) return;
+    coupons.value.push(
+      ...result.items.filter(
+        (b) => b.state === "AVAILABLE" && "thresholdCent" in b.rule,
+      ),
+    );
+    nextCoupon.value = result.nextCursor;
+  } catch (e) {
+    couponError.value = hint(e);
+  } finally {
+    loadingCoupons.value = false;
+  }
+}
 const back =
   source?.source === "DIRECT" ? "/products/" + source.productId : "/cart";
 const busy = ref(false),
@@ -52,6 +87,10 @@ let live = true,
   clock = 0,
   timer = 0;
 const messages: Record<string, string> = {
+  BENEFIT_INVALID: "权益失效，请重新选择",
+  BENEFIT_LOCKED: "权益已锁定，请核对原订单",
+  THRESHOLD_NOT_MET: "未达到满减门槛，请重新选择",
+  PRICE_CHANGED: "价格已变动，请重新核对",
   ADDRESS_CHANGED: "地址已更新，请重查后重新选择",
   CART_CHANGED: "购物车已变化，请返回购物车重新勾选",
   ITEM_CHANGED: "商品或价格已变动，请重新核对",
@@ -91,6 +130,7 @@ async function quote(refresh = true) {
     if (!chosen.value) return;
     preview.value = await session.member<Preview>("order-previews", "POST", {
       ...source,
+      ...(coupon.value ? { benefitId: coupon.value } : {}),
       addressId: chosen.value,
       addressVersion: version.value,
     });
@@ -197,7 +237,10 @@ async function abandon() {
 onMounted(() => {
   clock = globalThis.window.setInterval(() => (now.value = Date.now()), 1000);
   if (pending.value) void lookup();
-  else void quote();
+  else {
+    void quote();
+    if (marketingEnabled && source && !source.benefitId) void loadCoupons();
+  }
 });
 onBeforeUnmount(() => {
   live = false;
@@ -256,6 +299,51 @@ onBeforeUnmount(() => {
         </button></template
       >
     </div>
+    <div
+      v-if="
+        marketingEnabled && source && !source.benefitId && !pending && !related
+      "
+      class="member-card"
+    >
+      <label
+        >优惠券
+        <select
+          v-model="coupon"
+          :disabled="busy"
+          @change="quote(false)"
+          style="
+            max-width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+          "
+        >
+          <option value="">不使用优惠券</option>
+          <option
+            v-for="c in coupons"
+            :key="c.benefitId"
+            :value="c.benefitId"
+            :disabled="!!preview && missing(c, preview.subtotalCent) > 0"
+          >
+            {{ c.title }} ·
+            {{ "reductionCent" in c.rule ? yuan(c.rule.reductionCent) : "" }}
+            {{
+              preview && missing(c, preview.subtotalCent)
+                ? "还差 " + yuan(missing(c, preview.subtotalCent))
+                : ""
+            }}
+          </option>
+        </select></label
+      >
+      <span v-if="couponError" role="alert">{{ couponError }}</span>
+      <button
+        v-if="nextCoupon || couponError"
+        :disabled="loadingCoupons"
+        @click="loadCoupons"
+      >
+        加载优惠券
+      </button>
+    </div>
     <div v-if="preview" class="columns">
       <div>
         <BasketSummary :value="preview"
@@ -281,7 +369,10 @@ onBeforeUnmount(() => {
           商品金额 <b>{{ money(preview.subtotalCent) }}</b>
         </p>
         <p>
-          运费 <b>{{ money(preview.freightCent) }}</b>
+          <span v-if="preview.promotion"
+            >{{ preview.promotion.title }} · −{{ money(preview.discountCent) }}
+            {{ source?.benefitId ? " · 秒杀单不可叠加优惠券" : "" }}<br /></span
+          >运费 <b>{{ money(preview.freightCent) }}</b>
         </p>
         <p v-if="old !== undefined && old !== preview.amountCent" role="alert">
           价格变动 {{ money(old) }} → {{ money(preview.amountCent) }}

@@ -1,4 +1,4 @@
-import { privateTarget } from "./member/routes";
+import { targetPath } from "./auth/protocol";
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { createWebHistory } from "vue-router";
@@ -21,8 +21,9 @@ void initialized.then(() => {
   if (
     callback &&
     session.profile &&
-    (session.destination.startsWith("/products") ||
-      privateTarget(session.destination))
+    session.destination !== "/" &&
+    session.destination !== "/#categories" &&
+    targetPath(session.destination) === session.destination
   )
     void router.replace(session.destination);
 });

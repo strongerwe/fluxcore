@@ -2,7 +2,7 @@ import { shallowRef } from "vue";
 export type Source =
   | { source: "CART"; cartVersion: string }
   | { source: "DIRECT"; productId: string; skuId: string; quantity: number };
-export const selection = shallowRef<Source>();
+export const selection = shallowRef<Source & { benefitId?: string }>();
 export const pendingKey = (id: string) => "mall.submission." + id;
 export const validNo = (no: string) => /^FC[A-F0-9]{32}$/.test(no);
 export const states = {
@@ -14,6 +14,7 @@ export const states = {
 };
 export const reasons = {
   USER_CANCELLED: "已主动取消",
+  BENEFIT_REJECTED: "优惠未能锁定",
   INSUFFICIENT: "库存不足，未扣款",
   CREATE_TIMEOUT: "确认库存超时",
   PAYMENT_TIMEOUT: "待支付超时",
@@ -40,6 +41,12 @@ export type Snapshot = {
   }[];
 };
 export type Preview = Snapshot & {
+  promotion?: {
+    title: string;
+    kind: "FLASH" | "COUPON";
+    benefitId: string;
+    expiresAt: string;
+  };
   previewId: string;
   expiresAt: string;
   freightCent: number;
@@ -53,7 +60,16 @@ export type Summary = Receipt & {
   amountCent: number;
   createdAt: string;
 };
-export type Detail = Snapshot &
+export type Detail = {
+  promotion?: {
+    title: string;
+    kind: "FLASH" | "COUPON";
+    discountCent: number;
+    subtotalCent: number;
+    state: string;
+    review: boolean;
+  };
+} & Snapshot &
   Receipt & {
     source: "CART" | "DIRECT";
     createdAt: string;
@@ -79,12 +95,13 @@ export const pendingStatus = (s: string) => s === "CREATING" || s === "CLOSING";
 
 type Progress = Pick<
   Detail,
-  "status" | "paymentState" | "stockState" | "stockReview"
+  "status" | "paymentState" | "stockState" | "stockReview" | "promotion"
 >;
 export const pollDelays = [2000, 3000, 5000, 10000, 10000];
 export function watchTrade(d: Progress) {
   return (
     pendingStatus(d.status) ||
+    d.promotion?.state === "REDEEMING" ||
     d.paymentState === "PROCESSING" ||
     (d.status === "PAID" && d.stockState === "RESERVED")
   );

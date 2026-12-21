@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import OffersView from "../marketing/OffersView.vue";
+import { marketingEnabled } from "../marketing/model";
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -302,6 +304,11 @@ onUnmounted(() => {
           <small v-if="stockTrace">追踪号 {{ stockTrace }}</small>
           <small v-else>库存以提交订单时为准</small>
         </div>
+        <OffersView
+          v-if="marketingEnabled"
+          :sku="selected.id"
+          :key="'offers' + selected.id"
+        />
         <AddCart
           v-if="cartEnabled || ordersEnabled"
           :available="stock === '有货'"

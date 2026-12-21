@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CampaignView from "../marketing/CampaignView.vue";
 import OrderLookup from "../orders/OrderLookup.vue";
 import LogoutDialog from "./LogoutDialog.vue";
 import StaffDirectory from "./StaffDirectory.vue";
@@ -32,11 +33,15 @@ const openNav = ref(false);
 const centers = computed(() => visibleCenters(session));
 const current = computed(() => currentNavigation(centers.value, route.path));
 const detail = computed(() =>
-  route.path === "/products/new"
-    ? "新建商品"
-    : route.path.endsWith("/edit")
-      ? "编辑商品"
-      : "商品详情",
+  route.path.startsWith("/marketing/")
+    ? route.path.endsWith("/new")
+      ? "新建活动"
+      : "活动详情"
+    : route.path === "/products/new"
+      ? "新建商品"
+      : route.path.endsWith("/edit")
+        ? "编辑商品"
+        : "商品详情",
 );
 function closeDrawer() {
   drawer.value?.close();
@@ -69,6 +74,7 @@ watch(
       if (
         route.meta.catalog ||
         route.path === "/" ||
+        route.path.startsWith("/marketing/") ||
         route.path === "/trade/orders" ||
         route.path === "/trade/payments" ||
         route.path === "/system/staff"
@@ -264,6 +270,13 @@ watch(
           <p>{{ session.message }}</p>
           <button class="action" @click="session.refresh">重新查询</button>
         </section>
+        <template v-else-if="route.path.startsWith('/marketing/')"
+          ><CampaignView
+            v-if="session.canMarketing"
+            :key="session.profile.id + route.path + session.canRunMarketing"
+          />
+          <p v-else role="alert">无营销访问权限</p></template
+        >
         <template v-else-if="route.path === '/trade/payments'">
           <OrderLookup
             v-if="session.canPayments"

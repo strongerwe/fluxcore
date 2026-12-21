@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import OffersView from "../marketing/OffersView.vue";
+import { marketingEnabled, privateOffer } from "../marketing/model";
 import CheckoutView from "../orders/CheckoutView.vue";
 import OrdersView from "../orders/OrdersView.vue";
 import { addressesEnabled, cartEnabled, ordersEnabled } from "../member/routes";
@@ -99,6 +101,10 @@ function show(name: string) {
         ><button v-if="!catalogEnabled" @click="show('我的订单')">
           我的订单
         </button>
+        <template v-if="marketingEnabled"
+          ><RouterLink to="/flash">限时秒杀</RouterLink
+          ><RouterLink to="/coupons">领券中心</RouterLink></template
+        >
       </nav>
       <div class="tools">
         <button
@@ -144,6 +150,13 @@ function show(name: string) {
         <p>登录名 {{ session.profile.login }}</p>
         <p>会员编号 {{ session.profile.id }}</p>
         <RouterLink
+          v-if="marketingEnabled"
+          class="address-entry"
+          to="/account/benefits"
+          @click="account = false"
+          >我的权益<ArrowRight
+        /></RouterLink>
+        <RouterLink
           v-if="ordersEnabled"
           class="address-entry"
           to="/orders"
@@ -187,13 +200,15 @@ function show(name: string) {
     <section v-if="route.meta.member && !session.profile" class="member-page">
       <h1>
         {{
-          route.path === "/cart"
-            ? "购物车"
-            : route.path === "/checkout"
-              ? "确认订单"
-              : route.path.startsWith("/orders")
-                ? "我的订单"
-                : "收货地址"
+          privateOffer(route.path)
+            ? "我的权益"
+            : route.path === "/cart"
+              ? "购物车"
+              : route.path === "/checkout"
+                ? "确认订单"
+                : route.path.startsWith("/orders")
+                  ? "我的订单"
+                  : "收货地址"
         }}
       </h1>
       <p v-if="session.busy">正在验证身份…</p>
@@ -205,6 +220,10 @@ function show(name: string) {
         登录后查看
       </button>
     </section>
+    <OffersView
+      v-else-if="route.meta.marketing || privateOffer(route.path)"
+      :key="route.path + (session.profile?.id || 'guest')"
+    />
     <CheckoutView
       v-else-if="route.path === '/checkout'"
       :key="session.profile?.id"
@@ -268,6 +287,14 @@ function show(name: string) {
           </button>
         </div>
       </section>
+      <div class="offers-strip" v-if="marketingEnabled">
+        <RouterLink to="/flash"
+          ><b>限时秒杀</b><span>抢单件特价资格 →</span></RouterLink
+        >
+        <RouterLink to="/coupons"
+          ><b>领券中心</b><span>全场满减券 →</span></RouterLink
+        >
+      </div>
       <section v-if="!catalogEnabled" id="categories">
         <div class="heading">
           <h2>探索分类</h2>

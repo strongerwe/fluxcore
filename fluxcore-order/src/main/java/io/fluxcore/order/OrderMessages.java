@@ -36,14 +36,14 @@ class OrderMessages {
         this.tx = tx;
     }
 
-    record State(String status, long version, long stock, boolean expired) {
+    record State(String status, long version, long stock, boolean expired, String benefit) {
     }
 
     private State lock(String no) {
         return db.queryForObject("""
-                SELECT status,version,stock_version,deadline_at<=UTC_TIMESTAMP(6)
+                SELECT status,version,stock_version,deadline_at<=UTC_TIMESTAMP(6),%s
                 FROM trade_order WHERE order_no=? FOR UPDATE
-                """, (r, n) -> new State(r.getString(1), r.getLong(2), r.getLong(3), r.getBoolean(4)), no);
+                """.formatted(store.benefitsInstalled() ? "benefit_state" : "'NONE'"), (r, n) -> new State(r.getString(1), r.getLong(2), r.getLong(3), r.getBoolean(4),r.getString(5)), no);
     }
 
     private static void require(boolean value) {
@@ -118,6 +118,15 @@ class OrderMessages {
         if (result.equals("RELEASED")) {
             require(closing);
         }
+        if (!current.benefit.equals("NONE")) {
+            one(db.update("""
+                UPDATE trade_order SET stock_state=?,version=version+1,stock_version=stock_version+1,
+                updated_at=UTC_TIMESTAMP(6),reserved_at=IF(?='RESERVED',UTC_TIMESTAMP(6),reserved_at)
+                WHERE order_no=? AND version=? AND status=? AND stock_version=?
+                """,result,result,no,current.version,current.status,current.stock));
+            BenefitFlow.converge(db,store,no,UUID.randomUUID().toString());
+            return;
+        }
         String next = reserved ? (closing ? "CLOSING" : "PENDING_PAYMENT") : "CLOSED";
         one(db.update("""
                 UPDATE trade_order SET status=?,stock_state=?,version=version+1,stock_version=stock_version+1,
@@ -141,7 +150,9 @@ class OrderMessages {
                 UPDATE trade_order SET status='CLOSING',deadline_at=NULL,updated_at=UTC_TIMESTAMP(6),
                 version=version+1,close_reason=? WHERE order_no=? AND version=? AND status=? AND deadline_at<=UTC_TIMESTAMP(6)
                 """, "CREATE_TIMEOUT", no, s.version, s.status));
-        store.command(no, s.version + 1, UUID.randomUUID().toString(), List.of());
+        String trace = UUID.randomUUID().toString();
+        store.command(no, s.version + 1, trace, List.of());
+        BenefitFlow.finish(db,store,no,s.version+1,trace,false);
     }
 
     @Scheduled(fixedDelay = 5000)

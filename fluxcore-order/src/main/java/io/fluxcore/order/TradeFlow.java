@@ -103,6 +103,7 @@ class TradeFlow {
                 WHERE order_no=? AND status='PENDING_PAYMENT' AND version=?
                 """, reason, t.no, t.version));
         store.command(t.no, t.version + 1, trace, List.of());
+        BenefitFlow.finish(db,store,t.no,t.version+1,trace,false);
         if (t.payment != null) {
             paymentCommand(t, t.payment, trace, reason);
         }
@@ -214,6 +215,7 @@ class TradeFlow {
             MessageConflict.record(db, e.toString(), id, no, trace, "LATE_PAYMENT");
         } else {
             String command = UUID.randomUUID().toString();
+            BenefitFlow.finish(db,store,no,t.version+1,trace,true);
             emit(t, trace, command, "ConfirmInventory", Map.of("orderId", no, "commandId", command, "lines", List.of()));
         }
     }
@@ -233,6 +235,14 @@ class TradeFlow {
     void reconcile() {
         for (String body : db.queryForList("SELECT envelope FROM order_payment_inbox WHERE status='WAIT_TIME' ORDER BY received_at LIMIT 50", String.class)) {
             result(store.decode(body, JsonNode.class));
+        }
+        int benefits = !store.benefitsInstalled() ? 0 : db.update("""
+                UPDATE trade_order SET benefit_review=true,version=version+1,updated_at=UTC_TIMESTAMP(6)
+                WHERE status='PAID' AND benefit_state='REDEEMING' AND benefit_review=false
+                AND paid_at<UTC_TIMESTAMP(6)-INTERVAL 60 SECOND LIMIT 50
+                """);
+        if (benefits > 0) {
+            org.slf4j.LoggerFactory.getLogger(TradeFlow.class).warn("权益核销待核对数={}",benefits);
         }
         int changed = db.update("""
                 UPDATE trade_order SET stock_review=true,version=version+1,updated_at=UTC_TIMESTAMP(6)

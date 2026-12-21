@@ -131,20 +131,23 @@ class OrderController extends PrivateEndpoint {
 
     static Intent intent(JsonNode b) {
         String source = b.path("source").textValue(), id = b.path("addressId").textValue(), version = b.path("addressVersion").textValue();
+        String benefit = b.path("benefitId").textValue();
+        check(!b.has("benefitId") || benefit != null && benefit.matches("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"));
+        int extra = benefit == null ? 0 : 1;
         number(id, false);
         number(version, true);
         if ("CART".equals(source)) {
             String cart = b.path("cartVersion").textValue();
-            check(b.size() == 4);
+            check(b.size() == 4 + extra);
             number(cart, true);
-            return new Intent(source, id, version, cart, null, null, null);
+            return new Intent(source, id, version, cart, null, null, null, benefit);
         }
         String product = b.path("productId").textValue(), sku = b.path("skuId").textValue();
         number(product, false);
         number(sku, false);
         var q = b.path("quantity");
-        check("DIRECT".equals(source) && b.size() == 6 && q.isIntegralNumber() && q.canConvertToInt()
+        check("DIRECT".equals(source) && b.size() == 6 + extra && q.isIntegralNumber() && q.canConvertToInt()
                 && q.intValue() >= 1 && q.intValue() <= 99);
-        return new Intent(source, id, version, null, product, sku, q.intValue());
+        return new Intent(source, id, version, null, product, sku, q.intValue(), benefit);
     }
 }

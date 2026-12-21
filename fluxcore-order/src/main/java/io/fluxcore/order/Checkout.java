@@ -29,7 +29,10 @@ import static io.fluxcore.security.AdminTokens.*;
 @Profile("order-local")
 class Checkout implements AutoCloseable {
     record Intent(String source, String addressId, String addressVersion, String cartVersion,
-                  String productId, String skuId, Integer quantity) {
+                  String productId, String skuId, Integer quantity, String benefitId) {
+        Intent(String source,String addressId,String addressVersion,String cartVersion,String productId,String skuId,Integer quantity) {
+            this(source,addressId,addressVersion,cartVersion,productId,skuId,quantity,null);
+        }
     }
 
     record Shipping(String recipient, String phone, String province, String city, String district, String detail) {
@@ -39,7 +42,13 @@ class Checkout implements AutoCloseable {
                 int unitPriceCent, long lineCent) {
     }
 
-    record Quote(Intent intent, Shipping shipping, List<Line> lines, long amountCent) {
+    record Promotion(String benefitId,String campaignId,String kind,String title,String ruleVersion,
+                     java.time.Instant expiresAt,long subtotalCent,long discountCent) {}
+
+    record Quote(Intent intent, Shipping shipping, List<Line> lines, long amountCent, Promotion promotion) {
+        Quote(Intent intent,Shipping shipping,List<Line> lines,long amountCent) {
+            this(intent,shipping,lines,amountCent,null);
+        }
     }
 
     record Actor(long id, String token, String trace, long deadline) {
@@ -64,6 +73,13 @@ class Checkout implements AutoCloseable {
     private final HttpClient http = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
             .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(1)).build();
     private final ObjectMapper json;
+
+    private boolean marketing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configure(org.springframework.core.env.Environment env) {
+        marketing = env.matchesProfiles("marketing-local") && env.getProperty("fluxcore.marketing.checkout",Boolean.class,true);
+    }
 
     Checkout(ObjectMapper json) {
         this.json = json;
@@ -101,7 +117,7 @@ class Checkout implements AutoCloseable {
         }
         var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/" + path))
                 .timeout(Duration.ofNanos(Math.min(remaining, 2_000_000_000L))).header("X-Trace-Id", a.trace);
-        if (port == 18082 || port == 18088) {
+        if (port == 18082 || port == 18088 || port == 18087) {
             req.header("Authorization", a.token);
         }
         var job = http.sendAsync(req.build(), HttpResponse.BodyHandlers.ofByteArray());
@@ -110,7 +126,7 @@ class Checkout implements AutoCloseable {
             switch (response.statusCode()) {
                 case 401 -> throw invalid();
                 case 403 -> throw new Failure(403, "FORBIDDEN");
-                case 404 -> throw new Failure(409, "ITEM_CHANGED");
+                case 404 -> throw new Failure(409, port == 18087 ? "BENEFIT_INVALID" : "ITEM_CHANGED");
                 case 200 -> {
                     var body = json.readTree(response.body());
                     if (body == null || !"OK".equals(body.path("code").asText()) || !body.path("data").isObject()) {
@@ -198,8 +214,53 @@ class Checkout implements AutoCloseable {
             }
             throw unavailable();
         }
-        return new Quote(in, shipping, List.copyOf(lines.values()), lines.values().stream()
+        var base = new Quote(in, shipping, List.copyOf(lines.values()), lines.values().stream()
                 .mapToLong(Line::lineCent).reduce(0L, Math::addExact));
+        if (in.benefitId == null) {
+            return base;
+        }
+        if (!marketing || !in.benefitId.matches("[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}")) {
+            throw new Failure(409,"BENEFIT_INVALID");
+        }
+        return discounted(base,get(a,18087,"mall/marketing/benefits/"+in.benefitId));
+    }
+
+    static Quote discounted(Quote base,JsonNode benefit) {
+        var in = base.intent;
+        String state = text(benefit,"state");
+        var expires = java.time.Instant.parse(text(benefit,"expiresAt"));
+        if (!text(benefit,"benefitId").equals(in.benefitId) || !"AVAILABLE".equals(state)
+                || !expires.isAfter(java.time.Instant.now())) {
+            throw new Failure(409,"LOCKED".equals(state) ? "BENEFIT_LOCKED" : "BENEFIT_INVALID");
+        }
+        var kind = text(benefit,"kind");
+        var rule = benefit.path("rule");
+        long discount;
+        if ("FLASH".equals(kind)) {
+            if (!"DIRECT".equals(in.source) || in.quantity != 1 || !in.skuId.equals(text(rule,"skuId"))
+                    || !in.productId.equals(text(rule,"productId"))) {
+                throw new Failure(409,"BENEFIT_INVALID");
+            }
+            long sale = rule.path("saleCent").asLong();
+            if (sale <= 0 || sale >= base.amountCent) {
+                throw new Failure(409,"PRICE_CHANGED");
+            }
+            discount = base.amountCent-sale;
+        } else if ("COUPON".equals(kind)) {
+            long threshold = rule.path("thresholdCent").asLong();
+            discount = rule.path("reductionCent").asLong();
+            if (threshold <= 0 || discount <= 0 || discount > threshold) {
+                throw unavailable();
+            }
+            if (base.amountCent < threshold) {
+                throw new Failure(409,"THRESHOLD_NOT_MET");
+            }
+        } else {
+            throw unavailable();
+        }
+        var promo = new Promotion(in.benefitId,text(benefit,"campaignId"),kind,text(benefit,"title"),
+                text(benefit,"ruleVersion"),expires,base.amountCent,discount);
+        return new Quote(in,base.shipping,base.lines,base.amountCent-discount,promo);
     }
 
     private static String text(JsonNode row, String key) {

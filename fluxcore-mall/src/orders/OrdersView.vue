@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { benefitState, yuan } from "../marketing/model";
 import { ordersEnabled } from "../member/routes";
 import {
   nextTick,
@@ -213,12 +214,27 @@ onBeforeUnmount(() => {
       <div class="member-card">
         <div aria-live="polite">
           <small>{{ no }}</small>
-          <h2>{{ states[detail.status] }}</h2>
+          <h2>
+            {{
+              detail.status === "CREATING" && detail.promotion
+                ? "确认库存与优惠中"
+                : states[detail.status]
+            }}
+          </h2>
           <p v-if="detail.status === 'CREATING'">
             已收到订单，正在确认库存。离开后可从我的订单查看进度。
           </p>
           <p v-if="progressText(detail)">{{ progressText(detail) }}</p>
           <p v-if="detail.paidAt">模拟到账 · {{ time(detail.paidAt) }}</p>
+          <p v-if="detail.promotion">
+            {{ detail.promotion.kind === "FLASH" ? "秒杀" : "满减券" }} ·
+            {{ detail.promotion.title }}<br />商品
+            {{ yuan(detail.promotion.subtotalCent) }} · 优惠 −{{
+              yuan(detail.promotion.discountCent)
+            }}
+            · {{ benefitState[detail.promotion.state] }}
+            {{ detail.promotion.review ? " · 待核对" : "" }}
+          </p>
           <p v-if="detail.closeReason">
             {{ reasons[detail.closeReason] }}
           </p>
