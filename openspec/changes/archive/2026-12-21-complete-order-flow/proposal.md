@@ -1,6 +1,6 @@
 ## Why
 
-按 [ROADMAP 第 3 周](../../../ROADMAP.md) 和本次联合设计要求，补齐待支付后的两条路径。[订单 V1](../archive/2026-12-20-add-order-checkout/review.md) 已验收预占与超时释放。当前 Payment 仅有健康检查，买家不能主动取消或模拟付款，运营无法区分到账与库存扣减。
+按 [ROADMAP 第 3 周](../../../../ROADMAP.md) 和本次联合设计要求，补齐待支付后的两条路径。[订单 V1](../2026-12-20-add-order-checkout/review.md) 已验收预占与超时释放。当前 Payment 仅有健康检查，买家不能主动取消或模拟付款，运营无法区分到账与库存扣减。
 
 ## What Changes
 
@@ -17,8 +17,8 @@
 
 ### Modified Capabilities
 
-- [order-checkout](../../specs/order-checkout/spec.md) 新增主动取消、支付裁决及双端状态展示，保留原结算与查询场景。
-- [inventory-management](../../specs/inventory-management/spec.md) 将已有确认能力接入订单消息，校验扣减和释放互斥。
+- [order-checkout](../../../specs/order-checkout/spec.md) 新增主动取消、支付裁决及双端状态展示，保留原结算与查询场景。
+- [inventory-management](../../../specs/inventory-management/spec.md) 将已有确认能力接入订单消息，校验扣减和释放互斥。
 
 ## Impact
 

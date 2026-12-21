@@ -186,7 +186,6 @@ async function lookup() {
           <b>{{ price(line.lineCent) }}</b>
         </div>
         <h3>应付 {{ price(data.amountCent) }}</h3>
-        <small>支付暂未接入 · 仅供核对</small>
       </article>
     </section>
   </section>

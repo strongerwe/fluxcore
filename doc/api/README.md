@@ -90,4 +90,4 @@
 
 ## 主动取消与模拟支付
 
-[Mall 本人订单操作](../../openspec/changes/complete-order-flow/mall.openapi.yaml)与 [Admin 只读支付核对](../../openspec/changes/complete-order-flow/admin.openapi.yaml)分开授权。支付结果走内部消息，不提供外部到账写入口。
+[Mall 本人订单操作](../../openspec/changes/archive/2026-12-21-complete-order-flow/mall.openapi.yaml)与 [Admin 只读支付核对](../../openspec/changes/archive/2026-12-21-complete-order-flow/admin.openapi.yaml)分开授权。支付结果走内部消息，不提供外部到账写入口。

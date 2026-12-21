@@ -1,6 +1,6 @@
 # 消息与模拟回调契约 · v1
 
-沿用[现有信封和退避策略](../archive/2026-12-20-add-order-checkout/messaging.md)。eventId 为 UUID，aggregateId 与消息键为订单号，aggregateVersion 为发送域版本，另含 eventType、schemaVersion=1、occurredAt（UTC）、traceId、payload。每个主题仅允许下表生产者写、指定消费组读。新建支付专用身份，授权通过私有配置注入，不允许匿名或通配授权。
+沿用[现有信封和退避策略](../2026-12-20-add-order-checkout/messaging.md)。eventId 为 UUID，aggregateId 与消息键为订单号，aggregateVersion 为发送域版本，另含 eventType、schemaVersion=1、occurredAt（UTC）、traceId、payload。每个主题仅允许下表生产者写、指定消费组读。新建支付专用身份，授权通过私有配置注入，不允许匿名或通配授权。
 
 | 生产者 → 消费者 | Topic / 消费组 | eventType、载荷与效果 |
 | --- | --- | --- |

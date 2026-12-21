@@ -26,7 +26,7 @@ const base = "http://127.0.0.1:",
     });
   }
   async function layout(name) {
-    for (const width of [375, 768, 1440]) {
+    for (const width of [360, 375, 768, 1440]) {
       await p.setViewportSize({ width, height: 860 });
       let extra = await p.evaluate(
         () => document.documentElement.scrollWidth - innerWidth,
@@ -115,10 +115,18 @@ const base = "http://127.0.0.1:",
       await btn("取消订单").click();
       await p.keyboard.press("Escape");
       await btn("取消订单").click();
+      let cancels = 0;
+      await p.route("**/cancel", async (route) => {
+        cancels++;
+        const result = await route.fetch({ maxRetries: 0 });
+        assert.equal(result.status(), 202);
+        await route.abort("failed");
+      });
       await btn("确认取消").click();
       await see("已主动取消");
       await p.getByRole("heading", { name: "已关闭", exact: true }).waitFor();
-      console.log("取消与释放通过");
+      assert.equal(cancels, 1);
+      console.log("取消丢包仅一次");
     }
     console.log("购物车结算通过");
     p = await browser.newPage({ viewport: { width: 1440, height: 850 } });
@@ -138,10 +146,44 @@ const base = "http://127.0.0.1:",
     await p.getByLabel("订单号").fill(" " + no.toLowerCase() + " ");
     await p.keyboard.press("Enter");
     await see(payments ? "已扣减" : "已预占");
+    assert.equal(await p.getByText(/支付暂未接入/).count(), 0);
     if (payments) {
       await link("核对支付 →").click();
       await see("模拟到账与库存扣减均已确认");
       await layout("支付记录");
+      assert.equal(await p.getByText(/支付暂未接入/).count(), 0);
+      await p.setViewportSize({ width: 375, height: 390 });
+      const field = p.getByLabel("订单号");
+      await field.fill(no.toLowerCase());
+      await field.scrollIntoViewIfNeeded();
+      assert(
+        await field.evaluate((e) => {
+          const b = e.getBoundingClientRect();
+          return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;
+        }),
+      );
+      await p.route(
+        "**/api/admin/payments/by-order/*",
+        (r) =>
+          r.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({
+              code: "DEPENDENCY_UNAVAILABLE",
+              message: "暂不可用",
+              traceId: "p1_mobile",
+            }),
+          }),
+        { times: 1 },
+      );
+      await field.press("Enter");
+      await see(/支付查询失败/);
+      await see("已扣减");
+      assert.equal(await p.getByText(/交易号 /).count(), 0);
+      await btn("重新核对").click();
+      await see("模拟到账与库存扣减均已确认");
+      console.log("narrow 503 recovery ok");
+      await p.setViewportSize({ width: 1440, height: 850 });
       await link("查看订单 →").click();
       await see("已扣减");
       await link("工作台").click();

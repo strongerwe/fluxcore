@@ -6,7 +6,7 @@
 
 目标是让买家清楚回答三个问题：订单还能否取消，模拟支付是否到账，库存是否已扣减。运营能按同一订单号独立核对三者。全程无真实资金。
 
-现有 [OrderMessages](../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderMessages.java) 处理创建中、待支付、关闭中和已关闭，预占成功后 15 分钟到期。现有 [ReservationService](../../../fluxcore-inventory/src/main/java/io/fluxcore/inventory/ReservationService.java) 支持 CONFIRM，但 [InventoryMessages](../../../fluxcore-inventory/src/main/java/io/fluxcore/inventory/InventoryMessages.java) 只接受预占与释放，Order 也没有确认回执分支。[Payment](../../../fluxcore-payment/src/main/resources/application.yaml) 监听 18086，仅有健康检查。以当前源码和[下单验收记录](../archive/2026-12-20-add-order-checkout/review.md)为准，[早期状态规划](../../../doc/FluxCore-交易状态与事件.md)中的退款仍属后续能力。
+现有 [OrderMessages](../../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderMessages.java) 处理创建中、待支付、关闭中和已关闭，预占成功后 15 分钟到期。现有 [ReservationService](../../../../fluxcore-inventory/src/main/java/io/fluxcore/inventory/ReservationService.java) 支持 CONFIRM，但 [InventoryMessages](../../../../fluxcore-inventory/src/main/java/io/fluxcore/inventory/InventoryMessages.java) 只接受预占与释放，Order 也没有确认回执分支。[Payment](../../../../fluxcore-payment/src/main/resources/application.yaml) 监听 18086，仅有健康检查。以当前源码和[下单验收记录](../2026-12-20-add-order-checkout/review.md)为准，[早期状态规划](../../../../doc/FluxCore-交易状态与事件.md)中的退款仍属后续能力。
 
 ## 联合评审范围
 
@@ -73,7 +73,7 @@ sequenceDiagram
 
 - 新增 POST /api/mall/orders/{orderNo}/cancel 和 /simulate-payment（同一订单前缀），无请求体。仅 customer 本人，金额、币种、归属及回调结果均不接受浏览器赋值。原 GET 详情补 paymentState、paidAt、stockReview。列表、提交结果和双端详情认识 PAID，库存状态增加 CONFIRMED，关闭原因增加 USER_CANCELLED。
 - 新增 GET /api/admin/payments/by-order/{orderNo} 到 Payment。User 通过独立空白名单 FLUXCORE_PAYMENT_READERS 发放 payment:read，建议同时要求 order:read。已有管理员不自动获得新权限。Order 原订单查询只增摘要，流水号仅 Payment 返回。支付页并行读取两个服务，分别显示读取时间，无跨库联查。
-- [API 边界](../../../doc/api/README.md)适用。Gateway 与服务各自验签、验证受众、scope、会话与归属或实时权限。严校方法和路径，未知路径 404、错误方法 405。沿用双端限流，429 后等待。禁自动重试 POST，返回 no-store、Date、X-Trace-Id 及统一外壳。401 重新登录只回详情，403 清权限，404 隐藏他人资源，409 重查，503 或断网先核实。日志排除令牌、收件信息与回调正文。
+- [API 边界](../../../../doc/api/README.md)适用。Gateway 与服务各自验签、验证受众、scope、会话与归属或实时权限。严校方法和路径，未知路径 404、错误方法 405。沿用双端限流，429 后等待。禁自动重试 POST，返回 no-store、Date、X-Trace-Id 及统一外壳。401 重新登录只回详情，403 清权限，404 隐藏他人资源，409 重查，503 或断网先核实。日志排除令牌、收件信息与回调正文。
 - 所有跨域写入按[消息契约](messaging.md)异步传递。支付投递和库存投递必须按事件类型精确选题，不能让现有库存发布器误领支付命令。
 
 ## 数据库影响
@@ -90,7 +90,7 @@ sequenceDiagram
 
 ## 发布、验证与回滚
 
-沿用[上轮联调](../archive/2026-12-20-add-order-checkout/review.md)的 JDK 25.0.2、Maven 3.9.9、MySQL 8.4.13、RocketMQ 5.3.2、Node 24.22.3 和 pnpm 11.25.0，便于对照已有实验。新支付链路尚未运行验证。
+沿用[上轮联调](../2026-12-20-add-order-checkout/review.md)的 JDK 25.0.2、Maven 3.9.9、MySQL 8.4.13、RocketMQ 5.3.2、Node 24.22.3 和 pnpm 11.25.0，便于对照已有实验。新支付链路尚未运行验证。
 
 1. 在独立 MySQL、RocketMQ ACL 和合成账号环境验证。拟运行 Maven verify、九服务健康检查、两端 lint / format:check / typecheck / test:unit / build。按[页面方案](frontend-design.md)从真实入口回归，禁止用日常订单注入故障。
 2. 先做扩展迁移与 ACL，再升级全部订单及库存消费者、读接口、Payment、User 和双端状态渲染。确认旧实例退出，检查消息分流与积压，最后在现有 order-local 上叠加 payment-local，启用新写路由和 VITE_PAYMENT_LOCAL。模拟器仅限显式本机环境和回环监听，不发布到生产。

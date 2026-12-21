@@ -2,7 +2,7 @@
 
 ## 需求与数据归属
 
-AC-012～023。根据[订单 V1 建表脚本](../../../fluxcore-order/src/main/resources/db/migration/V1__order_checkout.sql)与既有隔离测试 MySQL 8.4.13 设计。拟用 InnoDB、utf8mb4_0900_ai_ci，标识符和枚举用 ascii_bin，时间 DATETIME(6) UTC，Java 用 Instant，金额为分 BIGINT 映射 long，非负。以下均为设计，未创建库、账号或 SQL 脚本。禁止跨库外键、共享表、跨服务直接读取及分布式锁。
+AC-012～023。根据[订单 V1 建表脚本](../../../../fluxcore-order/src/main/resources/db/migration/V1__order_checkout.sql)与既有隔离测试 MySQL 8.4.13 设计。拟用 InnoDB、utf8mb4_0900_ai_ci，标识符和枚举用 ascii_bin，时间 DATETIME(6) UTC，Java 用 Instant，金额为分 BIGINT 映射 long，非负。以下均为设计，未创建库、账号或 SQL 脚本。禁止跨库外键、共享表、跨服务直接读取及分布式锁。
 
 ## 表、字段与约束
 
