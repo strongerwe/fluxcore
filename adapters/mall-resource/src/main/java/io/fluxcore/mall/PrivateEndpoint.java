@@ -36,7 +36,9 @@ public abstract class PrivateEndpoint {
     }
 
     protected static void check(boolean valid) {
-        if (!valid) throw new Problem(400, "INVALID_ARGUMENT");
+        if (!valid) {
+            throw new Problem(400, "INVALID_ARGUMENT");
+        }
     }
 
     protected static long number(String raw, boolean zero) {
@@ -77,15 +79,21 @@ public abstract class PrivateEndpoint {
         String trace = (String) req.getAttribute(TraceId.KEY);
         var route = MallRoute.match(req.getRequestURI());
         try {
-            if (route == null || route.cart != cart) throw new Problem(404, "NOT_FOUND");
-            if (!route.methods.contains(req.getMethod())) throw new Problem(405, "INVALID_ARGUMENT");
+            if (route == null || route.cart != cart) {
+                throw new Problem(404, "NOT_FOUND");
+            }
+            if (!route.methods.contains(req.getMethod())) {
+                throw new Problem(405, "INVALID_ARGUMENT");
+            }
             return reply(200, ApiResponse.success(action.get(), trace));
         } catch (Problem e) {
             return reply(e.status, new ApiResponse<>(e.getMessage(), "请求未完成", null, trace));
         } catch (OAuth2AuthenticationException e) {
             var f = AdminFailure.from(e, req.getHeader("Authorization") != null, AdminTokens.Domain.MALL);
             var response = ResponseEntity.status(f.status()).header("Cache-Control","no-store");
-            if (f.challenge() != null) response.header("WWW-Authenticate", f.challenge());
+            if (f.challenge() != null) {
+                response.header("WWW-Authenticate", f.challenge());
+            }
             return response.body(ApiResponse.failure(f.error(), trace));
         } catch (DataAccessException | TransactionException e) {
             org.slf4j.LoggerFactory.getLogger(getClass()).warn("traceId={} operation={} failure={}", trace, route, e.getClass().getSimpleName());

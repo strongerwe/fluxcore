@@ -72,15 +72,21 @@ class CatalogStore {
         var keys = new GeneratedKeyHolder();
         int rows = db.update(connection -> {
             var statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-            for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i]);
+            for (int i = 0; i < args.length; i++) {
+                statement.setObject(i + 1, args[i]);
+            }
             return statement;
         }, keys);
-        if (rows != 1 || keys.getKey() == null) throw conflict();
+        if (rows != 1 || keys.getKey() == null) {
+            throw conflict();
+        }
         return keys.getKey().longValue();
     }
 
     void update(String sql, Object... args) {
-        if (db.update(sql, args) != 1) throw conflict();
+        if (db.update(sql, args) != 1) {
+            throw conflict();
+        }
     }
 
     void audit(Actor actor, String type, long id, long version, String action, Object before, Object after) {

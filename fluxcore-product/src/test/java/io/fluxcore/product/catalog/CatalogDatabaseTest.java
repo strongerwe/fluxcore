@@ -64,15 +64,19 @@ class CatalogDatabaseTest {
     private JsonNode call(String method, String path, Object input, int expected) throws Exception {
         var req = request(org.springframework.http.HttpMethod.valueOf(method), path)
                 .header("X-Trace-Id", "catalog");
-        if (input != null) req.contentType("application/json")
-                .content(input instanceof String text ? text : json.writeValueAsString(input));
+        if (input != null) {
+            req.contentType("application/json")
+                    .content(input instanceof String text ? text : json.writeValueAsString(input));
+        }
         var response = mvc.perform(req).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(expected))
                 .andExpect(header().string("X-Trace-Id", "catalog"))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andReturn().getResponse();
         var result = json.readTree(response.getContentAsByteArray());
         assertEquals("catalog", result.path("traceId").textValue());
-        if (expected >= 400) assertTrue(result.get("data").isNull());
+        if (expected >= 400) {
+            assertTrue(result.get("data").isNull());
+        }
         return result.get("data");
     }
 
@@ -166,7 +170,9 @@ class CatalogDatabaseTest {
         var started = new CountDownLatch(1);
         var revoked = new java.util.concurrent.atomic.AtomicBoolean();
         var pendingActor = new Actor(42, "catalog", () -> {
-            if (revoked.get()) throw new OAuth2AuthenticationException("access_denied");
+            if (revoked.get()) {
+                throw new OAuth2AuthenticationException("access_denied");
+            }
         });
         when(access.authorize(eq(CatalogRoute.BRAND), eq("PUT"), anyList(), anyString())).thenAnswer(call -> {
             started.countDown();
@@ -227,7 +233,9 @@ class CatalogDatabaseTest {
         var visible = service.visible(query);
         assertEquals(edited ? 1 : 0, visible.total());
         assertEquals(visible.total(), visible.items().size());
-        if (edited) assertEquals(20900, visible.items().getFirst().minPriceCent());
+        if (edited) {
+            assertEquals(20900, visible.items().getFirst().minPriceCent());
+        }
         // 运行账号只能追加审计，由隔离容器脚本核对 S5 的版本、操作及操作者。
     }
 

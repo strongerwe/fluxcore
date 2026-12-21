@@ -33,7 +33,11 @@ public enum MallRoute {
     }
 
     public static MallRoute match(String path) {
-        for (var route : values()) if (route.pattern.matcher(path).matches()) return route;
+        for (var route : values()) {
+            if (route.pattern.matcher(path).matches()) {
+                return route;
+            }
+        }
         return null;
     }
 }

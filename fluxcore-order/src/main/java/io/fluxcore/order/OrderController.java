@@ -48,8 +48,12 @@ class OrderController extends PrivateEndpoint {
         String path = req.getRequestURI(), trace = (String) req.getAttribute(TraceId.KEY);
         var route = OrderRoute.match(path);
         try {
-            if (route == null || route==OrderRoute.PAYMENT_RECORD || (!enabled && (route==OrderRoute.PAY || route==OrderRoute.CANCEL))) throw new Failure(404, "NOT_FOUND");
-            if (!route.methods.contains(req.getMethod())) throw new Failure(405, "INVALID_ARGUMENT");
+            if (route == null || route==OrderRoute.PAYMENT_RECORD || (!enabled && (route==OrderRoute.PAY || route==OrderRoute.CANCEL))) {
+                throw new Failure(404, "NOT_FOUND");
+            }
+            if (!route.methods.contains(req.getMethod())) {
+                throw new Failure(405, "INVALID_ARGUMENT");
+            }
             var actor = remote.authenticate(req, route.mall(), trace);
             long owner = actor.id();
             Object data;
@@ -81,12 +85,15 @@ class OrderController extends PrivateEndpoint {
                     }
                     case RESULT -> {
                         data = store.find(owner, path.split("/")[4]);
-                        if (data == null) throw new Failure(404, "NOT_FOUND");
+                        if (data == null) {
+                            throw new Failure(404, "NOT_FOUND");
+                        }
                     }
                     default -> {
                         var no = path.substring(path.lastIndexOf('/') + 1);
-                        if (route.mall()) data = store.detail(owner, no);
-                        else {
+                        if (route.mall()) {
+                            data = store.detail(owner, no);
+                        } else {
                             boolean found = false;
                             try {
                                 data = store.detail(null, no);
@@ -108,7 +115,9 @@ class OrderController extends PrivateEndpoint {
             var f = AdminFailure.from(e, req.getHeader("Authorization") != null,
                     route.mall() ? AdminTokens.Domain.MALL : AdminTokens.Domain.STAFF);
             var out = ResponseEntity.status(f.status()).header("Cache-Control", "no-store");
-            if (f.challenge() != null) out.header("WWW-Authenticate", f.challenge());
+            if (f.challenge() != null) {
+                out.header("WWW-Authenticate", f.challenge());
+            }
             return out.body(ApiResponse.failure(f.error(), trace));
         } catch (RuntimeException e) {
             LOG.error("order operation={} trace={} failure={}", route, trace, e.getClass().getSimpleName());

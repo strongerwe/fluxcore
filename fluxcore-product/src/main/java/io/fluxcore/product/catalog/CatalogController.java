@@ -57,7 +57,9 @@ final class CatalogController {
         String path = request.getRequestURI();
         String method = request.getMethod();
         var route = CatalogRoute.match(path);
-        if (route == null) return ResponseEntity.notFound().build();
+        if (route == null) {
+            return ResponseEntity.notFound().build();
+        }
         var headers = Collections.list(request.getHeaders("Authorization"));
         var domain = route.mall() ? AdminTokens.Domain.MALL : AdminTokens.Domain.STAFF;
         if (!route.methods.contains(method)) {
@@ -97,7 +99,9 @@ final class CatalogController {
             var failure = AdminFailure.from(e, !headers.isEmpty(), domain);
             LOG.info("traceId={} operation={} result={}", trace, route, failure.status());
             var result = ResponseEntity.status(failure.status()).header("Cache-Control", "no-store");
-            if (failure.challenge() != null) result.header("WWW-Authenticate", failure.challenge());
+            if (failure.challenge() != null) {
+                result.header("WWW-Authenticate", failure.challenge());
+            }
             return result.body(ApiResponse.failure(failure.error(), trace));
         } catch (CatalogProblem problem) {
             return reply(problem.status, new ApiResponse<>(problem.code, problem.getMessage(), null, trace));

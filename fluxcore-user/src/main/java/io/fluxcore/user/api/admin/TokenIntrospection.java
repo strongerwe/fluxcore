@@ -33,7 +33,9 @@ public final class TokenIntrospection {
     private final Domain domain;
 
     public TokenIntrospection(ObjectMapper json, AdminTokens verifier, String secret, Domain domain) {
-        if (secret.isBlank()) throw new IllegalArgumentException("缺少内省服务凭据");
+        if (secret.isBlank()) {
+            throw new IllegalArgumentException("缺少内省服务凭据");
+        }
         this.domain = domain;
         this.verifier = verifier;
         this.json = json;

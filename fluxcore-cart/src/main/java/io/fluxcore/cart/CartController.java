@@ -40,7 +40,9 @@ final class CartController extends PrivateEndpoint {
             var buyer = remote.buyer(request,trace);
             long owner = buyer.id();
             var body = input(request);
-            if (route==MallRoute.VERSION) return Map.of("version",store.version(owner));
+            if (route==MallRoute.VERSION) {
+                return Map.of("version",store.version(owner));
+            }
             if (route==MallRoute.CART) {
                 var snapshot = store.read(owner);
                 return summarize(snapshot,remote.offers(snapshot.items(),trace));
@@ -48,16 +50,21 @@ final class CartController extends PrivateEndpoint {
             long version = number(body.path("version").textValue(),true);
             boolean add = route==MallRoute.ADD;
             long sku = number(add ? body.path("skuId").textValue() : request.getRequestURI().split("/")[5],false);
-            if ("DELETE".equals(request.getMethod()))
+            if ("DELETE".equals(request.getMethod())) {
                 return store.change(owner,version,CartStore.Action.REMOVE,new CartStore.Item(0,sku,0,false));
+            }
             check(body.size()==(add ? 4 : 3) && (add || body.path("selected").isBoolean()));
             var q = body.path("quantity");
             check(q.isIntegralNumber() && q.canConvertToInt() && q.intValue()>0 && q.intValue()<=99);
             long product = add ? number(body.path("productId").textValue(),false) : store.product(owner,sku);
             var item = new CartStore.Item(product,sku,q.intValue(),add || body.get("selected").booleanValue());
             var offer = remote.offers(List.of(item),trace).get(sku);
-            if (offer==CartRemote.UNKNOWN) throw AdminTokens.unavailable();
-            if (offer==CartRemote.INVALID) throw new Problem(409,"ITEM_UNAVAILABLE");
+            if (offer==CartRemote.UNKNOWN) {
+                throw AdminTokens.unavailable();
+            }
+            if (offer==CartRemote.INVALID) {
+                throw new Problem(409,"ITEM_UNAVAILABLE");
+            }
             buyer.check().run();
             return store.change(owner,version,add ? CartStore.Action.ADD : CartStore.Action.REPLACE,item);
         });
@@ -72,7 +79,9 @@ final class CartController extends PrivateEndpoint {
         var lines = new ArrayList<Line>();
         for (var item : snapshot.items()) {
             var offer = offers.get(item.sku());
-            if (item.selected() && offer.priceCent()!=null) total += (long) offer.priceCent()*item.quantity();
+            if (item.selected() && offer.priceCent()!=null) {
+                total += (long) offer.priceCent()*item.quantity();
+            }
             lines.add(new Line(Long.toString(item.product()),Long.toString(item.sku()),item.quantity(),
                     item.selected(),offer.state(),offer.name(),offer.specs(),offer.priceCent()));
         }

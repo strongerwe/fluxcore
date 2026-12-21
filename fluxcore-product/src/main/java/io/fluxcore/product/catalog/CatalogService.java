@@ -48,7 +48,9 @@ class CatalogService {
 
     public Product product(long id) {
         var current = mapper.summary(id);
-        if (current == null) throw missing();
+        if (current == null) {
+            throw missing();
+        }
         return store.product(current, mapper.variants(id));
     }
 
@@ -58,10 +60,14 @@ class CatalogService {
 
     public Detail detail(long id) {
         var row = mapper.header(id);
-        if (row == null) throw missing();
+        if (row == null) {
+            throw missing();
+        }
         var skus = mapper.publicVariants(id).stream()
                 .map(s -> new PublicSku(s.id(), store.specs(s.specs()), s.priceCent())).toList();
-        if (skus.isEmpty()) throw missing();
+        if (skus.isEmpty()) {
+            throw missing();
+        }
         return new Detail(row.id(), row.name(), row.categoryName(), row.brandName(), skus);
     }
 
@@ -74,12 +80,16 @@ class CatalogService {
                     input.code(), input.name());
         } else {
             old = store.lock(kind, id);
-            if (old.version() != input.version()) throw conflict();
+            if (old.version() != input.version()) {
+                throw conflict();
+            }
             if (old.name().equals(input.name()) && old.enabled() == input.enabled()) {
                 actor.recheck().run();
                 return old;
             }
-            if (!input.enabled() && store.inUse(kind, id)) throw conflict();
+            if (!input.enabled() && store.inUse(kind, id)) {
+                throw conflict();
+            }
             store.update("UPDATE " + kind.table +
                     " SET name=?,enabled=?,version=version+1,updated_at=UTC_TIMESTAMP(3) WHERE id=? AND version=?",
                     input.name(), input.enabled(), id, old.version());
@@ -93,7 +103,9 @@ class CatalogService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Product create(Actor actor, Change input) {
         if (!store.lock(Kind.CATEGORY, input.category()).enabled()
-                || !store.lock(Kind.BRAND, input.brand()).enabled()) throw conflict();
+                || !store.lock(Kind.BRAND, input.brand()).enabled()) {
+            throw conflict();
+        }
         long id = store.insert("""
                 INSERT INTO product_spu(code,name,category_id,brand_id,created_at,updated_at)
                 VALUES (?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
@@ -110,7 +122,9 @@ class CatalogService {
     }
 
     private Reference lockPair(Kind kind, long original, long target) {
-        if (original == target) return store.lock(kind, target);
+        if (original == target) {
+            return store.lock(kind, target);
+        }
         var first = store.lock(kind, Math.min(original, target));
         var second = store.lock(kind, Math.max(original, target));
         return original < target ? second : first;
@@ -119,16 +133,22 @@ class CatalogService {
     // 先按类目、品牌、SPU、SKU 的顺序获取锁，再核对预读数据。
     private Product locked(long id, long version, Change edit, boolean publishing) {
         var seen = mapper.summary(id);
-        if (seen == null) throw missing();
+        if (seen == null) {
+            throw missing();
+        }
         long category = id(seen.categoryId());
         long brand = id(seen.brandId());
         var c = lockPair(Kind.CATEGORY, category, edit == null ? category : edit.category());
         var b = lockPair(Kind.BRAND, brand, edit == null ? brand : edit.brand());
         var current = mapper.lock(id);
-        if (!seen.equals(current) || current.version() != version) throw conflict();
+        if (!seen.equals(current) || current.version() != version) {
+            throw conflict();
+        }
         boolean online = publishing || current.status().equals("ONLINE");
         if ((!c.enabled() && (online || !c.id().equals(current.categoryId())))
-                || (!b.enabled() && (online || !b.id().equals(current.brandId())))) throw conflict();
+                || (!b.enabled() && (online || !b.id().equals(current.brandId())))) {
+            throw conflict();
+        }
         return store.product(current, mapper.lockVariants(id));
     }
 
@@ -151,7 +171,9 @@ class CatalogService {
             changed |= !previous.equals(sku);
         }
         require(index.isEmpty());
-        if (summary.status().equals("ONLINE") && change.variants().stream().noneMatch(Variant::enabled)) throw conflict();
+        if (summary.status().equals("ONLINE") && change.variants().stream().noneMatch(Variant::enabled)) {
+            throw conflict();
+        }
         if (!changed) {
             actor.recheck().run();
             return old;
@@ -161,8 +183,9 @@ class CatalogService {
                 WHERE id=? AND version=? AND status=?
                 """, change.name(), change.category(), change.brand(), id, change.version(), summary.status());
         for (var sku : change.variants()) {
-            if (sku.id() == null) add(id, sku);
-            else if (!old.skus().contains(sku)) {
+            if (sku.id() == null) {
+                add(id, sku);
+            } else if (!old.skus().contains(sku)) {
                 store.update("""
                         UPDATE product_sku SET price_cent=?,enabled=?,updated_at=UTC_TIMESTAMP(3)
                         WHERE id=? AND spu_id=?

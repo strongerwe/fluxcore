@@ -59,7 +59,9 @@ class AdminAuthenticationTest {
             var expanded = new AdminMeController(env).me(original, "m2").getBody().data().permissions();
             var expected = new java.util.ArrayList<>(original.permissions());
             expected.add("product:read");
-            if (role.equals("ADMIN")) expected.addAll(java.util.List.of("product:write", "product:publish"));
+            if (role.equals("ADMIN")) {
+                expected.addAll(java.util.List.of("product:write", "product:publish"));
+            }
             assertEquals(expected, expanded);
         }
     }

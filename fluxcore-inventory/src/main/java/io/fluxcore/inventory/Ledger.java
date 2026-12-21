@@ -56,12 +56,17 @@ class Ledger {
     }
 
     static void one(int count) {
-        if (count != 1) throw new IllegalStateException("库存写入行数异常");
+        if (count != 1) {
+            throw new IllegalStateException("库存写入行数异常");
+        }
     }
 
     String change(Row before, Row after, String kind, String actor, String reason, String source, String trace) {
-        if (before == null) one(stocks.create(after));
-        else one(stocks.replace(after));
+        if (before == null) {
+            one(stocks.create(after));
+        } else {
+            one(stocks.replace(after));
+        }
         one(db.update("""
                 INSERT INTO stock_movement(sku_id,version,kind,before_on_hand,before_reserved,
                 after_on_hand,after_reserved,actor,reason,source_id,trace_id,created_at)

@@ -32,7 +32,11 @@ public enum InventoryRoute {
     public String permission() { return method.equals("GET") ? "inventory:read" : "inventory:write"; }
 
     public static InventoryRoute match(String path) {
-        for (var route : values()) if (route.pattern.matcher(path).matches()) return route;
+        for (var route : values()) {
+            if (route.pattern.matcher(path).matches()) {
+                return route;
+            }
+        }
         return null;
     }
 }

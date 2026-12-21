@@ -34,7 +34,9 @@ public enum CatalogRoute {
 
     public static CatalogRoute match(String path) {
         for (var route : values()) {
-            if (route.pattern.matcher(path).matches()) return route;
+            if (route.pattern.matcher(path).matches()) {
+                return route;
+            }
         }
         return null;
     }
@@ -44,8 +46,12 @@ public enum CatalogRoute {
     }
 
     public String permission(String method) {
-        if (!methods.contains(method) || mall()) throw new IllegalArgumentException();
-        if (this == STATUS) return "product:publish";
+        if (!methods.contains(method) || mall()) {
+            throw new IllegalArgumentException();
+        }
+        if (this == STATUS) {
+            return "product:publish";
+        }
         return method.equals("GET") ? "product:read" : "product:write";
     }
 }

@@ -39,9 +39,13 @@ final class AdminInventoryController extends InventoryEndpoint {
     @Override
     Object dispatch(InventoryRoute route, HttpServletRequest request, InventoryAccess.Actor actor, String trace) {
         String key = request.getRequestURI().split("/")[5];
-        if (route == InventoryRoute.RECEIPT) return stock.receipt(actor.id(), UUID.fromString(key));
+        if (route == InventoryRoute.RECEIPT) {
+            return stock.receipt(actor.id(), UUID.fromString(key));
+        }
         long sku = id(key);
-        if (route == InventoryRoute.BALANCE) return stock.balance(sku);
+        if (route == InventoryRoute.BALANCE) {
+            return stock.balance(sku);
+        }
         if (route == InventoryRoute.MOVEMENTS) {
             String query = request.getQueryString();
             require(query == null || query.matches("beforeId=[1-9][0-9]{0,18}"));

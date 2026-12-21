@@ -60,9 +60,10 @@ class InventoryTransactionTest {
         assertThrows(StockProblem.class,()->stock.receipt(2,c.requestId()));
         assertThrows(StockProblem.class,()->stock.write(1,"test",
                 new StockService.Change(1,sku,c.requestId(),1L,9,"改量"),ok,ok));
-        for (Long version : Arrays.asList(null,1L))
+        for (Long version : Arrays.asList(null,1L)) {
             assertThrows(StockProblem.class,()->stock.write(1,"test",
                     new StockService.Change(1,sku,UUID.randomUUID(),version,1,"重复"),ok,ok));
+        }
         assertEquals(2,((List<?>)stock.movements(sku,Long.MAX_VALUE).get("items")).size());
     }
 
@@ -70,9 +71,10 @@ class InventoryTransactionTest {
         long sku = init(10);
         String order = ""+sku;
         run(command(order,RESERVE,new Line(sku,4)));
-        for (int delta : List.of(-7,999999999))
+        for (int delta : List.of(-7,999999999)) {
             assertThrows(StockProblem.class,()->stock.write(1,"test",
                     new StockService.Change(1,sku,UUID.randomUUID(),2L,delta,"盘点"),ok,ok));
+        }
         var c = new StockService.Change(1,sku,UUID.randomUUID(),2L,-6,"盘点");
         assertThrows(StockProblem.class,()->stock.write(1,"test",c,ok,()->{throw new StockProblem(403,"ACCESS_DENIED");}));
         assertThrows(StockProblem.class,()->stock.receipt(1,c.requestId()));
@@ -92,7 +94,11 @@ class InventoryTransactionTest {
             })).toList();
             gate.countDown();
             int wins=0;
-            for (var f:results) if (f.get(30,TimeUnit.SECONDS).equals("RESERVED")) wins++;
+            for (var f:results) {
+                if (f.get(30,TimeUnit.SECONDS).equals("RESERVED")) {
+                    wins++;
+                }
+            }
             assertEquals(1,wins);
             assertEquals(1,stock.balance(sku).reserved());
             assertEquals(0,stock.balance(sku).available());
@@ -162,7 +168,9 @@ class InventoryTransactionTest {
                     }));
             assertTrue(holder.await(5,TimeUnit.SECONDS));
             var writer=pool.submit(()->stock.write(1,"test",change,entered::countDown,()->{
-                if (!allowed.get()) throw new StockProblem(403,"ACCESS_DENIED");
+                if (!allowed.get()) {
+                    throw new StockProblem(403,"ACCESS_DENIED");
+                }
             }));
             try {
                 assertTrue(entered.await(3,TimeUnit.SECONDS));
@@ -190,7 +198,9 @@ class InventoryTransactionTest {
         long sku=init(0);
         for (long version=1;version<=20;version++) {
             stock.write(1,"test",new StockService.Change(1,sku,UUID.randomUUID(),version,1,"补货"),ok,ok);
-            if (version==10) init(1);
+            if (version==10) {
+                init(1);
+            }
         }
         var page=stock.movements(sku,Long.MAX_VALUE);
         assertEquals(true,page.get("hasMore"));

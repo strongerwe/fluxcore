@@ -29,7 +29,9 @@ final class CustomerDirectory {
 
     private String login(JsonNode input) {
         String value = input.path("login").textValue();
-        if (value == null || !value.strip().matches("[A-Za-z0-9_-]{3,64}")) return null;
+        if (value == null || !value.strip().matches("[A-Za-z0-9_-]{3,64}")) {
+            return null;
+        }
         return value.strip().toLowerCase(Locale.ROOT);
     }
 
@@ -48,17 +50,23 @@ final class CustomerDirectory {
             return ResponseEntity.badRequest().build();
         }
         try {
-            if (accounts.register(login, name.strip(), hash) != 1) throw new IllegalStateException("注册结果未知");
+            if (accounts.register(login, name.strip(), hash) != 1) {
+                throw new IllegalStateException("注册结果未知");
+            }
             return ResponseEntity.ok(Map.of("created", true));
         } catch (DuplicateKeyException conflict) {
-            if (!conflict.getMostSpecificCause().getMessage().contains("uk_customer_login")) throw conflict;
+            if (!conflict.getMostSpecificCause().getMessage().contains("uk_customer_login")) {
+                throw conflict;
+            }
             return ResponseEntity.status(409).build();
         }
     }
 
     @PostMapping("/authenticate")
     ResponseEntity<?> authenticate(@RequestBody JsonNode input) {
-        if (input.size() != 2 || !input.path("password").isTextual()) return ResponseEntity.badRequest().build();
+        if (input.size() != 2 || !input.path("password").isTextual()) {
+            return ResponseEntity.badRequest().build();
+        }
         String login = login(input);
         var row = login == null ? null : accounts.credentials(login);
         boolean matches = StaffPasswords.matches(input.get("password").textValue(),

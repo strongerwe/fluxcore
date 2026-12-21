@@ -41,8 +41,9 @@ class CartStore {
             var rows = new ArrayList<Item>();
             while (rs.next()) {
                 version = rs.getString(1);
-                if (rs.getObject(2) != null)
+                if (rs.getObject(2) != null) {
                     rows.add(new Item(rs.getLong(2),rs.getLong(3),rs.getInt(4),rs.getBoolean(5)));
+                }
             }
             return new Snapshot(version, rows);
         }, owner);
@@ -50,7 +51,9 @@ class CartStore {
 
     long product(long owner, long sku) {
         var ids = db.queryForList("SELECT product_id FROM cart_item WHERE customer_id=? AND sku_id=?",Long.class,owner,sku);
-        if (ids.isEmpty()) throw new Problem(404,"NOT_FOUND");
+        if (ids.isEmpty()) {
+            throw new Problem(404,"NOT_FOUND");
+        }
         return ids.getFirst();
     }
 
@@ -58,30 +61,42 @@ class CartStore {
     public Map<String,String> change(long owner, long expected, Action action, Item change) {
         db.update("INSERT INTO cart_header(customer_id) VALUES(?) ON DUPLICATE KEY UPDATE version=version",owner);
         long version = db.queryForObject("SELECT version FROM cart_header WHERE customer_id=? FOR UPDATE",Long.class,owner);
-        if (expected != version) throw new Problem(409,"VERSION_CONFLICT");
+        if (expected != version) {
+            throw new Problem(409,"VERSION_CONFLICT");
+        }
         var rows = read(owner).items();
         var old = rows.stream().filter(r -> r.sku == change.sku).findFirst().orElse(null);
-        if (action != Action.ADD && old == null) throw new Problem(404,"NOT_FOUND");
+        if (action != Action.ADD && old == null) {
+            throw new Problem(404,"NOT_FOUND");
+        }
         if (action == Action.REMOVE) {
-            if (db.update("DELETE FROM cart_item WHERE customer_id=? AND sku_id=?",owner,change.sku) != 1)
+            if (db.update("DELETE FROM cart_item WHERE customer_id=? AND sku_id=?",owner,change.sku) != 1) {
                 throw new Problem(409,"VERSION_CONFLICT");
+            }
         } else if (old == null) {
-            if (rows.size() >= 20) throw new Problem(409,"LIMIT_EXCEEDED");
+            if (rows.size() >= 20) {
+                throw new Problem(409,"LIMIT_EXCEEDED");
+            }
             db.update("""
                     INSERT INTO cart_item(customer_id,sku_id,product_id,quantity,selected,created_at,updated_at)
                     VALUES(?,?,?,?,TRUE,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
                     """,owner,change.sku,change.product,change.quantity);
         } else {
-            if (old.product != change.product) throw new Problem(409,"ITEM_UNAVAILABLE");
+            if (old.product != change.product) {
+                throw new Problem(409,"ITEM_UNAVAILABLE");
+            }
             int quantity = action == Action.ADD ? old.quantity + change.quantity : change.quantity;
-            if (quantity > 99) throw new Problem(409,"LIMIT_EXCEEDED");
+            if (quantity > 99) {
+                throw new Problem(409,"LIMIT_EXCEEDED");
+            }
             db.update("""
                     UPDATE cart_item SET quantity=?,selected=?,updated_at=UTC_TIMESTAMP(3)
                     WHERE customer_id=? AND sku_id=?
                     """,quantity,action == Action.ADD ? old.selected : change.selected,owner,change.sku);
         }
-        if (db.update("UPDATE cart_header SET version=version+1 WHERE customer_id=? AND version=?",owner,version)!=1)
+        if (db.update("UPDATE cart_header SET version=version+1 WHERE customer_id=? AND version=?",owner,version)!=1) {
             throw new Problem(409,"VERSION_CONFLICT");
+        }
         return Map.of("version",Long.toString(version+1));
     }
 }

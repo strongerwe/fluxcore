@@ -57,8 +57,9 @@ class CartControllerTest {
         assertEquals(45800,CartController.summarize(snapshot,Map.of(7L,active)).estimatedTotalCent());
         ((com.fasterxml.jackson.databind.node.ObjectNode)detail.at("/skus/0")).put("priceCent",21900);
         assertEquals(43800,CartController.summarize(snapshot,Map.of(7L,CartRemote.offer(detail,3,7))).estimatedTotalCent());
-        for (var inactive : List.of(CartRemote.INVALID,CartRemote.UNKNOWN))
+        for (var inactive : List.of(CartRemote.INVALID,CartRemote.UNKNOWN)) {
             assertEquals(0,CartController.summarize(snapshot,Map.of(7L,inactive)).estimatedTotalCent());
+        }
         var large = new CartStore.Snapshot("3",List.of(new CartStore.Item(3,7,99,true),new CartStore.Item(3,8,1,false)));
         assertEquals(98999999901L, CartController.summarize(large,Map.of(7L,
                 new CartRemote.Offer("ACTIVE","音箱",json.createObjectNode(),999999999),8L,active)).estimatedTotalCent());

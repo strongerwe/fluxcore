@@ -38,7 +38,9 @@ class CustomerSecurity {
             config.load(in);
         }
         String hash = config.getProperty("fluxcore.mall.hash", "");
-        if (!hash.matches("\\$2[aby]\\$12\\$[./A-Za-z0-9]{53}")) throw new IllegalArgumentException("商城凭据无效");
+        if (!hash.matches("\\$2[aby]\\$12\\$[./A-Za-z0-9]{53}")) {
+            throw new IllegalArgumentException("商城凭据无效");
+        }
         var service = User.withUsername("fluxcore-mall-auth").password("{bcrypt}" + hash)
                 .authorities("customer:verify").build();
         var provider = new DaoAuthenticationProvider(new InMemoryUserDetailsManager(service));

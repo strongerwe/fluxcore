@@ -47,7 +47,9 @@ class OrderMessages {
     }
 
     private static void require(boolean value) {
-        if (!value) throw new IllegalArgumentException("库存回执冲突");
+        if (!value) {
+            throw new IllegalArgumentException("库存回执冲突");
+        }
     }
 
     void accept(JsonNode event) {
@@ -69,12 +71,14 @@ class OrderMessages {
             var type = state.equals("CONFIRMED") ? "ConfirmInventory" : state.equals("RELEASED") ? "ReleaseInventory" : "ReserveInventory";
             var command = db.queryForObject("SELECT event_id FROM order_outbox WHERE order_no=? AND event_type=?", String.class, no, type);
             require(command.equals(payload.path("commandId").asText()));
-            if (state.equals("CONFIRMED")) require("OK".equals(payload.path("reason").asText()));
+            if (state.equals("CONFIRMED")) {
+                require("OK".equals(payload.path("reason").asText()));
+            }
             var lines = payload.path("lines");
             require(lines.isArray());
-            if (state.equals("RELEASED") && version == 1)
+            if (state.equals("RELEASED") && version == 1) {
                 require(lines.isEmpty() && "EARLY_RELEASE".equals(payload.path("reason").asText()));
-            else {
+            } else {
                 require(version == (Set.of("CONFIRMED","RELEASED").contains(state) ? 2 : 1));
                 var expected = db.queryForObject("SELECT envelope FROM order_outbox WHERE order_no=? AND event_type='ReserveInventory'", String.class, no);
                 require(store.decode(expected, JsonNode.class).path("payload").path("lines").equals(lines));
@@ -84,7 +88,9 @@ class OrderMessages {
                 State current = lock(no);
                 var next = db.queryForList("SELECT envelope FROM order_inbox WHERE order_no=? AND stock_version=? AND status='WAIT_GAP'",
                         String.class, no, current.stock + 1);
-                if (next.isEmpty()) break;
+                if (next.isEmpty()) {
+                    break;
+                }
                 var message = store.decode(next.getFirst(), JsonNode.class);
                 apply(no, current, message.path("payload").path("state").asText());
                 one(db.update("UPDATE order_inbox SET status='APPLIED' WHERE event_id=? AND status='WAIT_GAP'", message.get("eventId").asText()));
@@ -109,7 +115,9 @@ class OrderMessages {
         boolean closing = current.status.equals("CLOSING");
         require(closing || current.status.equals("CREATING"));
         boolean reserved = result.equals("RESERVED");
-        if (result.equals("RELEASED")) require(closing);
+        if (result.equals("RELEASED")) {
+            require(closing);
+        }
         String next = reserved ? (closing ? "CLOSING" : "PENDING_PAYMENT") : "CLOSED";
         one(db.update("""
                 UPDATE trade_order SET status=?,stock_state=?,version=version+1,stock_version=stock_version+1,
@@ -122,7 +130,9 @@ class OrderMessages {
     }
 
     private void expire(String no, State s) {
-        if (!s.expired || !Set.of("CREATING", "PENDING_PAYMENT").contains(s.status)) return;
+        if (!s.expired || !Set.of("CREATING", "PENDING_PAYMENT").contains(s.status)) {
+            return;
+        }
         if (s.status.equals("PENDING_PAYMENT")) {
             flow.expire(no);
             return;
@@ -136,12 +146,14 @@ class OrderMessages {
 
     @Scheduled(fixedDelay = 5000)
     void timeout() {
-        for (String status : List.of("CREATING", "PENDING_PAYMENT"))
+        for (String status : List.of("CREATING", "PENDING_PAYMENT")) {
             for (String no : db.queryForList("""
                     SELECT order_no FROM trade_order WHERE status=? AND deadline_at<=UTC_TIMESTAMP(6)
                     ORDER BY deadline_at,id LIMIT 50
-                    """, String.class, status))
+                    """, String.class, status)) {
                 tx.executeWithoutResult(t -> expire(no, lock(no)));
+            }
+        }
     }
 
     @Scheduled(fixedDelay = 60000)
@@ -152,6 +164,8 @@ class OrderMessages {
                 + (SELECT COUNT(*) FROM trade_order WHERE status IN ('CLOSING','CREATING') AND updated_at<UTC_TIMESTAMP(6)-INTERVAL 60 SECOND)
                 + (SELECT COUNT(*) FROM order_outbox WHERE status='DEAD' OR (status='PENDING' AND created_at<UTC_TIMESTAMP(6)-INTERVAL 60 SECOND))
                 """, Long.class);
-        if (n > 0) LOG.warn("订单待核对条目数={}", n);
+        if (n > 0) {
+            LOG.warn("订单待核对条目数={}", n);
+        }
     }
 }

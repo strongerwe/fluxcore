@@ -62,7 +62,9 @@ final class MallContext {
         String hash = Objects.requireNonNull(config.getProperty("fluxcore.mall.hash"));
         context.addServletContainerInitializer((classes, servlet) -> configure(servlet, hash), Set.of());
         host.addChild(context);
-        if (!context.getState().isAvailable()) throw new IllegalStateException("商城认证上下文启动失败");
+        if (!context.getState().isAvailable()) {
+            throw new IllegalStateException("商城认证上下文启动失败");
+        }
     }
 
     private void configure(ServletContext servlet, String hash) {

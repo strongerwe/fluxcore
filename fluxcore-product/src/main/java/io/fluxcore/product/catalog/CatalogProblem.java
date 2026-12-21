@@ -33,6 +33,8 @@ final class CatalogProblem extends RuntimeException {
     }
 
     static void require(boolean valid) {
-        if (!valid) throw invalid();
+        if (!valid) {
+            throw invalid();
+        }
     }
 }

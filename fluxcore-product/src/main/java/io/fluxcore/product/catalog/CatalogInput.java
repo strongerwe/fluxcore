@@ -63,7 +63,9 @@ final class CatalogInput {
 
     private static void fields(JsonNode obj, String... keys) {
         require(obj != null && obj.isObject() && obj.size() == keys.length);
-        for (String key : keys) require(obj.hasNonNull(key));
+        for (String key : keys) {
+            require(obj.hasNonNull(key));
+        }
     }
 
     private static long number(JsonNode n, long min, long max) {
@@ -81,8 +83,11 @@ final class CatalogInput {
     }
 
     static Label label(JsonNode body, boolean create) {
-        if (create) fields(body, "name", "code");
-        else fields(body, "name", "enabled", "version");
+        if (create) {
+            fields(body, "name", "code");
+        } else {
+            fields(body, "name", "enabled", "version");
+        }
         return new Label(create ? code(body.get("code").textValue()) : null,
                 normalize(body.get("name").textValue(), 64), create || enabled(body), create ? 0 : version(body));
     }

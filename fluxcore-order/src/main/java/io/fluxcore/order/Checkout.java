@@ -71,7 +71,9 @@ class Checkout implements AutoCloseable {
 
     Actor authenticate(HttpServletRequest request, boolean customer, String trace) {
         var headers = Collections.list(request.getHeaders("Authorization"));
-        if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) throw invalid();
+        if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) {
+            throw invalid();
+        }
         var domain = customer ? Domain.MALL : Domain.STAFF;
         var token = headers.getFirst();
         var jwt = (customer ? mall : staff).verify(token.substring(7), trace);
@@ -84,17 +86,24 @@ class Checkout implements AutoCloseable {
 
     void verifyActor(Actor actor, boolean customer) {
         var me = get(actor, 18082, customer ? "mall/me" : "admin/me");
-        if (!Long.toString(actor.id).equals(me.path("id").asText())) throw invalid();
-        if (!customer && me.path("permissions").valueStream().noneMatch(p -> "order:read".equals(p.asText())))
+        if (!Long.toString(actor.id).equals(me.path("id").asText())) {
+            throw invalid();
+        }
+        if (!customer && me.path("permissions").valueStream().noneMatch(p -> "order:read".equals(p.asText()))) {
             throw new Failure(403, "FORBIDDEN");
+        }
     }
 
     private JsonNode get(Actor a, int port, String path) {
         long remaining = a.deadline - System.nanoTime();
-        if (remaining <= 0) throw unavailable();
+        if (remaining <= 0) {
+            throw unavailable();
+        }
         var req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/" + path))
                 .timeout(Duration.ofNanos(Math.min(remaining, 2_000_000_000L))).header("X-Trace-Id", a.trace);
-        if (port == 18082 || port == 18088) req.header("Authorization", a.token);
+        if (port == 18082 || port == 18088) {
+            req.header("Authorization", a.token);
+        }
         var job = http.sendAsync(req.build(), HttpResponse.BodyHandlers.ofByteArray());
         try {
             var response = job.get(Math.min(remaining, 2_000_000_000L), TimeUnit.NANOSECONDS);
@@ -104,8 +113,9 @@ class Checkout implements AutoCloseable {
                 case 404 -> throw new Failure(409, "ITEM_CHANGED");
                 case 200 -> {
                     var body = json.readTree(response.body());
-                    if (body == null || !"OK".equals(body.path("code").asText()) || !body.path("data").isObject())
+                    if (body == null || !"OK".equals(body.path("code").asText()) || !body.path("data").isObject()) {
                         throw unavailable();
+                    }
                     return body.get("data");
                 }
                 default -> throw unavailable();
@@ -116,13 +126,17 @@ class Checkout implements AutoCloseable {
         } catch (ExecutionException | TimeoutException | java.io.IOException e) {
             throw unavailable();
         } finally {
-            if (!job.isDone()) job.cancel(true);
+            if (!job.isDone()) {
+                job.cancel(true);
+            }
         }
     }
 
     Quote quote(Actor a, Intent in) {
         var book = get(a, 18082, "mall/addresses");
-        if (!in.addressVersion.equals(book.path("version").textValue())) throw new Failure(409, "ADDRESS_CHANGED");
+        if (!in.addressVersion.equals(book.path("version").textValue())) {
+            throw new Failure(409, "ADDRESS_CHANGED");
+        }
         var row = book.path("items").valueStream().filter(x -> in.addressId.equals(x.path("id").textValue()))
                 .findFirst().orElseThrow(() -> new Failure(409, "ADDRESS_CHANGED"));
         var shipping = new Shipping(text(row, "recipient"), text(row, "phone"), text(row, "province"),
@@ -130,28 +144,43 @@ class Checkout implements AutoCloseable {
         var lines = new TreeMap<Long, Line>();
         if (in.source.equals("CART")) {
             var cart = get(a, 18088, "mall/cart");
-            if (!in.cartVersion.equals(cart.path("version").textValue())) throw new Failure(409, "CART_CHANGED");
+            if (!in.cartVersion.equals(cart.path("version").textValue())) {
+                throw new Failure(409, "CART_CHANGED");
+            }
             for (var item : cart.path("items")) {
-                if (!item.path("selected").asBoolean()) continue;
-                if ("UNKNOWN".equals(item.path("state").asText())) throw unavailable();
-                if (!"ACTIVE".equals(item.path("state").asText())) throw new Failure(409, "ITEM_CHANGED");
+                if (!item.path("selected").asBoolean()) {
+                    continue;
+                }
+                if ("UNKNOWN".equals(item.path("state").asText())) {
+                    throw unavailable();
+                }
+                if (!"ACTIVE".equals(item.path("state").asText())) {
+                    throw new Failure(409, "ITEM_CHANGED");
+                }
                 var line = line(text(item, "productId"), text(item, "skuId"), item.path("quantity").asInt(), text(item, "name"), item);
-                if (lines.put(Long.valueOf(line.skuId), line) != null) throw unavailable();
+                if (lines.put(Long.valueOf(line.skuId), line) != null) {
+                    throw unavailable();
+                }
             }
         } else {
             var product = get(a, 18083, "mall/products/" + in.productId);
-            if (!in.productId.equals(product.path("id").textValue())) throw unavailable();
+            if (!in.productId.equals(product.path("id").textValue())) {
+                throw unavailable();
+            }
             var sku = product.path("skus").valueStream().filter(x -> in.skuId.equals(x.path("id").textValue()))
                     .findFirst().orElseThrow(() -> new Failure(409, "ITEM_CHANGED"));
             lines.put(Long.valueOf(in.skuId), line(in.productId, in.skuId, in.quantity, text(product, "name"), sku));
         }
-        if (lines.isEmpty() || lines.size() > 20) throw new Failure(409, "EMPTY_SELECTION");
+        if (lines.isEmpty() || lines.size() > 20) {
+            throw new Failure(409, "EMPTY_SELECTION");
+        }
         try (var pool = Executors.newFixedThreadPool(4, Thread.ofVirtual().factory())) {
             var jobs = new ArrayList<Future<String>>();
-            for (var l : lines.values())
+            for (var l : lines.values()) {
                 jobs.add(pool.submit(() -> get(a, 18084,
                         "mall/products/" + l.productId + "/skus/" + l.skuId + "/availability").path("status").asText()));
-            for (var job : jobs)
+            }
+            for (var job : jobs) {
                 switch (job.get()) {
                     case "IN_STOCK" -> {
                     }
@@ -159,11 +188,14 @@ class Checkout implements AutoCloseable {
                     case "UNAVAILABLE" -> throw new Failure(409, "UNAVAILABLE_SKU");
                     default -> throw unavailable();
                 }
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw unavailable();
         } catch (ExecutionException e) {
-            if (e.getCause() instanceof Failure f) throw f;
+            if (e.getCause() instanceof Failure f) {
+                throw f;
+            }
             throw unavailable();
         }
         return new Quote(in, shipping, List.copyOf(lines.values()), lines.values().stream()
@@ -171,7 +203,9 @@ class Checkout implements AutoCloseable {
     }
 
     private static String text(JsonNode row, String key) {
-        if (!row.path(key).isTextual() || row.get(key).asText().isBlank()) throw unavailable();
+        if (!row.path(key).isTextual() || row.get(key).asText().isBlank()) {
+            throw unavailable();
+        }
         return row.get(key).textValue();
     }
 
@@ -179,8 +213,9 @@ class Checkout implements AutoCloseable {
         var price = item.path("priceCent");
         if (!product.matches("[1-9][0-9]{0,18}") || !sku.matches("[1-9][0-9]{0,18}")
                 || count < 1 || count > 99 || !price.isIntegralNumber() || !price.canConvertToInt()
-                || price.asInt() < 0 || price.asInt() > 999999999 || !item.path("specs").isObject())
+                || price.asInt() < 0 || price.asInt() > 999999999 || !item.path("specs").isObject()) {
             throw unavailable();
+        }
         Map<String, String> specs = new TreeMap<>();
         item.get("specs").properties().forEach(e -> specs.put(e.getKey(), text(item.get("specs"), e.getKey())));
         return new Line(product, sku, count, name, specs, price.asInt(), Math.multiplyExact((long) price.asInt(), count));

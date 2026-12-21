@@ -63,7 +63,9 @@ class ReservationService {
                     }
                     return r.getString(2);
                 },id);
-        if (prior != null) return ledger.decode(prior,Outcome.class);
+        if (prior != null) {
+            return ledger.decode(prior,Outcome.class);
+        }
 
         db.update("""
                 INSERT INTO reservation VALUES(?,'NEW',0,UTC_TIMESTAMP(6),NULL,'')
@@ -79,12 +81,16 @@ class ReservationService {
 
     private Outcome transition(Command c, Header h, String trace,boolean publish) {
         boolean fresh = h.state.equals("NEW");
-        if (fresh && c.action == Action.CONFIRM) throw new StockProblem(409,"RESERVATION_NOT_READY");
-        if (!fresh && c.action == Action.RESERVE && Arrays.equals(h.hash,ledger.hash(c.lines)))
+        if (fresh && c.action == Action.CONFIRM) {
+            throw new StockProblem(409,"RESERVATION_NOT_READY");
+        }
+        if (!fresh && c.action == Action.RESERVE && Arrays.equals(h.hash,ledger.hash(c.lines))) {
             return new Outcome(h.state.equals("REJECTED") ? "REJECTED" : "RESERVED",h.state);
+        }
         if (c.action == Action.RELEASE && Set.of("RELEASED","REJECTED").contains(h.state)
-                || c.action == Action.CONFIRM && h.state.equals("CONFIRMED"))
+                || c.action == Action.CONFIRM && h.state.equals("CONFIRMED")) {
             return new Outcome(h.state,h.state);
+        }
         if (!fresh && (!h.state.equals("RESERVED") || c.action == Action.RESERVE)) {
             alert(c,trace);
             return new Outcome("CONFLICT",h.state);
@@ -94,15 +100,22 @@ class ReservationService {
         List<Line> lines = fresh ? c.lines : db.query("""
                 SELECT sku_id,quantity FROM reservation_line WHERE order_id=? ORDER BY sku_id
                 """,(r,n) -> new Line(r.getLong(1),r.getInt(2)),c.order);
-        if (!fresh && lines.isEmpty()) throw new IllegalStateException("预占明细缺失");
+        if (!fresh && lines.isEmpty()) {
+            throw new IllegalStateException("预占明细缺失");
+        }
         // 固定顺序锁全单，全部检查通过后才写第一行余额。
         List<Row> rows = new ArrayList<>();
         boolean shortfall = false;
         for (Line line : lines) {
-            if (fresh) one(db.update("INSERT INTO reservation_line VALUES(?,?,?)",c.order,line.skuId,line.quantity));
+            if (fresh) {
+                one(db.update("INSERT INTO reservation_line VALUES(?,?,?)",c.order,line.skuId,line.quantity));
+            }
             Row row = ledger.stocks.lock(line.skuId);
-            if (c.action == Action.RESERVE) shortfall |= row == null || row.available() < line.quantity;
-            else if (row == null || row.reserved() < line.quantity) throw new IllegalStateException("预占账差");
+            if (c.action == Action.RESERVE) {
+                shortfall |= row == null || row.available() < line.quantity;
+            } else if (row == null || row.reserved() < line.quantity) {
+                throw new IllegalStateException("预占账差");
+            }
             rows.add(row);
         }
         String next = switch (c.action) {
@@ -126,7 +139,9 @@ class ReservationService {
                 """,next,lines.isEmpty()?null:ledger.hash(lines),reason,c.order,h.state,h.version));
         String eventId=ledger.event("ORDER",c.order,h.version+1,"Inventory"+next.charAt(0)+next.substring(1).toLowerCase(Locale.ROOT),
                 trace,Map.of("commandId",c.id,"orderId",c.order,"state",next,"reason",reason,"lines",lines));
-        if(publish) one(db.update("INSERT INTO inventory_delivery(event_id,due_at) VALUES(?,UTC_TIMESTAMP(6))",eventId));
+        if(publish) {
+            one(db.update("INSERT INTO inventory_delivery(event_id,due_at) VALUES(?,UTC_TIMESTAMP(6))",eventId));
+        }
         return new Outcome(next,next);
     }
 

@@ -19,7 +19,9 @@ final class StockProblem extends RuntimeException {
     }
 
     static void require(boolean valid) {
-        if (!valid) throw new StockProblem(400, "INVALID_ARGUMENT");
+        if (!valid) {
+            throw new StockProblem(400, "INVALID_ARGUMENT");
+        }
     }
 
     static StockProblem conflict() { return new StockProblem(409, "STOCK_CONFLICT"); }

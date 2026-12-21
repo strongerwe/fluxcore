@@ -51,10 +51,16 @@ final class MachineSecretEncoder implements PasswordEncoder {
             return delegate.matches(raw, encoded);
         }
         byte[] fingerprint = fingerprint(raw);
-        if (hit(fingerprint)) return true;
+        if (hit(fingerprint)) {
+            return true;
+        }
         synchronized (this) {
-            if (hit(fingerprint)) return true;
-            if (!delegate.matches(raw, encoded)) return false;
+            if (hit(fingerprint)) {
+                return true;
+            }
+            if (!delegate.matches(raw, encoded)) {
+                return false;
+            }
             verified = new Entry(fingerprint, clock.getAsLong());
             return true;
         }

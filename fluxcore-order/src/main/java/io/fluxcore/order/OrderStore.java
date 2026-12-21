@@ -59,14 +59,20 @@ class OrderStore {
     }
 
     static void one(int rows) {
-        if (rows != 1) throw new IllegalStateException("并发状态冲突");
+        if (rows != 1) {
+            throw new IllegalStateException("并发状态冲突");
+        }
     }
 
     void unused(long owner, String cart) {
-        if (cart == null) return;
+        if (cart == null) {
+            return;
+        }
         var existing = db.queryForList("SELECT order_no FROM trade_order WHERE customer_id=? AND cart_version=?",
                 String.class, owner, cart);
-        if (!existing.isEmpty()) throw new Failure(409, "CART_ALREADY_ORDERED", existing.getFirst());
+        if (!existing.isEmpty()) {
+            throw new Failure(409, "CART_ALREADY_ORDERED", existing.getFirst());
+        }
     }
 
     Object preview(long owner, Quote q) {
@@ -92,7 +98,9 @@ class OrderStore {
                 SELECT snapshot,expires_at<=UTC_TIMESTAMP(6) FROM order_preview
                 WHERE customer_id=? AND preview_id=?
                 """ + (lock ? " FOR UPDATE" : ""), (rs, n) -> {
-            if (rs.getBoolean(2)) throw new Failure(409, "PREVIEW_EXPIRED");
+            if (rs.getBoolean(2)) {
+                throw new Failure(409, "PREVIEW_EXPIRED");
+            }
             return decode(rs.getString(1), Quote.class);
         }, owner, id).stream().findFirst().orElseThrow(() -> new Failure(404, "NOT_FOUND"));
     }
@@ -100,36 +108,49 @@ class OrderStore {
     Accepted submit(Actor a, String id, Checkout remote) {
         long owner = a.id();
         var prior = find(owner, id);
-        if (prior != null) return new Accepted(false, prior);
+        if (prior != null) {
+            return new Accepted(false, prior);
+        }
         try {
             var old = original(owner, id, false);
             unused(owner, old.intent().cartVersion());
             var fresh = remote.quote(a, old.intent());
-            if (!fresh.equals(old)) throw new Failure(409, "ITEM_CHANGED");
+            if (!fresh.equals(old)) {
+                throw new Failure(409, "ITEM_CHANGED");
+            }
             remote.verifyActor(a, true);
             try {
                 return tx.execute(status -> create(a, id, fresh));
             } catch (DuplicateKeyException conflict) {
                 var saved = find(owner, id);
-                if (saved != null) return new Accepted(false, saved);
+                if (saved != null) {
+                    return new Accepted(false, saved);
+                }
                 unused(owner, old.intent().cartVersion());
                 throw conflict;
             }
         } catch (Failure | org.springframework.security.oauth2.core.OAuth2AuthenticationException failure) {
             if (failure instanceof org.springframework.security.oauth2.core.OAuth2AuthenticationException auth
-                    && io.fluxcore.security.AdminFailure.from(auth, true, io.fluxcore.security.AdminTokens.Domain.MALL).status() != 503)
+                    && io.fluxcore.security.AdminFailure.from(auth, true, io.fluxcore.security.AdminTokens.Domain.MALL).status() != 503) {
                 throw failure;
+            }
             var saved = find(owner, id);
-            if (saved != null) return new Accepted(false, saved);
+            if (saved != null) {
+                return new Accepted(false, saved);
+            }
             throw failure;
         }
     }
 
     private Accepted create(Actor a, String id, Quote quote) {
         long owner = a.id();
-        if (!original(owner, id, true).equals(quote)) throw new Failure(409, "ITEM_CHANGED");
+        if (!original(owner, id, true).equals(quote)) {
+            throw new Failure(409, "ITEM_CHANGED");
+        }
         var saved = find(owner, id);
-        if (saved != null) return new Accepted(false, saved);
+        if (saved != null) {
+            return new Accepted(false, saved);
+        }
         String no = "FC" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
         one(db.update("""
                 INSERT INTO trade_order(order_no,preview_id,customer_id,source,cart_version,shipping,amount_cent,
@@ -137,14 +158,17 @@ class OrderStore {
                 VALUES(?,?,?,?,?,?,?,'CREATING',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6),UTC_TIMESTAMP(6)+INTERVAL 60 SECOND)
                 """, no, id, owner, quote.intent().source(), quote.intent().cartVersion(), encode(quote.shipping()), quote.amountCent()));
         long key = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-        for (var l : quote.lines())
+        for (var l : quote.lines()) {
             one(db.update("INSERT INTO order_line VALUES(?,?,?,?,?,?,?,?)",
                     key, l.productId(), l.skuId(), l.name(), encode(l.specs()), l.unitPriceCent(), l.quantity(), l.lineCent()));
+        }
         command(no, 1, a.trace(), quote.lines());
         if (db.update("""
                 UPDATE order_preview SET order_no=? WHERE preview_id=? AND customer_id=? AND order_no IS NULL
                 AND expires_at>UTC_TIMESTAMP(6)
-                """, no, id, owner) != 1) throw new Failure(409, "PREVIEW_EXPIRED");
+                """, no, id, owner) != 1) {
+            throw new Failure(409, "PREVIEW_EXPIRED");
+        }
         return new Accepted(true, new Receipt(no, "CREATING"));
     }
 
@@ -163,8 +187,10 @@ class OrderStore {
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public Object list(long owner, String cursor) {
         long before = Long.MAX_VALUE;
-        if (cursor != null) before = db.queryForList("SELECT id FROM trade_order WHERE customer_id=? AND order_no=?",
-                Long.class, owner, cursor).stream().findFirst().orElseThrow(() -> new Failure(404, "NOT_FOUND"));
+        if (cursor != null) {
+            before = db.queryForList("SELECT id FROM trade_order WHERE customer_id=? AND order_no=?",
+                    Long.class, owner, cursor).stream().findFirst().orElseThrow(() -> new Failure(404, "NOT_FOUND"));
+        }
         var items = db.query("""
                 SELECT order_no,status,amount_cent,created_at,
                   (SELECT name FROM order_line WHERE order_id=o.id ORDER BY sku_id LIMIT 1),
@@ -195,7 +221,9 @@ class OrderStore {
                         var value = rs.getTimestamp(key + "_at");
                         out.put(key + "At", value == null ? null : value.toInstant());
                     }
-                    if (owner != null) out.put("shipping", decode(rs.getString("shipping"), Shipping.class));
+                    if (owner != null) {
+                        out.put("shipping", decode(rs.getString("shipping"), Shipping.class));
+                    }
                     out.put("lines", db.query("SELECT * FROM order_line WHERE order_id=? ORDER BY sku_id",
                             (r, k) -> Map.of("productId", r.getString("product_id"), "skuId", r.getString("sku_id"),
                                     "quantity", r.getInt("quantity"), "name", r.getString("name"), "specs", decode(r.getString("specs"), Map.class),

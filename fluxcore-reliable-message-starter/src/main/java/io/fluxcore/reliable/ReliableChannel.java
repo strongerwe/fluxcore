@@ -44,7 +44,9 @@ public final class ReliableChannel implements AutoCloseable {
 
     public ReliableChannel(JdbcTemplate db, TransactionTemplate tx, Lane lane, String prefix, int port,
                            String key, String secret, Consumer<byte[]> receive) throws Exception {
-        if (!prefix.matches("fc(_[a-z0-9]+)?")) throw new IllegalArgumentException("消息环境标识无效");
+        if (!prefix.matches("fc(_[a-z0-9]+)?")) {
+            throw new IllegalArgumentException("消息环境标识无效");
+        }
         this.db = db;
         this.tx = tx;
         inventory = lane == Lane.INVENTORY;
@@ -80,7 +82,7 @@ public final class ReliableChannel implements AutoCloseable {
         consumer.setConsumeThreadMax(4);
         consumer.subscribe(reply ? command : result, "*");
         consumer.registerMessageListener((MessageListenerConcurrently) (messages, context) -> {
-            for (var msg : messages)
+            for (var msg : messages) {
                 try {
                     receive.accept(msg.getBody());
                 } catch (RuntimeException error) {
@@ -88,6 +90,7 @@ public final class ReliableChannel implements AutoCloseable {
                             msg.getReconsumeTimes(), error.getClass().getSimpleName());
                     return ConsumeConcurrentlyStatus.RECONSUME_LATER;
                 }
+            }
             return ConsumeConcurrentlyStatus.CONSUME_SUCCESS;
         });
         try {
@@ -103,7 +106,9 @@ public final class ReliableChannel implements AutoCloseable {
         return tx.execute(status -> {
             var ids = db.queryForList("SELECT event_id FROM " + table +
                     " WHERE status='PENDING' AND due_at<=UTC_TIMESTAMP(6)" + selector + " ORDER BY due_at,event_id LIMIT 1 FOR UPDATE SKIP LOCKED", String.class);
-            if (ids.isEmpty()) return null;
+            if (ids.isEmpty()) {
+                return null;
+            }
             String id = ids.getFirst(), lease = UUID.randomUUID().toString();
             String fields = inventory ? "d.attempts,o.aggregate_id,o.event_type,o.envelope FROM inventory_delivery d JOIN inventory_outbox o ON d.event_id=o.event_id WHERE d.event_id=?" :
                     "attempts,order_no,event_type,envelope FROM " + table + " WHERE event_id=?";
@@ -117,7 +122,9 @@ public final class ReliableChannel implements AutoCloseable {
     public void publish() {
         for (int i = 0; i < 50; i++) {
             var item = claim();
-            if (item == null) return;
+            if (item == null) {
+                return;
+            }
             if (item.attempts > 6) {
                 finish(item, "LEASE_EXHAUSTED");
                 continue;
@@ -126,25 +133,34 @@ public final class ReliableChannel implements AutoCloseable {
             try {
                 var msg = new Message(outgoing, item.type, item.order, item.body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 var result = producer.send(msg, 2500);
-                if (result.getSendStatus() != SendStatus.SEND_OK) failure = result.getSendStatus().name();
+                if (result.getSendStatus() != SendStatus.SEND_OK) {
+                    failure = result.getSendStatus().name();
+                }
             } catch (Exception e) {
-                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
                 failure = e.getClass().getSimpleName();
             }
             finish(item, failure);
-            if (failure != null) return;
+            if (failure != null) {
+                return;
+            }
         }
     }
 
     private void finish(Delivery d, String error) {
         String state = error == null ? "SENT" : d.attempts >= 6 ? "DEAD" : "PENDING";
         int delay = state.equals("PENDING") ? BACKOFF[d.attempts - 1] : 0;
-        if (error != null) LOG.error("delivery={} attempt={} state={} error={}", d.id, d.attempts, state, error);
+        if (error != null) {
+            LOG.error("delivery={} attempt={} state={} error={}", d.id, d.attempts, state, error);
+        }
         tx.executeWithoutResult(t -> {
             int n = db.update("UPDATE " + table + " SET status=?,last_error=?,lease_id=NULL,due_at=TIMESTAMPADD(SECOND,?,UTC_TIMESTAMP(6)) WHERE event_id=? AND lease_id=?",
                     state, error, delay, d.id, d.lease);
-            if (n == 1 && inventory && !state.equals("PENDING"))
+            if (n == 1 && inventory && !state.equals("PENDING")) {
                 db.update("UPDATE inventory_outbox SET status=? WHERE event_id=?", state, d.id);
+            }
         });
     }
 

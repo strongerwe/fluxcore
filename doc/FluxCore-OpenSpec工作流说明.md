@@ -132,6 +132,7 @@ openspec validate initialize-project --strict
 
 - [ ] 规格、设计、适用的 SQL 与确认版本一致。
 - [ ] 每个 AC 有对应验证结果，任务状态与实际证据一致。
+- [ ] Java 改动已通过[控制语句检查](#java-控制语句检查)，嵌套分支与循环范围已经核对。
 - [ ] 最近一次评审已覆盖实际差异，阻塞问题已解决，遗留风险已说明。
 - [ ] 确认增量规格与 `openspec/specs/` 的同步范围，避免重复应用变更。
 
@@ -142,3 +143,21 @@ openspec validate initialize-project --strict
 - [项目上下文与产物规则](../openspec/config.yaml)和[工作流依赖定义](../openspec/schemas/fluxcore-java/schema.yaml)
 - [Agent 协作约束](../AGENTS.md)和[操作快捷指令](Fluxcore-Agent操作快捷指令.md)
 - [架构设计](../ARCHITECTURE.md)和[项目路线图](../ROADMAP.md)
+
+## Java 控制语句检查
+
+所有 Java 源码（含测试）统一给 `if`、`else if`、`else`、普通和增强 `for` 加大括号。即使分支只有一句 `return`、`throw` 或 `continue`，也要换行缩进。空语句写成显式空块。
+
+```java
+for (var item : items) {
+    if (item == null) {
+        continue;
+    } else if (item.isReady()) {
+        submit(item);
+    } else {
+        defer(item);
+    }
+}
+```
+
+使用 JDK 25 在仓库根目录执行 `java scripts/CheckJavaBraces.java`。检查器解析 Git 管理和未忽略的新 Java 文件，输出文件、行号和语句类型。发现遗漏时返回非零退出码，不会改写源码。检查独立于 Maven，在交付前与构建一起执行。

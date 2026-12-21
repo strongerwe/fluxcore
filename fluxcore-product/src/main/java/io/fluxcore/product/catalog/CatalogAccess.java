@@ -58,8 +58,12 @@ final class CatalogAccess implements AutoCloseable {
     }
 
     Actor authorize(CatalogRoute route, String method, List<String> headers, String trace) {
-        if (!route.methods.contains(method)) throw invalid();
-        if (route.mall() && headers.isEmpty()) return null;
+        if (!route.methods.contains(method)) {
+            throw invalid();
+        }
+        if (route.mall() && headers.isEmpty()) {
+            return null;
+        }
         if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw invalid();
         }
@@ -83,22 +87,40 @@ final class CatalogAccess implements AutoCloseable {
         var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
             var response = pending.get(1500, TimeUnit.MILLISECONDS);
-            if (response.statusCode() == 401) throw invalid();
-            if (response.statusCode() == 403) throw new OAuth2AuthenticationException("access_denied");
-            if (response.statusCode() != 200) throw unavailable();
+            if (response.statusCode() == 401) {
+                throw invalid();
+            }
+            if (response.statusCode() == 403) {
+                throw new OAuth2AuthenticationException("access_denied");
+            }
+            if (response.statusCode() != 200) {
+                throw unavailable();
+            }
             JsonNode root = json.readTree(response.body());
-            if (root == null || !"OK".equals(root.path("code").textValue())) throw unavailable();
+            if (root == null || !"OK".equals(root.path("code").textValue())) {
+                throw unavailable();
+            }
             JsonNode profile = root.path("data");
-            if (!id.equals(profile.path("id").textValue())) throw unavailable();
+            if (!id.equals(profile.path("id").textValue())) {
+                throw unavailable();
+            }
             if (permission != null) {
                 var permissions = profile.path("permissions");
-                if (!permissions.isArray()) throw unavailable();
+                if (!permissions.isArray()) {
+                    throw unavailable();
+                }
                 boolean allowed = false;
                 for (var entry : permissions) {
-                    if (!entry.isTextual()) throw unavailable();
-                    if (permission.equals(entry.textValue())) allowed = true;
+                    if (!entry.isTextual()) {
+                        throw unavailable();
+                    }
+                    if (permission.equals(entry.textValue())) {
+                        allowed = true;
+                    }
                 }
-                if (!allowed) throw new OAuth2AuthenticationException("access_denied");
+                if (!allowed) {
+                    throw new OAuth2AuthenticationException("access_denied");
+                }
             }
         } catch (InterruptedException e) {
             pending.cancel(true);

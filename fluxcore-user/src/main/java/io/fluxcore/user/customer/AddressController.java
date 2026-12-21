@@ -40,14 +40,18 @@ final class AddressController extends PrivateEndpoint {
             var customer = (MallAuthentication.ProfileData) auth.getPrincipal();
             long owner = Long.parseLong(customer.id());
             var body = input(req);
-            if (body == null) return list(owner);
+            if (body == null) {
+                return list(owner);
+            }
             long version = number(body.path("version").textValue(), true);
             var route = MallRoute.match(req.getRequestURI());
             boolean create = route == MallRoute.BOOK;
             long id = create ? 0 : number(req.getRequestURI().split("/")[4], false);
             boolean delete = "DELETE".equals(req.getMethod());
             Fields fields = delete || route == MallRoute.DEFAULT ? null : Fields.parse(body, create);
-            if (fields == null) check(body.size() == 1);
+            if (fields == null) {
+                check(body.size() == 1);
+            }
             return tx.execute(status -> write(owner, (Long) auth.getDetails(), version, id, fields,
                     delete, body.path("makeDefault").asBoolean()));
         });
@@ -82,11 +86,13 @@ final class AddressController extends PrivateEndpoint {
             String version = "0";
             while (rs.next()) {
                 version = rs.getString("version");
-                if (rs.getString("id") != null) items.add(Map.of(
-                        "id", rs.getString("id"), "isDefault", rs.getLong("id")==rs.getLong("default_id"),
-                        "recipient", rs.getString("recipient"), "phone", rs.getString("phone"),
-                        "province", rs.getString("province"), "city", rs.getString("city"),
-                        "district", rs.getString("district"), "detail", rs.getString("detail")));
+                if (rs.getString("id") != null) {
+                    items.add(Map.of(
+                            "id", rs.getString("id"), "isDefault", rs.getLong("id")==rs.getLong("default_id"),
+                            "recipient", rs.getString("recipient"), "phone", rs.getString("phone"),
+                            "province", rs.getString("province"), "city", rs.getString("city"),
+                            "district", rs.getString("district"), "detail", rs.getString("detail")));
+                }
             }
             return Map.of("version", version, "items", items);
         }, owner);
@@ -95,22 +101,33 @@ final class AddressController extends PrivateEndpoint {
     private Object write(long owner, long session, long version, long id, Fields f, boolean delete, boolean makeDefault) {
         db.update("INSERT INTO address_book(customer_id) VALUES(?) ON DUPLICATE KEY UPDATE version=version", owner);
         var book = db.queryForMap("SELECT version,default_id FROM address_book WHERE customer_id=? FOR UPDATE",owner);
-        if (((Number) book.get("version")).longValue() != version) throw new Problem(409,"VERSION_CONFLICT");
+        if (((Number) book.get("version")).longValue() != version) {
+            throw new Problem(409,"VERSION_CONFLICT");
+        }
         Long primary = (Long) book.get("default_id");
         var ids = db.queryForList("SELECT id FROM shipping_address WHERE customer_id=? ORDER BY id FOR UPDATE",Long.class,owner);
         if (id == 0) {
-            if (ids.size() >= 20) throw new Problem(409,"LIMIT_EXCEEDED");
+            if (ids.size() >= 20) {
+                throw new Problem(409,"LIMIT_EXCEEDED");
+            }
             db.update("""
                     INSERT INTO shipping_address(customer_id,recipient,phone,province,city,district,detail,created_at,updated_at)
                     VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
                     """,owner,f.recipient,f.phone,f.province,f.city,f.district,f.detail);
-            if (primary == null || makeDefault) primary = db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+            if (primary == null || makeDefault) {
+                primary = db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+            }
         } else {
-            if (!ids.contains(id)) throw new Problem(404,"NOT_FOUND");
+            if (!ids.contains(id)) {
+                throw new Problem(404,"NOT_FOUND");
+            }
             if (delete) {
-                if (db.update("DELETE FROM shipping_address WHERE customer_id=? AND id=?",owner,id)!=1)
+                if (db.update("DELETE FROM shipping_address WHERE customer_id=? AND id=?",owner,id)!=1) {
                     throw new Problem(409,"VERSION_CONFLICT");
-                if (Objects.equals(primary,id)) primary = ids.stream().filter(a -> a != id).findFirst().orElse(null);
+                }
+                if (Objects.equals(primary,id)) {
+                    primary = ids.stream().filter(a -> a != id).findFirst().orElse(null);
+                }
             } else if (f == null) {
                 primary = id;
             } else {
@@ -121,9 +138,13 @@ final class AddressController extends PrivateEndpoint {
             }
         }
         if (db.queryForList("SELECT id FROM customer_account WHERE id=? AND enabled=1 AND session_version=? FOR SHARE",
-                Long.class,owner,session).isEmpty()) throw AdminTokens.invalid();
+                Long.class,owner,session).isEmpty()) {
+            throw AdminTokens.invalid();
+        }
         if (db.update("UPDATE address_book SET version=version+1,default_id=? WHERE customer_id=? AND version=?",
-                primary,owner,version)!=1) throw new Problem(409,"VERSION_CONFLICT");
+                primary,owner,version)!=1) {
+            throw new Problem(409,"VERSION_CONFLICT");
+        }
         return Map.of("version", Long.toString(version+1));
     }
 }

@@ -42,7 +42,9 @@ final class CartRemote implements AutoCloseable {
 
     Buyer buyer(HttpServletRequest req, String trace) {
         var headers = Collections.list(req.getHeaders("Authorization"));
-        if (headers.size()!=1 || !headers.getFirst().regionMatches(true,0,"Bearer ",0,7)) throw invalid();
+        if (headers.size()!=1 || !headers.getFirst().regionMatches(true,0,"Bearer ",0,7)) {
+            throw invalid();
+        }
         String bearer = headers.getFirst();
         var jwt = verifier.verify(bearer.substring(7),trace);
         requireScope(jwt,Domain.MALL);
@@ -50,7 +52,9 @@ final class CartRemote implements AutoCloseable {
         var request = target(18082,"me",trace).header("Authorization",bearer).build();
         Runnable check = () -> {
             var profile = fetch(request,true);
-            if (!id.equals(profile.path("id").textValue())) throw unavailable();
+            if (!id.equals(profile.path("id").textValue())) {
+                throw unavailable();
+            }
         };
         check.run();
         return new Buyer(Long.parseLong(id),check);
@@ -65,12 +69,22 @@ final class CartRemote implements AutoCloseable {
         var future = http.sendAsync(request,HttpResponse.BodyHandlers.ofByteArray());
         try {
             var response = future.get(500,TimeUnit.MILLISECONDS);
-            if (identity && response.statusCode()==401) throw invalid();
-            if (identity && response.statusCode()==403) throw new OAuth2AuthenticationException("access_denied");
-            if (!identity && response.statusCode()==404) return null;
-            if (response.statusCode()!=200) throw unavailable();
+            if (identity && response.statusCode()==401) {
+                throw invalid();
+            }
+            if (identity && response.statusCode()==403) {
+                throw new OAuth2AuthenticationException("access_denied");
+            }
+            if (!identity && response.statusCode()==404) {
+                return null;
+            }
+            if (response.statusCode()!=200) {
+                throw unavailable();
+            }
             var envelope = json.readTree(response.body());
-            if (envelope==null || !"OK".equals(envelope.path("code").textValue())) throw unavailable();
+            if (envelope==null || !"OK".equals(envelope.path("code").textValue())) {
+                throw unavailable();
+            }
             return envelope.path("data");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -78,23 +92,39 @@ final class CartRemote implements AutoCloseable {
         } catch (ExecutionException | TimeoutException | java.io.IOException e) {
             throw unavailable();
         } finally {
-            if (!future.isDone()) future.cancel(true);
+            if (!future.isDone()) {
+                future.cancel(true);
+            }
         }
     }
 
     static Offer offer(JsonNode detail,long product,long sku) {
-        if (detail==null) return INVALID;
+        if (detail==null) {
+            return INVALID;
+        }
         var skus = detail.path("skus");
         if (!Long.toString(product).equals(detail.path("id").textValue()) || !skus.isArray()
-                || !detail.path("name").isTextual()) return UNKNOWN;
+                || !detail.path("name").isTextual()) {
+            return UNKNOWN;
+        }
         for (var item : skus) {
-            if (!item.path("id").isTextual()) return UNKNOWN;
-            if (!Long.toString(sku).equals(item.path("id").textValue())) continue;
+            if (!item.path("id").isTextual()) {
+                return UNKNOWN;
+            }
+            if (!Long.toString(sku).equals(item.path("id").textValue())) {
+                continue;
+            }
             var price = item.path("priceCent");
             var specs = item.path("specs");
             if (!price.isIntegralNumber() || !price.canConvertToInt() || price.intValue()<1
-                    || price.intValue()>999999999 || !specs.isObject()) return UNKNOWN;
-            for (var value : specs) if (!value.isTextual()) return UNKNOWN;
+                    || price.intValue()>999999999 || !specs.isObject()) {
+                return UNKNOWN;
+            }
+            for (var value : specs) {
+                if (!value.isTextual()) {
+                    return UNKNOWN;
+                }
+            }
             return new Offer("ACTIVE",detail.get("name").textValue(),specs,price.intValue());
         }
         return INVALID;
@@ -105,7 +135,9 @@ final class CartRemote implements AutoCloseable {
         long until = System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
         try {
             for (var row : rows) {
-                if (queries.containsKey(row.product())) continue;
+                if (queries.containsKey(row.product())) {
+                    continue;
+                }
                 var request = target(18083,"products/"+row.product(),trace).build();
                 try { queries.put(row.product(),workers.submit(() -> fetch(request,false))); }
                 catch (RejectedExecutionException busy) { queries.put(row.product(),null); }
@@ -130,7 +162,11 @@ final class CartRemote implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw unavailable();
         } finally {
-            for (var job : queries.values()) if (job!=null && !job.isDone()) job.cancel(true);
+            for (var job : queries.values()) {
+                if (job!=null && !job.isDone()) {
+                    job.cancel(true);
+                }
+            }
         }
     }
 

@@ -35,25 +35,33 @@ abstract class InventoryEndpoint {
 
     ResponseEntity<?> handle(HttpServletRequest request, boolean mall) {
         var route = InventoryRoute.match(request.getRequestURI());
-        if (route == null || route.mall() != mall) return ResponseEntity.notFound().build();
+        if (route == null || route.mall() != mall) {
+            return ResponseEntity.notFound().build();
+        }
         String trace = (String) request.getAttribute(TraceId.KEY);
         var headers = Collections.list(request.getHeaders("Authorization"));
         var log = LoggerFactory.getLogger(getClass());
         try {
-            if (!route.method.equals(request.getMethod()))
+            if (!route.method.equals(request.getMethod())) {
                 return ResponseEntity.status(405).header("Allow",route.method).header("Cache-Control","no-store")
                         .body(ApiResponse.failure(ApiError.INVALID_ARGUMENT,trace));
+            }
             var actor = access.authorize(route,route.method,headers,trace);
-            if (route.method.equals("GET"))
+            if (route.method.equals("GET")) {
                 require(request.getContentLengthLong() <= 0 && request.getHeader("Transfer-Encoding") == null);
-            if (route != InventoryRoute.MOVEMENTS) require(request.getQueryString() == null);
+            }
+            if (route != InventoryRoute.MOVEMENTS) {
+                require(request.getQueryString() == null);
+            }
             Object data = dispatch(route,request,actor,trace);
             log.info("traceId={} operation={} status=200",trace,route);
             return reply(200,ApiResponse.success(data,trace));
         } catch (OAuth2AuthenticationException e) {
             var failure = AdminFailure.from(e,!headers.isEmpty(),mall ? AdminTokens.Domain.MALL : AdminTokens.Domain.STAFF);
             var result = ResponseEntity.status(failure.status()).header("Cache-Control","no-store");
-            if (failure.challenge() != null) result.header("WWW-Authenticate", failure.challenge());
+            if (failure.challenge() != null) {
+                result.header("WWW-Authenticate", failure.challenge());
+            }
             return result.body(ApiResponse.failure(failure.error(),trace));
         } catch (StockProblem e) {
             return reply(e.status,new ApiResponse<>(e.getMessage(),"库存请求未完成",null,trace));

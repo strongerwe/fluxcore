@@ -18,9 +18,15 @@ public final class MessageConflict {
     }
 
     public static void record(JdbcTemplate db, String body, String id, String order, String trace, String reason) {
-        if (!id.matches("[A-Za-z0-9_-]{1,64}")) id = "unknown";
-        if (!trace.matches("[A-Za-z0-9_-]{1,64}")) trace = "unknown";
-        if (!order.matches("FC[A-F0-9]{32}")) order = null;
+        if (!id.matches("[A-Za-z0-9_-]{1,64}")) {
+            id = "unknown";
+        }
+        if (!trace.matches("[A-Za-z0-9_-]{1,64}")) {
+            trace = "unknown";
+        }
+        if (!order.matches("FC[A-F0-9]{32}")) {
+            order = null;
+        }
         db.update("""
                 INSERT INTO trade_message_conflict(source_id,payload_digest,order_no,trace_id,reason,created_at)
                 VALUES(?,SHA2(?,256),?,?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE reason=reason

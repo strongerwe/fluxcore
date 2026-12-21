@@ -55,16 +55,21 @@ class PaymentBookTest {
                 String closeId = UUID.randomUUID().toString();
                 var close = event.deepCopy().put("eventId", closeId).put("eventType", "ClosePayment");
                 close.set("payload", payload.deepCopy().put("startCommandId", id).put("commandId", closeId).put("reason", "USER_CANCELLED"));
-                if (scenario.equals("earlyClose")) book.accept(close);
+                if (scenario.equals("earlyClose")) {
+                    book.accept(close);
+                }
                 book.accept(event);
                 book.accept(event);
                 if (scenario.equals("success") || scenario.equals("tamper")) {
                     String cb = db.queryForObject("SELECT callback_id FROM simulated_callback WHERE payment_no=?", String.class, pm);
-                    if (scenario.equals("tamper"))
+                    if (scenario.equals("tamper")) {
                         db.update("UPDATE simulated_callback SET payload=JSON_SET(payload,'$.amountCent',1) WHERE callback_id=?", cb);
+                    }
                     book.callback(no, cb);
                     book.callback(no, cb);
-                    if (scenario.equals("success")) book.accept(close);
+                    if (scenario.equals("success")) {
+                        book.accept(close);
+                    }
                 }
                 assertEquals(switch (scenario) {
                             case "success" -> "SUCCEEDED";

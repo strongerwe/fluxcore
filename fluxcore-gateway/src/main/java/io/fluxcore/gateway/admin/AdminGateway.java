@@ -50,9 +50,15 @@ class AdminGateway {
             java.util.regex.Pattern.compile(STAFF + "/[a-zA-Z0-9_-]+/(profile|role|status)");
 
     static List<HttpMethod> allowed(String path) {
-        if (ME.equals(path)) return List.of(HttpMethod.GET);
-        if (STAFF.equals(path)) return List.of(HttpMethod.GET, HttpMethod.POST);
-        if (CHANGE.matcher(path).matches()) return List.of(HttpMethod.PUT);
+        if (ME.equals(path)) {
+            return List.of(HttpMethod.GET);
+        }
+        if (STAFF.equals(path)) {
+            return List.of(HttpMethod.GET, HttpMethod.POST);
+        }
+        if (CHANGE.matcher(path).matches()) {
+            return List.of(HttpMethod.PUT);
+        }
         return List.of();
     }
 
@@ -125,7 +131,9 @@ class AdminGateway {
             ObjectMapper json) {
         return (exchange, chain) -> {
             var route = CatalogRoute.match(exchange.getRequest().getURI().getRawPath());
-            if (route == null) return chain.filter(exchange);
+            if (route == null) {
+                return chain.filter(exchange);
+            }
             return access(route.mall() ? customers : staff, json, route.mall(), route.methods).filter(exchange, chain);
         };
     }
@@ -147,7 +155,9 @@ class AdminGateway {
             ObjectMapper json) {
         return (exchange, chain) -> {
             var route = InventoryRoute.match(exchange.getRequest().getURI().getRawPath());
-            if (route == null) return chain.filter(exchange);
+            if (route == null) {
+                return chain.filter(exchange);
+            }
             return access(route.mall() ? customers : staff, json, route.mall(), List.of(route.method)).filter(exchange, chain);
         };
     }
@@ -169,7 +179,9 @@ class AdminGateway {
             var request = exchange.getRequest();
             var route = OrderRoute.match(request.getURI().getRawPath());
             if (route==OrderRoute.PAYMENT_RECORD || ((route==OrderRoute.CANCEL || route==OrderRoute.PAY)
-                    && !env.matchesProfiles("payment-local"))) return false;
+                    && !env.matchesProfiles("payment-local"))) {
+                return false;
+            }
             return route != null && route.methods.contains(request.getMethod().name());
         }).filters(f -> f.removeResponseHeader("Set-Cookie")).uri("http://127.0.0.1:18085")).build();
     }
@@ -181,7 +193,9 @@ class AdminGateway {
             ObjectMapper json) {
         return (exchange, chain) -> {
             var route = OrderRoute.match(exchange.getRequest().getURI().getRawPath());
-            if (route == null) return chain.filter(exchange);
+            if (route == null) {
+                return chain.filter(exchange);
+            }
             return access(route.mall() ? customers : staff, json, route.mall(), route.methods).filter(exchange, chain);
         };
     }
@@ -213,14 +227,17 @@ class AdminGateway {
                             ObjectMapper json, org.springframework.core.env.Environment env) {
         return (exchange, chain) -> {
             var route = MallRoute.match(exchange.getRequest().getURI().getRawPath());
-            if (route == null || !env.matchesProfiles(route.cart ? "cart-local" : "address-local"))
+            if (route == null || !env.matchesProfiles(route.cart ? "cart-local" : "address-local")) {
                 return chain.filter(exchange);
+            }
             return access(customers, json, true, route.methods).filter(exchange, chain);
         };
     }
 
     private List<HttpMethod> methods(String path, boolean mall) {
-        if (!mall) return allowed(path);
+        if (!mall) {
+            return allowed(path);
+        }
         return MALL_ME.equals(path) ? List.of(HttpMethod.GET) : List.of();
     }
 
@@ -273,9 +290,13 @@ class AdminGateway {
                             if (request.getMethod() != HttpMethod.GET) {
                                 out.setContentType(request.getHeaders().getContentType());
                                 long length = request.getHeaders().getContentLength();
-                                if (length >= 0) out.setContentLength(length);
+                                if (length >= 0) {
+                                    out.setContentLength(length);
+                                }
                             }
-                            if (!anonymous) out.set("Authorization", value);
+                            if (!anonymous) {
+                                out.set("Authorization", value);
+                            }
                             out.set(TraceId.HEADER, trace);
                             out.setAccept(List.of(MediaType.APPLICATION_JSON));
                         }).build();

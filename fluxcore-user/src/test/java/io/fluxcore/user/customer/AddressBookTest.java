@@ -56,7 +56,9 @@ class AddressBookTest {
                 {"version":"%d","recipient":"测试","phone":"138-0000-0000","province":"省",
                  "city":"市","district":"区","detail":"路","makeDefault":false}
                 """;
-        for (int i=0;i<2;i++) assertEquals(200,invoke(id,0,"POST","",create.formatted(i)));
+        for (int i=0;i<2;i++) {
+            assertEquals(200,invoke(id,0,"POST","",create.formatted(i)));
+        }
         var ids = db.queryForList("SELECT id FROM shipping_address WHERE customer_id=? ORDER BY id",Long.class,id);
         assertEquals(2,ids.size());
         String query = "SELECT default_id FROM address_book WHERE customer_id=?";

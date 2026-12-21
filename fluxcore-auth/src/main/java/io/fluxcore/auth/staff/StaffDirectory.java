@@ -80,9 +80,13 @@ class StaffDirectory implements AutoCloseable {
     }
 
     void register(String login, String displayName, String password) {
-        if (realm != Realm.MALL) throw unavailable();
+        if (realm != Realm.MALL) {
+            throw unavailable();
+        }
         var result = call("register", Map.of("login", login, "displayName", displayName, "password", password));
-        if (result == null || !result.path("created").asBoolean(false)) throw unavailable();
+        if (result == null || !result.path("created").asBoolean(false)) {
+            throw unavailable();
+        }
     }
 
     private JsonNode call(String action, Map<String, ?> data) {
@@ -98,8 +102,12 @@ class StaffDirectory implements AutoCloseable {
                 return null;
             }
             if ("register".equals(action)) {
-                if (response.statusCode() == 409) throw new org.springframework.security.authentication.LockedException("注册不可用");
-                if (response.statusCode() == 400) throw new BadCredentialsException("注册资料无效");
+                if (response.statusCode() == 409) {
+                    throw new org.springframework.security.authentication.LockedException("注册不可用");
+                }
+                if (response.statusCode() == 400) {
+                    throw new BadCredentialsException("注册资料无效");
+                }
             }
             if (response.statusCode() != 200) {
                 throw unavailable();

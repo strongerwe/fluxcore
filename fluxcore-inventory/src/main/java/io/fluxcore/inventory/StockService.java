@@ -46,14 +46,20 @@ class StockService {
 
     Balance balance(long sku) {
         Row row = ledger.stocks.find(sku);
-        if (row == null) throw new StockProblem(404, "STOCK_NOT_INITIALIZED");
+        if (row == null) {
+            throw new StockProblem(404, "STOCK_NOT_INITIALIZED");
+        }
         return new Balance(row);
     }
 
     String availability(long sku, long product) {
         Row row = ledger.stocks.find(sku);
-        if (row == null) return "UNAVAILABLE";
-        if (row.productId() != product) throw new StockProblem(404, "PRODUCT_NOT_FOUND");
+        if (row == null) {
+            return "UNAVAILABLE";
+        }
+        if (row.productId() != product) {
+            throw new StockProblem(404, "PRODUCT_NOT_FOUND");
+        }
         return row.available() > 0 ? "IN_STOCK" : "SOLD_OUT";
     }
 
@@ -73,7 +79,9 @@ class StockService {
         var results = ledger.db.queryForList("""
                 SELECT result FROM adjustment_receipt WHERE staff_id=? AND request_id=?
                 """, String.class, staff, id.toString());
-        if (results.isEmpty()) throw new StockProblem(404, "RECEIPT_NOT_FOUND");
+        if (results.isEmpty()) {
+            throw new StockProblem(404, "RECEIPT_NOT_FOUND");
+        }
         return ledger.decode(results.getFirst(), Receipt.class);
     }
 
@@ -89,18 +97,25 @@ class StockService {
         var prior = db.queryForObject("""
                 SELECT request_hash,result FROM adjustment_receipt WHERE staff_id=? AND request_id=? FOR UPDATE
                 """, (r,n) -> {
-            if (!Arrays.equals(hash, r.getBytes(1))) throw new StockProblem(409, "REQUEST_CONFLICT");
+            if (!Arrays.equals(hash, r.getBytes(1))) {
+                throw new StockProblem(409, "REQUEST_CONFLICT");
+            }
             return r.getString(2);
         }, staff, id);
-        if (prior != null) return ledger.decode(prior, Receipt.class);
+        if (prior != null) {
+            return ledger.decode(prior, Receipt.class);
+        }
         verifyProduct.run();
         Row old = ledger.stocks.lock(c.skuId());
         boolean init = c.version() == null;
-        if (init ? old != null : old == null || old.productId() != c.productId() || old.version() != c.version())
+        if (init ? old != null : old == null || old.productId() != c.productId() || old.version() != c.version()) {
             throw conflict();
+        }
         long total = (init ? 0L : old.onHand()) + c.amount();
         int held = init ? 0 : old.reserved();
-        if (total < held || total > 999999999) throw conflict();
+        if (total < held || total > 999999999) {
+            throw conflict();
+        }
         var row = new Row(c.skuId(), c.productId(), (int) total, held, init ? 1 : old.version()+1);
         String movement = ledger.change(old, row, init ? "INIT" : "ADJUST", "staff:"+staff, c.reason(), id, trace);
         var result = new Receipt(c.requestId(), movement, new Balance(row));

@@ -47,7 +47,9 @@ final class AdminMeController {
         if (orderReaders.contains(identity.id())) {
             var permissions = new java.util.ArrayList<>(identity.permissions());
             permissions.add("order:read");
-            if (paymentReaders.contains(identity.id())) permissions.add("payment:read");
+            if (paymentReaders.contains(identity.id())) {
+                permissions.add("payment:read");
+            }
             identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(permissions));
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.success(products ? identity.withProducts(inventory) : identity, traceId));

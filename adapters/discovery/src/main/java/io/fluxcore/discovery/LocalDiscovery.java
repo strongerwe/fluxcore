@@ -67,7 +67,9 @@ public class LocalDiscovery implements AutoCloseable {
     @Override
     public void close() throws Exception {
         try {
-            if (registration != null) naming.deregisterInstance(service, GROUP, registration);
+            if (registration != null) {
+                naming.deregisterInstance(service, GROUP, registration);
+            }
         } finally {
             naming.shutDown();
         }

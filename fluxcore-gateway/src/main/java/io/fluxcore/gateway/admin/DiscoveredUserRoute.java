@@ -59,7 +59,9 @@ final class DiscoveredUserRoute implements GatewayFilter {
         var eligible = naming.selectInstances("fluxcore-user", LocalDiscovery.GROUP, true, false)
                 .stream().filter(i -> i.isHealthy() && i.isEnabled() && i.getWeight() > 0
                         && "127.0.0.1".equals(i.getIp()) && ports.contains(i.getPort())).toList();
-        if (eligible.isEmpty()) throw AdminTokens.unavailable();
+        if (eligible.isEmpty()) {
+            throw AdminTokens.unavailable();
+        }
         return eligible.get(ThreadLocalRandom.current().nextInt(eligible.size())).getPort();
     }
 }

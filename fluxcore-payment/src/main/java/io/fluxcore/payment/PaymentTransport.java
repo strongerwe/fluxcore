@@ -27,8 +27,9 @@ class PaymentTransport implements AutoCloseable {
     private final ReliableChannel channel;
 
     PaymentTransport(JdbcTemplate db, com.fasterxml.jackson.databind.ObjectMapper json, TransactionTemplate tx, PaymentBook messages, Environment env) throws Exception {
-        if (!"127.0.0.1".equals(env.getProperty("server.address")) || env.matchesProfiles("prod", "production"))
+        if (!"127.0.0.1".equals(env.getProperty("server.address")) || env.matchesProfiles("prod", "production")) {
             throw new IllegalStateException("模拟支付仅限本机");
+        }
         channel = new ReliableChannel(db, tx, ReliableChannel.Lane.PAYMENT, env.getProperty("fluxcore.mq.prefix", "fc"),
                 env.getProperty("fluxcore.mq.port", Integer.class, 9876),
                 env.getRequiredProperty("fluxcore.mq.key"), env.getRequiredProperty("fluxcore.mq.secret"),

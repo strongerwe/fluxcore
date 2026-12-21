@@ -61,14 +61,16 @@ class InventoryMessages implements AutoCloseable {
         if (!no.matches("FC[A-F0-9]{32}") || !no.equals(payload.path("orderId").asText())
                 || !id.equals(payload.path("commandId").asText()) || event.path("schemaVersion").asInt() != 1
                 || !event.path("traceId").asText().matches("[a-zA-Z0-9_-]{1,64}")
-                || !payload.path("lines").isArray() || payload.path("lines").size() > 20)
+                || !payload.path("lines").isArray() || payload.path("lines").size() > 20) {
             throw new IllegalArgumentException("命令字段错误");
+        }
         var lines = new ArrayList<Line>();
         for (var l : payload.get("lines")) {
             var sku = l.path("skuId");
             var q = l.path("quantity");
-            if (!sku.isIntegralNumber() || !sku.canConvertToLong() || !q.isIntegralNumber() || !q.canConvertToInt() || q.intValue() > 99)
+            if (!sku.isIntegralNumber() || !sku.canConvertToLong() || !q.isIntegralNumber() || !q.canConvertToInt() || q.intValue() > 99) {
                 throw new IllegalArgumentException("明细错误");
+            }
             lines.add(new Line(sku.longValue(), q.intValue()));
         }
         return new Command(UUID.fromString(id), no, action, lines);

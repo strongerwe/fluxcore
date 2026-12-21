@@ -49,10 +49,14 @@ final class StaffController {
     ResponseEntity<ApiResponse<Page>> list(Authentication auth, @RequestParam MultiValueMap<String, String> params,
                                            @RequestAttribute(TraceId.KEY) String trace) {
         if (!Set.of("login", "page", "size").containsAll(params.keySet())
-                || params.values().stream().anyMatch(values -> values.size() != 1)) throw invalid();
+                || params.values().stream().anyMatch(values -> values.size() != 1)) {
+            throw invalid();
+        }
         int page = params.containsKey("page") ? number(params.getFirst("page")) : 1;
         int size = params.containsKey("size") ? number(params.getFirst("size")) : 20;
-        if (size > 50) throw invalid();
+        if (size > 50) {
+            throw invalid();
+        }
         String filter = params.containsKey("login") ? login(params.getFirst("login")) : null;
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(service.list(actor(auth), filter, page, size), trace));
@@ -61,7 +65,9 @@ final class StaffController {
     @PostMapping(consumes = "application/json")
     ResponseEntity<ApiResponse<Person>> create(Authentication auth, @RequestBody JsonNode body,
                                               @RequestAttribute(TraceId.KEY) String trace) {
-        if (!body.isObject() || body.size() != (body.has("role") ? 4 : 3)) throw invalid();
+        if (!body.isObject() || body.size() != (body.has("role") ? 4 : 3)) {
+            throw invalid();
+        }
         String role = body.has("role") ? role(body) : "READ_ONLY";
         var person = service.create(actor(auth), login(text(body, "login")), displayName(body),
                 text(body, "initialPassword"), role, trace);
@@ -82,7 +88,9 @@ final class StaffController {
             case PROFILE -> displayName(body);
             case ROLE -> role(body);
             case STATUS -> {
-                if (!body.path("enabled").isBoolean()) throw invalid();
+                if (!body.path("enabled").isBoolean()) {
+                    throw invalid();
+                }
                 yield body.get("enabled").asText();
             }
         };
@@ -91,30 +99,40 @@ final class StaffController {
     }
 
     private int number(String value) {
-        if (value == null || !value.matches("[1-9][0-9]{0,9}")) throw invalid();
+        if (value == null || !value.matches("[1-9][0-9]{0,9}")) {
+            throw invalid();
+        }
         return Integer.parseInt(value);
     }
 
     private String text(JsonNode body, String field) {
         String value = body.path(field).textValue();
-        if (value == null || !java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(value)) throw invalid();
+        if (value == null || !java.nio.charset.StandardCharsets.UTF_8.newEncoder().canEncode(value)) {
+            throw invalid();
+        }
         return value;
     }
 
     private String login(String value) {
-        if (value == null || !value.strip().matches("[A-Za-z0-9_-]{3,64}")) throw invalid();
+        if (value == null || !value.strip().matches("[A-Za-z0-9_-]{3,64}")) {
+            throw invalid();
+        }
         return value.strip().toLowerCase(Locale.ROOT);
     }
 
     private String displayName(JsonNode body) {
         String name = text(body, "displayName").strip();
-        if (name.isEmpty() || name.codePointCount(0, name.length()) > 64) throw invalid();
+        if (name.isEmpty() || name.codePointCount(0, name.length()) > 64) {
+            throw invalid();
+        }
         return name;
     }
 
     private String role(JsonNode body) {
         String role = text(body, "role");
-        if (!Set.of("ADMIN", "READ_ONLY").contains(role)) throw invalid();
+        if (!Set.of("ADMIN", "READ_ONLY").contains(role)) {
+            throw invalid();
+        }
         return role;
     }
 
@@ -132,7 +150,9 @@ final class StaffController {
     @ExceptionHandler(StaffProblem.class)
     ResponseEntity<ApiResponse<Void>> problem(StaffProblem error, @RequestAttribute(TraceId.KEY) String trace) {
         var response = ResponseEntity.status(error.status).cacheControl(CacheControl.noStore());
-        if (error.status == 401) response.header("WWW-Authenticate", "Bearer error=\"invalid_token\"");
+        if (error.status == 401) {
+            response.header("WWW-Authenticate", "Bearer error=\"invalid_token\"");
+        }
         return response.body(new ApiResponse<>(error.code, error.getMessage(), null, trace));
     }
 }

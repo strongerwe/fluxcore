@@ -59,16 +59,22 @@ class TradeFlow {
     int request(long owner, String no, boolean cancel, String trace) {
         int status = tx.execute(x -> {
             Trade t = lock(no);
-            if (t.owner != owner) throw new Failure(404, "NOT_FOUND");
-            if (cancel ? "USER_CANCELLED".equals(t.reason) : t.payment != null) return 200;
-            if (!"PENDING_PAYMENT".equals(t.status) || !"RESERVED".equals(t.stock))
+            if (t.owner != owner) {
+                throw new Failure(404, "NOT_FOUND");
+            }
+            if (cancel ? "USER_CANCELLED".equals(t.reason) : t.payment != null) {
+                return 200;
+            }
+            if (!"PENDING_PAYMENT".equals(t.status) || !"RESERVED".equals(t.stock)) {
                 throw new Failure(409, "ORDER_STATE_CONFLICT");
+            }
             if (expired(t)) {
                 close(t, "PAYMENT_TIMEOUT", trace);
                 return 409;
             }
-            if (cancel) close(t, "USER_CANCELLED", trace);
-            else {
+            if (cancel) {
+                close(t, "USER_CANCELLED", trace);
+            } else {
                 String payment = "PM" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
                 one(db.update("""
                         UPDATE trade_order SET payment_state='PROCESSING',payment_no=?,version=version+1,updated_at=UTC_TIMESTAMP(6)
@@ -78,13 +84,17 @@ class TradeFlow {
             }
             return 202;
         });
-        if (status == 409) throw new Failure(409, "ORDER_EXPIRED");
+        if (status == 409) {
+            throw new Failure(409, "ORDER_EXPIRED");
+        }
         return status;
     }
 
     void expire(String no) {
         Trade t = lock(no);
-        if (t.status.equals("PENDING_PAYMENT") && expired(t)) close(t, "PAYMENT_TIMEOUT", UUID.randomUUID().toString());
+        if (t.status.equals("PENDING_PAYMENT") && expired(t)) {
+            close(t, "PAYMENT_TIMEOUT", UUID.randomUUID().toString());
+        }
     }
 
     private void close(Trade t, String reason, String trace) {
@@ -93,7 +103,9 @@ class TradeFlow {
                 WHERE order_no=? AND status='PENDING_PAYMENT' AND version=?
                 """, reason, t.no, t.version));
         store.command(t.no, t.version + 1, trace, List.of());
-        if (t.payment != null) paymentCommand(t, t.payment, trace, reason);
+        if (t.payment != null) {
+            paymentCommand(t, t.payment, trace, reason);
+        }
     }
 
     private String commandId(String no, String type) {
@@ -125,7 +137,9 @@ class TradeFlow {
     }
 
     private static void require(boolean valid) {
-        if (!valid) throw new IllegalArgumentException("支付结果不匹配");
+        if (!valid) {
+            throw new IllegalArgumentException("支付结果不匹配");
+        }
     }
 
     void result(JsonNode e) {
@@ -152,19 +166,27 @@ class TradeFlow {
         var history = db.queryForList("SELECT envelope FROM order_payment_inbox WHERE event_id=? OR payment_no=?", String.class, id, t.payment);
         if (!history.isEmpty()) {
             require(history.size() == 1 && store.decode(history.getFirst(), JsonNode.class).equals(e));
-            if (!db.queryForObject("SELECT status='WAIT_TIME' FROM order_payment_inbox WHERE event_id=?", Boolean.class, id))
+            if (!db.queryForObject("SELECT status='WAIT_TIME' FROM order_payment_inbox WHERE event_id=?", Boolean.class, id)) {
                 return;
+            }
         }
-        if (!success && b.hasNonNull("closeCommandId"))
+        if (!success && b.hasNonNull("closeCommandId")) {
             require(commandId(no, "ClosePayment").equals(b.path("closeCommandId").asText()));
+        }
         boolean pending = t.status.equals("PENDING_PAYMENT");
         boolean timeout = pending && expired(t);
         boolean wait = pending && !timeout && !success;
-        if (history.isEmpty()) one(db.update("""
-                INSERT INTO order_payment_inbox VALUES(?,?,?,?,?,UTC_TIMESTAMP(6),?)
-                """, id, no, t.payment, type, store.encode(e), wait ? "WAIT_TIME" : "APPLIED"));
-        if (wait) return;
-        if (!history.isEmpty()) one(db.update("UPDATE order_payment_inbox SET status='APPLIED' WHERE event_id=?", id));
+        if (history.isEmpty()) {
+            one(db.update("""
+                    INSERT INTO order_payment_inbox VALUES(?,?,?,?,?,UTC_TIMESTAMP(6),?)
+                    """, id, no, t.payment, type, store.encode(e), wait ? "WAIT_TIME" : "APPLIED"));
+        }
+        if (wait) {
+            return;
+        }
+        if (!history.isEmpty()) {
+            one(db.update("UPDATE order_payment_inbox SET status='APPLIED' WHERE event_id=?", id));
+        }
         if (timeout) {
             close(t, "PAYMENT_TIMEOUT", trace);
             t = lock(no);
@@ -202,17 +224,22 @@ class TradeFlow {
                 SELECT COUNT(*) FROM trade_order WHERE status='CLOSED' AND payment_state='PROCESSING'
                   AND closed_at<UTC_TIMESTAMP(6)-INTERVAL 60 SECOND
                 """, Long.class);
-        if (stale > 0) org.slf4j.LoggerFactory.getLogger(TradeFlow.class).warn("关闭后支付结果待核对数={}", stale);
+        if (stale > 0) {
+            org.slf4j.LoggerFactory.getLogger(TradeFlow.class).warn("关闭后支付结果待核对数={}", stale);
+        }
     }
 
     @Scheduled(fixedDelay = 5000)
     void reconcile() {
-        for (String body : db.queryForList("SELECT envelope FROM order_payment_inbox WHERE status='WAIT_TIME' ORDER BY received_at LIMIT 50", String.class))
+        for (String body : db.queryForList("SELECT envelope FROM order_payment_inbox WHERE status='WAIT_TIME' ORDER BY received_at LIMIT 50", String.class)) {
             result(store.decode(body, JsonNode.class));
+        }
         int changed = db.update("""
                 UPDATE trade_order SET stock_review=true,version=version+1,updated_at=UTC_TIMESTAMP(6)
                 WHERE status='PAID' AND stock_state='RESERVED' AND stock_review=false AND paid_at<UTC_TIMESTAMP(6)-INTERVAL 60 SECOND
                 """);
-        if (changed > 0) org.slf4j.LoggerFactory.getLogger(TradeFlow.class).warn("待核对确认数={}", changed);
+        if (changed > 0) {
+            org.slf4j.LoggerFactory.getLogger(TradeFlow.class).warn("待核对确认数={}", changed);
+        }
     }
 }

@@ -26,14 +26,30 @@ public enum OrderRoute {
     }
 
     public static OrderRoute match(String path) {
-        if (path.equals("/api/mall/order-previews")) return PREVIEW;
-        if (path.equals("/api/mall/orders")) return ORDERS;
-        if (path.matches("/api/mall/order-previews/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/result")) return RESULT;
-        if (path.matches("/api/mall/orders/FC[A-F0-9]{32}")) return DETAIL;
-        if (path.matches("/api/admin/orders/FC[A-F0-9]{32}")) return ADMIN;
-        if (path.matches("/api/mall/orders/FC[A-F0-9]{32}/cancel")) return CANCEL;
-        if (path.matches("/api/mall/orders/FC[A-F0-9]{32}/simulate-payment")) return PAY;
-        if (path.matches("/api/admin/payments/by-order/FC[A-F0-9]{32}")) return PAYMENT_RECORD;
+        if (path.equals("/api/mall/order-previews")) {
+            return PREVIEW;
+        }
+        if (path.equals("/api/mall/orders")) {
+            return ORDERS;
+        }
+        if (path.matches("/api/mall/order-previews/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/result")) {
+            return RESULT;
+        }
+        if (path.matches("/api/mall/orders/FC[A-F0-9]{32}")) {
+            return DETAIL;
+        }
+        if (path.matches("/api/admin/orders/FC[A-F0-9]{32}")) {
+            return ADMIN;
+        }
+        if (path.matches("/api/mall/orders/FC[A-F0-9]{32}/cancel")) {
+            return CANCEL;
+        }
+        if (path.matches("/api/mall/orders/FC[A-F0-9]{32}/simulate-payment")) {
+            return PAY;
+        }
+        if (path.matches("/api/admin/payments/by-order/FC[A-F0-9]{32}")) {
+            return PAYMENT_RECORD;
+        }
         return null;
     }
 }

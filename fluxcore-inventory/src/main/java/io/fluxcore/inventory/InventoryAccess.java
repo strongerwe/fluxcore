@@ -58,8 +58,12 @@ final class InventoryAccess implements AutoCloseable {
     }
 
     Actor authorize(InventoryRoute route, String method, List<String> headers, String trace) {
-        if (!route.method.equals(method)) throw invalid();
-        if (route.mall() && headers.isEmpty()) return null;
+        if (!route.method.equals(method)) {
+            throw invalid();
+        }
+        if (route.mall() && headers.isEmpty()) {
+            return null;
+        }
         if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw invalid();
         }
@@ -82,12 +86,17 @@ final class InventoryAccess implements AutoCloseable {
         String path = bearer == null ? "/api/mall/products/" : "/api/admin/products/";
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:18083" + path + product))
                 .timeout(Duration.ofMillis(500)).header(TraceId.HEADER, trace);
-        if (bearer != null) request.header("Authorization", bearer);
+        if (bearer != null) {
+            request.header("Authorization", bearer);
+        }
         var detail = fetch(request.GET().build(), true);
-        if (!Long.toString(product).equals(detail.path("id").textValue()) || !detail.path("skus").isArray())
+        if (!Long.toString(product).equals(detail.path("id").textValue()) || !detail.path("skus").isArray()) {
             throw unavailable();
+        }
         for (var item : detail.path("skus")) {
-            if (Long.toString(sku).equals(item.path("id").textValue())) return;
+            if (Long.toString(sku).equals(item.path("id").textValue())) {
+                return;
+            }
         }
         throw new StockProblem(404,"PRODUCT_NOT_FOUND");
     }
@@ -97,12 +106,22 @@ final class InventoryAccess implements AutoCloseable {
         var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
             var response = pending.get(500, TimeUnit.MILLISECONDS);
-            if (response.statusCode() == 401) throw invalid();
-            if (response.statusCode() == 403) throw new OAuth2AuthenticationException("access_denied");
-            if (product && response.statusCode() == 404) throw new StockProblem(404,"PRODUCT_NOT_FOUND");
-            if (response.statusCode() != 200) throw unavailable();
+            if (response.statusCode() == 401) {
+                throw invalid();
+            }
+            if (response.statusCode() == 403) {
+                throw new OAuth2AuthenticationException("access_denied");
+            }
+            if (product && response.statusCode() == 404) {
+                throw new StockProblem(404,"PRODUCT_NOT_FOUND");
+            }
+            if (response.statusCode() != 200) {
+                throw unavailable();
+            }
             JsonNode root = json.readTree(response.body());
-            if (root == null || !"OK".equals(root.path("code").textValue())) throw unavailable();
+            if (root == null || !"OK".equals(root.path("code").textValue())) {
+                throw unavailable();
+            }
             return root.path("data");
         } catch (InterruptedException e) {
             pending.cancel(true);
@@ -116,16 +135,26 @@ final class InventoryAccess implements AutoCloseable {
 
     private void confirm(HttpRequest request, String id, String permission) {
         JsonNode profile = fetch(request, false);
-        if (!id.equals(profile.path("id").textValue())) throw unavailable();
+        if (!id.equals(profile.path("id").textValue())) {
+            throw unavailable();
+        }
         if (permission != null) {
             var permissions = profile.path("permissions");
-            if (!permissions.isArray()) throw unavailable();
+            if (!permissions.isArray()) {
+                throw unavailable();
+            }
             boolean allowed = false;
             for (var entry : permissions) {
-                if (!entry.isTextual()) throw unavailable();
-                if (permission.equals(entry.textValue())) allowed = true;
+                if (!entry.isTextual()) {
+                    throw unavailable();
+                }
+                if (permission.equals(entry.textValue())) {
+                    allowed = true;
+                }
             }
-            if (!allowed) throw new OAuth2AuthenticationException("access_denied");
+            if (!allowed) {
+                throw new OAuth2AuthenticationException("access_denied");
+            }
         }
     }
 

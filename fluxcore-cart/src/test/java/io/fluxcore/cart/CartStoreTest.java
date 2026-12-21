@@ -43,7 +43,9 @@ class CartStoreTest {
                 catch (Problem e) { assertEquals("VERSION_CONFLICT",e.getMessage()); return 0; }
             };
             int wins = 0;
-            for (var f : pool.invokeAll(java.util.Collections.nCopies(4,add))) wins += f.get();
+            for (var f : pool.invokeAll(java.util.Collections.nCopies(4,add))) {
+                wins += f.get();
+            }
             assertEquals(1,wins);
         }
         tx.executeWithoutResult(status -> {
@@ -54,7 +56,9 @@ class CartStoreTest {
         store.change(id,1,REMOVE,item);
         assertThrows(Problem.class,()->store.change(id,0,ADD,item));
         assertEquals("2",store.version(id));
-        for (int i=0;i<20;i++) store.change(id,i+2,ADD,new CartStore.Item(i+1,i+1,1,true));
+        for (int i=0;i<20;i++) {
+            store.change(id,i+2,ADD,new CartStore.Item(i+1,i+1,1,true));
+        }
         assertEquals("LIMIT_EXCEEDED",assertThrows(Problem.class,()->store.change(id,22,ADD,
                 new CartStore.Item(21,21,1,true))).getMessage());
         assertEquals("22",store.version(id));

@@ -38,11 +38,15 @@ class PaymentBook {
     }
 
     private static void require(boolean ok) {
-        if (!ok) throw new IllegalArgumentException("支付标识或金额冲突");
+        if (!ok) {
+            throw new IllegalArgumentException("支付标识或金额冲突");
+        }
     }
 
     private static void one(int rows) {
-        if (rows != 1) throw new IllegalStateException("支付状态更新冲突");
+        if (rows != 1) {
+            throw new IllegalStateException("支付状态更新冲突");
+        }
     }
 
     private String encode(Object value) {
@@ -103,8 +107,9 @@ class PaymentBook {
                 && pm.matches("PM[A-F0-9]{32}") && no.equals(b.path("orderNo").asText())
                 && b.path("amountCent").isIntegralNumber() && b.path("amountCent").canConvertToLong()
                 && b.path("amountCent").longValue() >= 0 && "CNY".equals(b.path("currency").asText()));
-        if (close)
+        if (close) {
             require(!start.equals(id) && Set.of("USER_CANCELLED", "PAYMENT_TIMEOUT").contains(b.path("reason").asText()));
+        }
         Instant expires = Instant.parse(b.path("expiresAt").asText());
         db.update("""
                 INSERT INTO payment_order(payment_no,order_no,start_command_id,amount_cent,currency,expires_at,state,created_at,updated_at)
@@ -120,9 +125,12 @@ class PaymentBook {
             return;
         }
         one(db.update("INSERT INTO payment_inbox VALUES(?,?,?,?,UTC_TIMESTAMP(6))", id, no, type, encode(e)));
-        if (close)
+        if (close) {
             one(db.update("UPDATE payment_order SET close_command_id=?,updated_at=UTC_TIMESTAMP(6) WHERE order_no=?", id, no));
-        if (!bill.state.equals("PENDING")) return;
+        }
+        if (!bill.state.equals("PENDING")) {
+            return;
+        }
         if (close || !now().isBefore(expires)) {
             finish(bill, trace, null, null, close ? id : null);
             db.update("UPDATE simulated_callback SET status='CANCELLED' WHERE payment_no=? AND status='PENDING'", pm);
@@ -151,7 +159,9 @@ class PaymentBook {
         if (success) {
             b.put("transactionNo", txn);
             b.put("paidAt", paid.toString());
-        } else b.put("closeCommandId", closeId);
+        } else {
+            b.put("closeCommandId", closeId);
+        }
         var e = new EventEnvelope<>(UUID.randomUUID().toString(), success ? "PaymentSucceeded" : "PaymentClosed",
                 bill.order, bill.version + 1, Instant.now(), trace, 1, b);
         one(db.update("""
@@ -167,7 +177,9 @@ class PaymentBook {
                     SELECT payload,transaction_no FROM simulated_callback WHERE payment_no=? AND callback_id=?
                     AND status='PENDING' AND due_at<=UTC_TIMESTAMP(6) FOR UPDATE
                     """, bill.payment, id);
-            if (rows.isEmpty()) return;
+            if (rows.isEmpty()) {
+                return;
+            }
             var row = rows.getFirst();
             String raw = row.get("payload").toString();
             var b = parse(raw);
@@ -184,8 +196,9 @@ class PaymentBook {
             }
             Instant paid = now();
             boolean valid = paid.isBefore(bill.expires);
-            if (valid)
+            if (valid) {
                 one(db.update("INSERT INTO payment_ledger VALUES(?,?,?,?,?,'CNY',?,?)", txn, bill.payment, id, no, bill.amount, Timestamp.from(paid), trace));
+            }
             finish(bill, trace, valid ? txn : null, valid ? paid : null, null);
             one(db.update("UPDATE simulated_callback SET status=? WHERE callback_id=?", valid ? "DONE" : "CANCELLED", id));
         });
@@ -219,6 +232,8 @@ class PaymentBook {
                     +(SELECT COUNT(*) FROM simulated_callback WHERE status='DEAD')
                     +(SELECT COUNT(*) FROM payment_order WHERE state='PENDING' AND expires_at<=UTC_TIMESTAMP(6))
                 """, Long.class);
-        if (count > 0) LOG.warn("待核对模拟支付记录数={}", count);
+        if (count > 0) {
+            LOG.warn("待核对模拟支付记录数={}", count);
+        }
     }
 }

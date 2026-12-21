@@ -31,7 +31,9 @@ class MachineSecretEncoderTest {
         try (var pool = Executors.newFixedThreadPool(8)) {
             var jobs = java.util.stream.IntStream.range(0, 32)
                     .mapToObj(i -> pool.submit(() -> encoder.matches(secret, "hash"))).toList();
-            for (var job : jobs) assertTrue(job.get());
+            for (var job : jobs) {
+                assertTrue(job.get());
+            }
         }
         clock.set(TimeUnit.SECONDS.toNanos(59));
         assertTrue(encoder.matches(secret, "hash"));

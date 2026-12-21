@@ -102,14 +102,18 @@ public abstract class WebContract {
 
     private JsonNode call(HttpClient client, String path, String id, int status) throws Exception {
         var request = request(path);
-        if (id != null) request.header(TraceId.HEADER, id);
+        if (id != null) {
+            request.header(TraceId.HEADER, id);
+        }
         var response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(status, response.statusCode());
         var body = json.readTree(response.body());
         assertEquals(4, body.size());
         var trace = body.get("traceId").asText();
         assertEquals(List.of(trace), response.headers().allValues(TraceId.HEADER));
-        if (id != null) assertEquals(id, trace);
+        if (id != null) {
+            assertEquals(id, trace);
+        }
         return body;
     }
 }
