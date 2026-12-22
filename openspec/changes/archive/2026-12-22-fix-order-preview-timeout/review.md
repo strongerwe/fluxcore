@@ -31,4 +31,8 @@ OrderController 与 Checkout 通过 finally 记录单调时钟耗时。新增日
 - JDK 25，`mvn -o verify` 成功。97 项中 57 通过、40 跳过，失败和错误均为 0。未执行全部依赖专用环境的测试。
 - `java scripts/CheckJavaBraces.java`、`mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt` 和 `java scripts/CheckJavaOverrides.java` 通过。148 个 Java 文件均无遗漏。
 - `openspec validate --all --strict` 17 项通过。无页面或 Mapper 修改。仅验证 macOS 顺序构建与本地接口，不覆盖并发构建、Windows 或浏览器操作。
-- 回滚时停服，再还原三个 POM 和两个 Java 文件，重新构建并从 IDEA 启动。测试订单保留。开发验证完成，等待用户验收。
+- 回滚时停服，再还原三个 POM 和两个 Java 文件，重新构建并从 IDEA 启动。测试订单保留。开发验证完成。
+
+## 验收与归档 · 2026-12-22
+
+用户明确验收通过，BUG-007 关闭。修复提交为 c52caa10。AC-701 至 AC-703 已同步至 [服务启动规格](../../../specs/service-bootstrap/spec.md)。本次未做长时间运行观察。
