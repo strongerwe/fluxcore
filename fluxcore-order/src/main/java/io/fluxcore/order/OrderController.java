@@ -54,7 +54,9 @@ class OrderController extends PrivateEndpoint {
             if (!route.methods.contains(req.getMethod())) {
                 throw new Failure(405, "INVALID_ARGUMENT");
             }
-            var actor = remote.authenticate(req, route.mall(), trace);
+            var actor = route == OrderRoute.PREVIEW
+                    ? timed(trace, "authenticate", () -> remote.authenticate(req, route.mall(), trace))
+                    : remote.authenticate(req, route.mall(), trace);
             long owner = actor.id();
             Object data;
             int status = 200;
@@ -69,7 +71,9 @@ class OrderController extends PrivateEndpoint {
                 check(query == null || query.matches("cursor=FC[A-F0-9]{32}"));
                 data = store.list(owner, query == null ? null : query.substring(7));
             } else {
-                var body = input(req);
+                var body = route == OrderRoute.PREVIEW
+                        ? timed(trace, "body", () -> input(req))
+                        : input(req);
                 switch (route) {
                     case PREVIEW -> {
                         var intent = intent(body);

@@ -380,3 +380,27 @@ for group in fc_marketing_grant_v1_c fc_marketing_order_v1 fc_order_benefit_v1; 
   docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876 -g "$group"
 done
 ```
+
+## 运行中重新打包与订单预览排障（BUG-007）
+
+本机 macOS 上，九个应用的普通包位于 `target/plain/`。IDEA 和命令行继续启动 `target/<模块名>-<版本>.jar`。Common 与 Reliable Message Starter 仍从各自的 `target/` 提供类库。打包后已有进程继续执行旧代码，需通过 IDEA 重启对应服务才能加载新代码。避免同时启动多个构建或在打包未结束时启动服务。
+
+在仓库根目录执行以下检查。
+
+```sh
+# 在临时副本打包两次，比较旧文件句柄的 SHA-256 和新产物结构
+python3 scripts/check-repackage.py
+# 验证当前版本，逐个临时启动新包并检查端口冲突
+mvn verify
+python3 scripts/check-services.py
+```
+
+若商城订单预览约 5 秒后返回 503，先按 TraceId 对照 Gateway 的 elapsedMs 和 Order 的 checkout 日志。elapsedUs 使用微秒，authenticate 包含身份复核，body 为读取解析，addresses 为地址查询，直购查 product，购物车查 cart。阶段退出时才记录，缺少一段日志不能单独证明下游超时。
+
+```sh
+pid=$(lsof -nP -t -iTCP:18085 -sTCP:LISTEN)
+lsof -p "$pid" | grep 'fluxcore-order.*jar'
+ls -li fluxcore-order/target/*.jar fluxcore-order/target/plain/*.jar
+```
+
+检查原句柄大小、文件号及 JVM 类加载异常。旧文件号和新包不同属于正常现象。若原句柄被截短，先确认新包完整，再通过 IDEA 重启受影响服务。用有效买家分别验证直购和购物车预览。提交结果不明时先查询订单状态，避免重复提交。退回旧构建配置前先停服，完成打包后再启动。

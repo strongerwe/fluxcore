@@ -11,6 +11,10 @@
     </parent>
     <artifactId>fluxcore-common</artifactId>
 
+    <properties>
+        <fluxcore.jar.outputDirectory>${project.build.directory}</fluxcore.jar.outputDirectory>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

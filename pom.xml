@@ -24,6 +24,8 @@
     </modules>
 
     <properties>
+        <!-- Keep the plain JAR away from the executable JAR held open by running services. -->
+        <fluxcore.jar.outputDirectory>${project.build.directory}/plain</fluxcore.jar.outputDirectory>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>25</maven.compiler.release>
@@ -77,6 +79,9 @@
                 <plugin>
                     <artifactId>maven-jar-plugin</artifactId>
                     <version>3.4.2</version>
+                    <configuration>
+                        <outputDirectory>${fluxcore.jar.outputDirectory}</outputDirectory>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.springframework.boot</groupId>

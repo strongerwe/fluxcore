@@ -12,6 +12,7 @@ import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.function.Supplier;
 
 import static io.fluxcore.security.AdminTokens.*;
 
@@ -28,6 +29,18 @@ import static io.fluxcore.security.AdminTokens.*;
 @Component
 @Profile("order-local")
 class Checkout implements AutoCloseable {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(Checkout.class);
+
+    static <T> T timed(String trace, String stage, Supplier<T> action) {
+        long start = System.nanoTime();
+        try {
+            return action.get();
+        } finally {
+            LOG.info("checkout trace={} stage={} elapsedUs={}", trace, stage,
+                    TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - start));
+        }
+    }
+
     record Intent(String source, String addressId, String addressVersion, String cartVersion,
                   String productId, String skuId, Integer quantity, String benefitId) {
         Intent(String source,String addressId,String addressVersion,String cartVersion,String productId,String skuId,Integer quantity) {
@@ -149,7 +162,7 @@ class Checkout implements AutoCloseable {
     }
 
     Quote quote(Actor a, Intent in) {
-        var book = get(a, 18082, "mall/addresses");
+        var book = timed(a.trace, "addresses", () -> get(a, 18082, "mall/addresses"));
         if (!in.addressVersion.equals(book.path("version").textValue())) {
             throw new Failure(409, "ADDRESS_CHANGED");
         }
@@ -159,7 +172,7 @@ class Checkout implements AutoCloseable {
                 text(row, "city"), text(row, "district"), text(row, "detail"));
         var lines = new TreeMap<Long, Line>();
         if (in.source.equals("CART")) {
-            var cart = get(a, 18088, "mall/cart");
+            var cart = timed(a.trace, "cart", () -> get(a, 18088, "mall/cart"));
             if (!in.cartVersion.equals(cart.path("version").textValue())) {
                 throw new Failure(409, "CART_CHANGED");
             }
@@ -179,7 +192,7 @@ class Checkout implements AutoCloseable {
                 }
             }
         } else {
-            var product = get(a, 18083, "mall/products/" + in.productId);
+            var product = timed(a.trace, "product", () -> get(a, 18083, "mall/products/" + in.productId));
             if (!in.productId.equals(product.path("id").textValue())) {
                 throw unavailable();
             }

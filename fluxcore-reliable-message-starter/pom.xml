@@ -11,6 +11,10 @@
     </parent>
     <artifactId>fluxcore-reliable-message-starter</artifactId>
 
+    <properties>
+        <fluxcore.jar.outputDirectory>${project.build.directory}</fluxcore.jar.outputDirectory>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.slf4j</groupId>
