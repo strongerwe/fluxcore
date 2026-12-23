@@ -99,7 +99,14 @@ it("全文检索只带公开筛选参数，拒绝缺失分页标志", async () =
         headers: new AxiosHeaders(),
         data: {
           code: "OK",
-          data: { page: 2, size: 20, items: [], hasMore: good ? false : null },
+          data: {
+            page: 2,
+            size: 20,
+            items: [],
+            brands: [],
+            categories: [],
+            hasMore: good ? false : null,
+          },
         },
       };
     }),
@@ -111,4 +118,38 @@ it("全文检索只带公开筛选参数，拒绝缺失分页标志", async () =
   await expect(
     api.search(2, "手环", { sort: "priceAsc" }),
   ).rejects.toMatchObject({ kind: "http" });
+});
+
+it("空结果仍能按名称切换筛选，拒绝无名称与重复选项", async () => {
+  const brands = [{ id: "32", name: "小米" }];
+  const categories = [{ id: "5", name: "智能穿戴" }];
+  const api = publicProducts(
+    createClient(async (config) => {
+      expect(config.params).toMatchObject({ brandId: "32", categoryId: "5" });
+      return {
+        config,
+        status: 200,
+        statusText: "OK",
+        headers: new AxiosHeaders(),
+        data: {
+          code: "OK",
+          data: {
+            page: 1,
+            size: 20,
+            items: [],
+            hasMore: false,
+            brands,
+            categories,
+          },
+        },
+      };
+    }),
+  );
+  const search = () => api.search(1, "", { brandId: "32", categoryId: "5" });
+  await expect(search()).resolves.toMatchObject({ brands, categories });
+  brands.push({ id: "32", name: "重复" });
+  await expect(search()).rejects.toMatchObject({ kind: "http" });
+  brands.pop();
+  categories[0]!.name = " ";
+  await expect(search()).rejects.toMatchObject({ kind: "http" });
 });

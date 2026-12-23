@@ -34,6 +34,48 @@ async function run() {
         await p.getByLabel("商品名称", { exact: true }).fill("手环");
         await p.keyboard.press("Enter");
         await p.getByText("小米手环", { exact: true }).first().waitFor();
+        const category = p.getByLabel("商品类目");
+        const brand = p.getByLabel("商品品牌");
+        const card = p
+          .locator(".shop-cards a")
+          .filter({ hasText: "小米手环" })
+          .first();
+        const [catName, brandName] = (
+          await card.locator(":scope > small").innerText()
+        ).split(" / ");
+        await p.setViewportSize({ width: 375, height: 850 });
+        await category.selectOption({ label: catName });
+        await brand.selectOption({ label: brandName });
+        await btn("应用筛选").click();
+        await p.waitForURL(
+          (u) =>
+            u.searchParams.has("brandId") && u.searchParams.has("categoryId"),
+        );
+        await card.waitFor();
+        await layout();
+        await p
+          .getByLabel("商品名称", { exact: true })
+          .fill("不存在的商品BUG008");
+        await p.keyboard.press("Enter");
+        await p.getByText("没有找到相关商品").waitFor();
+        assert.equal(
+          await category.locator("option:checked").innerText(),
+          catName,
+        );
+        assert.equal(
+          await brand.locator("option:checked").innerText(),
+          brandName,
+        );
+        await btn("清空筛选").click();
+        await p.waitForURL(
+          (u) =>
+            !u.searchParams.has("brandId") && !u.searchParams.has("categoryId"),
+        );
+        assert.equal(await category.inputValue(), "");
+        assert.equal(await brand.inputValue(), "");
+        await p.getByLabel("商品名称", { exact: true }).fill("手环");
+        await p.keyboard.press("Enter");
+        await card.waitFor();
         await p.getByLabel("商品排序").selectOption("priceAsc");
         await btn("应用筛选").click();
         await p.waitForURL(/priceAsc/);

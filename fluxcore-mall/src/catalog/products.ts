@@ -17,7 +17,26 @@ export interface Sku {
 export interface Detail extends Item {
   skus: Sku[];
 }
+interface FilterOption {
+  id: string;
+  name: string;
+}
+function validOptions(options: unknown): options is FilterOption[] {
+  return (
+    Array.isArray(options) &&
+    options.every(
+      (option) =>
+        typeof option?.id === "string" &&
+        productId(option.id) &&
+        typeof option.name === "string" &&
+        option.name.trim().length > 0,
+    ) &&
+    new Set(options.map((option) => option.id)).size === options.length
+  );
+}
 export interface Page {
+  categories?: FilterOption[];
+  brands?: FilterOption[];
   items: Card[];
   page: number;
   size: number;
@@ -86,6 +105,8 @@ export function publicProducts(request = createClient()) {
         value.page !== page ||
         value.size !== 20 ||
         typeof value.hasMore !== "boolean" ||
+        !validOptions(value.categories) ||
+        !validOptions(value.brands) ||
         !Array.isArray(value.items) ||
         !value.items.every((i) => validItem(i) && validPrice(i.minPriceCent))
       )

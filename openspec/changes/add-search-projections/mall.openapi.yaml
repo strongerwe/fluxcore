@@ -79,10 +79,25 @@ components:
               status: {type: string}
               amountCent: {type: integer}
               createdAt: {type: string, format: date-time}
+    FilterOption:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {type: string, pattern: '^[1-9][0-9]*$'}
+        name: {type: string, minLength: 1}
     Products:
       type: object
-      required: [items, page, size, hasMore]
+      required: [items, page, size, hasMore, categories, brands]
       properties:
+        categories:
+          description: 全部在售商品的有效类目，按编号去重，不受分页和关键词影响
+          type: array
+          items: {$ref: '#/components/schemas/FilterOption'}
+        brands:
+          description: 全部在售商品的有效品牌，按编号去重，不受分页和关键词影响
+          type: array
+          items: {$ref: '#/components/schemas/FilterOption'}
         page: {type: integer}
         size: {type: integer}
         hasMore: {type: boolean}

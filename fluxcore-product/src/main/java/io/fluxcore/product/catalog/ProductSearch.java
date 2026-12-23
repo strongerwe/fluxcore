@@ -70,7 +70,7 @@ final class ProductSearch implements AutoCloseable {
             case "relevance" -> Map.of("_score","desc");
             default -> throw new IllegalArgumentException();
         };
-        return page.fetch(http,"fc_products_read","id","name",List.of(first, Map.of("id","asc")), ids -> {
+        var result = new HashMap<>(page.fetch(http,"fc_products_read","id","name",List.of(first, Map.of("id","asc")), ids -> {
             var items = new HashMap<String,Object>();
             new NamedParameterJdbcTemplate(db).query("""
                     SELECT p.id,p.name,b.name brand,c.name category,MIN(s.price_cent) price,
@@ -87,6 +87,26 @@ final class ProductSearch implements AutoCloseable {
                 }
             });
             return items;
+        }));
+        // 独立于当前页和关键词，空结果时仍可更换筛选。
+        var categories = new LinkedHashMap<String, Map<String, String>>();
+        var brands = new LinkedHashMap<String, Map<String, String>>();
+        db.query("""
+                SELECT DISTINCT c.id category_id, c.name category_name, b.id brand_id, b.name brand_name
+                FROM product_spu p
+                JOIN category c ON c.id=p.category_id AND c.enabled=1
+                JOIN brand b ON b.id=p.brand_id AND b.enabled=1
+                WHERE p.status='ONLINE'
+                  AND EXISTS (SELECT 1 FROM product_sku s WHERE s.spu_id=p.id AND s.enabled=1)
+                ORDER BY c.name,c.id,b.name,b.id
+                """, (org.springframework.jdbc.core.RowCallbackHandler) row -> {
+            String category = row.getString("category_id");
+            String brand = row.getString("brand_id");
+            categories.putIfAbsent(category, Map.of("id", category, "name", row.getString("category_name")));
+            brands.putIfAbsent(brand, Map.of("id", brand, "name", row.getString("brand_name")));
         });
+        result.put("categories", categories.values());
+        result.put("brands", brands.values().stream().sorted(Comparator.comparing(option -> option.get("name"))).toList());
+        return result;
     }
 }

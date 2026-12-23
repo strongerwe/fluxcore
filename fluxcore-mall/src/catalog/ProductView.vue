@@ -39,11 +39,11 @@ function filters(): Record<string, string> {
     ...(category.value ? { categoryId: category.value } : {}),
   };
 }
-function restore(simple = false) {
+function restore(simple = false, keepKeyword = false) {
   basic.value = simple;
   sort.value = "relevance";
   category.value = brand.value = "";
-  search(simple ? keyword.value : "");
+  search(simple || keepKeyword ? keyword.value : "");
 }
 const canFallback = ref(false);
 const page = ref<Page>(),
@@ -133,7 +133,7 @@ async function load() {
       if (["timeout", "unavailable", "network"].includes(e.kind)) {
         canFallback.value = true;
         error.value = "搜索暂不可用，请稍后重试或使用基础名称查询";
-      } else if (e.kind === "invalid") error.value = "请检查筛选编号和页码";
+      } else if (e.kind === "invalid") error.value = "请检查筛选条件和页码";
     }
     if (e instanceof RequestFailure && e.traceId) traceId.value = e.traceId;
   } finally {
@@ -233,22 +233,42 @@ onUnmounted(() => {
           <option value="priceAsc">价格从低到高</option>
           <option value="priceDesc">价格从高到低</option>
         </select>
-        <input
-          aria-label="类目编号"
-          inputmode="numeric"
-          placeholder="类目编号"
-          v-model.trim="category"
-          maxlength="19"
-        />
-        <input
-          aria-label="品牌编号"
-          inputmode="numeric"
-          placeholder="品牌编号"
-          v-model.trim="brand"
-          maxlength="19"
-        />
+        <select aria-label="商品类目" v-model="category" :disabled="!page">
+          <option value="">全部类目</option>
+          <option
+            v-if="category && !page?.categories?.some((c) => c.id === category)"
+            :value="category"
+            disabled
+          >
+            {{ loading ? "加载中…" : "类目已失效" }}
+          </option>
+          <option
+            v-for="option in page?.categories"
+            :key="option.id"
+            :value="option.id"
+          >
+            {{ option.name }}
+          </option>
+        </select>
+        <select aria-label="商品品牌" v-model="brand" :disabled="!page">
+          <option value="">全部品牌</option>
+          <option
+            v-if="brand && !page?.brands?.some((b) => b.id === brand)"
+            :value="brand"
+            disabled
+          >
+            {{ loading ? "加载中…" : "品牌已失效" }}
+          </option>
+          <option
+            v-for="option in page?.brands"
+            :key="option.id"
+            :value="option.id"
+          >
+            {{ option.name }}
+          </option>
+        </select>
         <button>应用筛选</button
-        ><button type="button" @click="restore()">清空筛选</button>
+        ><button type="button" @click="restore(false, true)">清空筛选</button>
       </template>
       <template v-else
         >正在使用基础名称查询
@@ -269,7 +289,13 @@ onUnmounted(() => {
     </div>
     <template v-else-if="page">
       <div v-if="!page.items.length" class="shop-empty">
-        <h2>{{ route.query.keyword ? "没有找到相关商品" : "暂无上架商品" }}</h2>
+        <h2>
+          {{
+            route.query.keyword || category || brand
+              ? "没有找到相关商品"
+              : "暂无上架商品"
+          }}
+        </h2>
         <button
           v-if="route.query.keyword || enhanced"
           class="shop-link"
@@ -410,7 +436,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   margin: 14px 0 22px;
-  input,
   select,
   button {
     background: #fff;
@@ -421,8 +446,9 @@ onUnmounted(() => {
     font: inherit;
     color: inherit;
   }
-  input {
-    width: 120px;
+  select {
+    max-width: min(100%, 16rem);
+    text-overflow: ellipsis;
     min-width: 0;
   }
   button {
@@ -434,11 +460,11 @@ onUnmounted(() => {
     border-color: #ae4219;
   }
   @media (max-width: 600px) {
-    input,
     button {
       flex: 1 1 40%;
     }
     select {
+      max-width: 100%;
       width: 100%;
     }
   }
