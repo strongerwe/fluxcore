@@ -93,3 +93,7 @@ P0 [BUG-007 已验收归档](openspec/changes/archive/2026-12-22-fix-order-previ
 ## 学习实验
 每个实验记录假设、环境、故障注入、指标、方案、源码入口、结果、局限。重点：RocketMQ CommitLog/ConsumeQueue/回查/重试；Redis Lua、锁续期与失效；Sentinel 限流与熔断；ES Lucene/倒排/Refresh/Merge；HTTP 代理、连接池及虚拟线程；Spring Security 过滤器链。
 Seata AT/TCC、RocketMQ 事务消息、WebClient 对比、灰度、Kubernetes、向量检索按余量安排；不得为覆盖技术而牺牲主链路。
+
+## 2026-12-23 · Day 6 搜索投影
+
+P1 [搜索联合设计已确认并完成首轮本机联调](openspec/changes/add-search-projections/review.md)。商城商品和本人订单、后台订单检索和进度已可试用。下一步补足异常及权限回归，另约维护窗口演练双写重建与回切。暂未归档。

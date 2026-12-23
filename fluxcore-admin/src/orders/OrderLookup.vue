@@ -10,6 +10,12 @@ import {
 } from "./model";
 import { useSession } from "../auth/session";
 import { RequestFailure } from "../api/client";
+import OrderSearch from "./OrderSearch.vue";
+const searchEnabled = import.meta.env.VITE_SEARCH_LOCAL === "true";
+function selectOrder(no: string) {
+  text.value = no;
+  void lookup();
+}
 const session = useSession();
 const props = defineProps<{ payment?: boolean }>();
 const linked = normalizeOrder(
@@ -111,6 +117,11 @@ async function lookup() {
 <template>
   <section class="lookup">
     <h1>{{ payment ? "支付记录" : "订单查询" }}</h1>
+    <OrderSearch
+      v-if="!payment && searchEnabled && session.canOrders"
+      @open="selectOrder"
+      @active="clear"
+    />
     <p v-if="payment">仅模拟 · 只读，按订单号核对到账与库存</p>
     <form @submit.prevent="lookup">
       <label for="number">订单号</label>

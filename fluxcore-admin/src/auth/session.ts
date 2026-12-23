@@ -149,6 +149,34 @@ export const useSession = defineStore("admin", () => {
       throw e;
     }
   }
+  async function searchOrders<T>(
+    params: Record<string, unknown>,
+    progress = false,
+  ): Promise<T> {
+    if (!canOrders.value || !token) throw new RequestFailure("forbidden");
+    const epoch = generation;
+    try {
+      const res = await request<{ code: string; data: T }>(
+        progress ? "search/orders/progress" : "search/orders",
+        "GET",
+        params,
+      );
+      if (
+        epoch !== generation ||
+        !canOrders.value ||
+        res.data.code !== "OK" ||
+        !res.data.data
+      )
+        throw new RequestFailure("http", res.traceId);
+      return res.data.data;
+    } catch (e) {
+      if (epoch === generation && e instanceof RequestFailure) {
+        if (e.kind === "login") reset("登录已失效，请重新登录");
+        if (e.kind === "forbidden") await refresh();
+      }
+      throw e;
+    }
+  }
   const canInventory = computed(
     () =>
       canCatalog.value &&
@@ -409,6 +437,7 @@ export const useSession = defineStore("admin", () => {
     canOrders,
     canPayments,
     order,
+    searchOrders,
     canInventory,
     canEdit,
     canPublish,

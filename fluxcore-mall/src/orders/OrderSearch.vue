@@ -1,0 +1,374 @@
+<script lang="ts">
+const saved = new WeakMap<
+  object,
+  {
+    owner: unknown;
+    q: string;
+    status: string;
+    from: string;
+    to: string;
+    page: number;
+  }
+>();
+</script>
+<script setup lang="ts">
+import { onBeforeUnmount, ref, watch, onMounted, nextTick } from "vue";
+import { useSession } from "../auth/session";
+import { RequestFailure } from "../api/client";
+import { states } from "./model";
+type Hit = {
+  orderNo: string;
+  createdAt: string;
+  amountCent: number;
+  status: keyof typeof states;
+};
+type Results = { items: Hit[]; hasMore: boolean; page: number };
+const session = useSession();
+const emit = defineEmits<{ active: [boolean]; open: [string] }>();
+const q = ref(""),
+  status = ref(""),
+  from = ref(""),
+  to = ref("");
+const error = ref(""),
+  busy = ref(false),
+  results = ref<Results>();
+const filters = ref<{ open: boolean; showModal(): void; close(): void }>(),
+  field = ref<{ focus: () => void }>();
+let generation = 0;
+
+function reset() {
+  filters.value?.close();
+  generation++;
+  busy.value = false;
+  results.value = undefined;
+  error.value = "";
+  q.value = status.value = from.value = to.value = "";
+  emit("active", false);
+  saved.delete(session);
+}
+let savedFilters: [string, string, string] = ["", "", ""];
+function editFilters() {
+  savedFilters = [status.value, from.value, to.value];
+  filters.value?.showModal();
+}
+function cancelFilters() {
+  if (!filters.value?.open) return;
+  [status.value, from.value, to.value] = savedFilters;
+  close();
+}
+function close() {
+  filters.value?.close();
+  field.value?.focus();
+}
+async function lookup(page = 1) {
+  filters.value?.close();
+  const ticket = ++generation;
+  busy.value = true;
+  error.value = "";
+  results.value = undefined;
+  emit("active", true);
+  const params = {
+    page,
+    size: 10,
+    q: q.value.trim(),
+    status: status.value || undefined,
+    from: from.value
+      ? new Date(from.value + "T00:00:00").toISOString()
+      : undefined,
+    to: to.value
+      ? new Date(
+          new Date(to.value + "T00:00:00").getTime() + 86400000,
+        ).toISOString()
+      : undefined,
+  };
+  try {
+    const data = await session.member<Results>("search/orders", "GET", params);
+    if (ticket !== generation) return;
+    if (
+      !Array.isArray(data.items) ||
+      data.page !== page ||
+      typeof data.hasMore !== "boolean" ||
+      !data.items.every(
+        (row) =>
+          /^FC[A-F0-9]{32}$/.test(row.orderNo) &&
+          Object.hasOwn(states, row.status) &&
+          Number.isSafeInteger(row.amountCent),
+      )
+    )
+      throw new RequestFailure("http");
+    results.value = data;
+    close();
+  } catch (e) {
+    if (ticket !== generation) return;
+    const f = e instanceof RequestFailure ? e : undefined;
+    if (f?.kind === "forbidden" || f?.kind === "login") reset();
+    error.value =
+      (f?.kind === "invalid"
+        ? "请核对日期范围，最多 90 天。"
+        : f?.kind === "forbidden"
+          ? "无订单查询权限"
+          : f?.kind === "login"
+            ? "请重新登录"
+            : "搜索暂不可用，请查看下方原订单列表") +
+      (f?.traceId ? " · 追踪号 " + f.traceId : "");
+    emit("active", false);
+  } finally {
+    if (ticket === generation) busy.value = false;
+  }
+}
+watch(() => session.profile?.id, reset);
+onBeforeUnmount(() => {
+  generation++;
+});
+function open(no: string) {
+  saved.set(session, {
+    owner: session.profile,
+    q: q.value,
+    status: status.value,
+    from: from.value,
+    to: to.value,
+    page: results.value?.page ?? 1,
+  });
+  emit("open", no);
+}
+onMounted(async () => {
+  const previous = saved.get(session);
+  saved.delete(session);
+  if (previous && previous.owner === session.profile) {
+    q.value = previous.q;
+    status.value = previous.status;
+    from.value = previous.from;
+    to.value = previous.to;
+    await nextTick();
+    await lookup(previous.page);
+  }
+});
+</script>
+<template>
+  <section
+    class="find-orders"
+    aria-label="检索订单"
+    @keydown.esc="cancelFilters"
+  >
+    <form @submit.prevent="lookup()">
+      <div class="line">
+        <input
+          ref="field"
+          aria-label="商品名称或订单号"
+          type="search"
+          placeholder="商品名称或订单号"
+          maxlength="64"
+          v-model="q"
+          autocomplete="off"
+        />
+        <button type="submit" :disabled="busy">搜索订单</button>
+        <button type="button" @click="reset">重置</button>
+      </div>
+      <button class="toggle" type="button" @click="editFilters">
+        筛选状态与日期 · 默认最近 30 天
+      </button>
+      <dialog
+        ref="filters"
+        aria-label="订单筛选"
+        @cancel.prevent="cancelFilters"
+      >
+        <strong>订单筛选</strong>
+        <div class="ranges">
+          <label
+            >订单状态<select v-model="status">
+              <option value="">全部状态</option>
+              <option v-for="(label, key) of states" :key="key" :value="key">
+                {{ label }}
+              </option>
+            </select></label
+          >
+          <label
+            >起始日<input type="date" v-model="from" :max="to || undefined"
+          /></label>
+          <label
+            >结束日<input type="date" v-model="to" :min="from || undefined"
+          /></label>
+          <button type="button" @click="cancelFilters">取消</button
+          ><button>应用筛选</button>
+        </div>
+      </dialog>
+    </form>
+
+    <p role="alert" v-if="error">{{ error }}</p>
+    <p role="status" v-if="busy">正在检索订单…</p>
+    <template v-if="results">
+      <p role="status">
+        {{
+          results.items.length
+            ? "新订单同步可能稍有延迟"
+            : "没有匹配的订单，请重置筛选或稍后再试"
+        }}
+      </p>
+      <button
+        class="hit"
+        v-for="row in results.items"
+        :key="row.orderNo"
+        @click="open(row.orderNo)"
+      >
+        <span
+          >{{ row.orderNo
+          }}<small>{{
+            new Date(row.createdAt).toLocaleString("zh-CN")
+          }}</small></span
+        >
+        <strong>{{ states[row.status] }}</strong><span
+          >¥{{ (row.amountCent / 100).toFixed(2) }}</span
+        ><b>查看 →</b>
+      </button>
+      <nav v-if="results.page > 1 || results.hasMore">
+        <button
+          :disabled="results.page === 1"
+          @click="lookup(results.page - 1)"
+        >
+          上一页</button
+        >第 {{ results.page }} 页<button
+          :disabled="!results.hasMore"
+          @click="lookup(results.page + 1)"
+        >
+          下一页
+        </button>
+      </nav>
+    </template>
+  </section>
+</template>
+<style scoped lang="scss">
+.find-orders {
+  --accent: #ad411a;
+  background: white;
+  color: #203934;
+  border: 1px solid #dce6e1;
+  border-radius: 16px;
+  margin: 16px 0;
+  padding: clamp(12px, 2vw, 22px);
+  min-width: 0;
+  .line,
+  .ranges,
+  nav,
+  .meter {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  button,
+  select,
+  input {
+    font: inherit;
+    border: 1px solid #cedad6;
+    border-radius: 10px;
+    padding: 9px 12px;
+    background: white;
+    color: inherit;
+    min-height: 42px;
+    min-width: 0;
+  }
+  button,
+  .toggle {
+    cursor: pointer;
+  }
+  .line input {
+    flex: 1 1 200px;
+  }
+  .line button[type="submit"] {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+  }
+  .toggle,
+  p,
+  small,
+  .meter {
+    font-size: 14px;
+    color: #586961;
+  }
+  .toggle {
+    margin: 14px 0 4px;
+  }
+  dialog {
+    border: 0;
+    border-radius: 18px;
+    padding: 24px;
+    color: inherit;
+    width: min(560px, 100%);
+    box-sizing: border-box;
+    &::backdrop {
+      background: rgba(10, 34, 29, 0.4);
+    }
+    @media (max-width: 650px) {
+      margin: auto 0 0;
+      max-width: 100%;
+      border-radius: 18px 18px 0 0;
+    }
+  }
+  .ranges button:last-child {
+    background: var(--accent);
+    color: white;
+  }
+  .ranges {
+    align-items: flex-end;
+    padding: 12px 0;
+  }
+  label {
+    display: grid;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .hit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    text-align: left;
+    gap: 16px;
+    align-items: center;
+    width: 100%;
+    border: 0;
+    border-top: 1px solid #e2e9e6;
+    border-radius: 0;
+    padding: 15px 2px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  .hit:hover {
+    background: #f7f8f7;
+  }
+  .hit small {
+    display: block;
+    margin-top: 6px;
+  }
+  .hit b {
+    color: var(--accent);
+  }
+  nav {
+    justify-content: center;
+  }
+  .meter {
+    margin-top: 10px;
+  }
+  .meter button {
+    margin-left: auto;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  @media (max-width: 650px) {
+    .line input {
+      flex-basis: 100%;
+    }
+    .hit {
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .hit span:first-child {
+      grid-column: 1/-1;
+    }
+    .ranges label {
+      width: 100%;
+    }
+  }
+}
+</style>

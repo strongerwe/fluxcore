@@ -383,7 +383,7 @@ done
 
 ## 运行中重新打包与订单预览排障（BUG-007）
 
-本机 macOS 上，九个应用的普通包位于 `target/plain/`。IDEA 和命令行继续启动 `target/<模块名>-<版本>.jar`。Common 与 Reliable Message Starter 仍从各自的 `target/` 提供类库。打包后已有进程继续执行旧代码，需通过 IDEA 重启对应服务才能加载新代码。避免同时启动多个构建或在打包未结束时启动服务。
+本机 macOS 上，十个应用的普通包位于 `target/plain/`。IDEA 和命令行继续启动 `target/<模块名>-<版本>.jar`。Common 与 Reliable Message Starter 仍从各自的 `target/` 提供类库。打包后已有进程继续执行旧代码，需通过 IDEA 重启对应服务才能加载新代码。避免同时启动多个构建或在打包未结束时启动服务。
 
 在仓库根目录执行以下检查。
 
@@ -404,3 +404,49 @@ ls -li fluxcore-order/target/*.jar fluxcore-order/target/plain/*.jar
 ```
 
 检查原句柄大小、文件号及 JVM 类加载异常。旧文件号和新包不同属于正常现象。若原句柄被截短，先确认新包完整，再通过 IDEA 重启受影响服务。用有效买家分别验证直购和购物车预览。提交结果不明时先查询订单状态，避免重复提交。退回旧构建配置前先停服，完成打包后再启动。
+
+## Day 6 本地搜索
+
+沿用 MySQL、RocketMQ 和 Elasticsearch。仅在本机回环网络使用。Search 不接收浏览器或业务请求。应用依赖如下。
+
+| 进程 | ES 本机账号及权限 | MQ 权限 | 本地文件 |
+| --- | --- | --- | --- |
+| Product | fcsearchproduct 对 fc_products_read 仅读 | fc_product_search_v1 发布 | .fluxcore/product-private.properties |
+| Order | fcsearchorder 对 fc_orders_read 仅读 | fc_order_search_v1 发布 | .fluxcore/order-private.properties |
+| Search | fcsearchworker 对 fc_products_v*、fc_orders_v* 读取及 index | 订阅两主题，各自消费组为主题名加 _c | .fluxcore/search-private.properties |
+
+### 初始化与开关
+
+1. 在已初始化的商品、订单库核对迁移历史。使用受控管理账号分别执行 Product V2 和 Order V4 的 search_outbox 迁移一次。触发器以创建者权限写入，保留其权限。应用账号分别授予本域 search_outbox 的 SELECT、UPDATE。确认商品库有 1 个 search_ 触发器，订单库有 2 个。商品 SPU 变更依赖同事务写入 product_audit，订单创建依赖 ReserveInventory 写入，后续状态变化依赖 trade_order 更新。新增写入路径必须验证这些条件。
+2. 用本地 ES 管理身份创建表中角色和同名 native 用户。每个身份独立生成密码，禁止把管理身份写入应用配置。首次在仓库根目录执行下列命令。已有索引跳过创建。脚本通过 Compose 容器内部环境访问管理接口。
+
+```sh
+python3 scripts/search/bootstrap.py create product --first
+python3 scripts/search/bootstrap.py create order --first
+```
+
+3. 三个账号各生成独立 MQ 密钥，写入未跟踪的 .env 中的 MQ_SEARCH_PRODUCT_SECRET、MQ_SEARCH_ORDER_SECRET 和 MQ_SEARCH_WORKER_SECRET。按 compose.yaml 在 Broker 启用三组 ACL，已运行的 Broker 在维护窗口应用配置。用下列命令创建两个主题。
+
+```sh
+for domain in product order; do
+  docker compose exec -T broker sh mqadmin updateTopic -b 127.0.0.1:10911 -n namesrv:9876 -t "fc_${domain}_search_v1" -r 2 -w 2
+done
+```
+
+4. 每个私有文件中分别填入 search.user、search.password、search.key 和 search.secret，依次为 ES 用户、ES 密码、MQ 账号、MQ 密钥。文件仅限本人读写。Search 另填 search.product.targets=fc_products_v1 和 search.order.targets=fc_orders_v1。IDEA 启动 io.fluxcore.search.SearchApplication，设置 SPRING_PROFILES_ACTIVE=search-local 和 FLUXCORE_SEARCH_SETTINGS 指向该文件绝对路径。检查 http://127.0.0.1:18089/actuator/health 和两个消费组在线。
+5. 在 Product 和 Order 原有配置中加 search.send=true，重启后对存量数据回填。重复回填会产生新版本。确认无积压和差异后设置 search.read=true，重启两域并加载新版 Gateway。两个前端各自设置 VITE_SEARCH_LOCAL=true 并重启 Vite，保留原商品和订单开关。三类功能开关均默认关闭。
+
+```sh
+python3 scripts/search/bootstrap.py backfill product
+python3 scripts/search/bootstrap.py backfill order
+docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876
+python3 scripts/search/audit.py product
+python3 scripts/search/audit.py order
+```
+
+### 对账、重建与回退
+
+- 对账脚本每域最多 10000 条，检查未发送事件、源字段与最新快照、ES 文档字段及外部版本。持续写入时可能出现短时差异。后台进度只检查订单版本，上限 1000 单。消费组零积压仍需检查重试和死信，失败按事件号排查。历史 DEAD 会阻止切换，需保留证据并单独处置。
+- 以订单为例，执行 `python3 scripts/search/bootstrap.py create order --version v2`。改为 search.order.targets=fc_orders_v1,fc_orders_v2，重启 Search 并确认所有实例双写后回填订单。执行 `python3 scripts/search/audit.py order --version v2`。商品域替换为 product 与 fc_products_v2。
+- `python3 scripts/search/switch_alias.py order v1 v2` 默认只核对和预演。仅在获批维护窗口，停止相关写入且确认没有支付或超时任务在途，等待事务、发件箱、MQ 重试全部排空并核对死信。无法保证则中止。人工核实后才能追加 `--writes-frozen-and-queues-drained`。该标志只声明人工检查结果。脚本刷新、复核两代数据并一次性移除及添加别名。检查读别名后恢复写入，保留双写。回切时在相同条件下互换 v2 与 v1。失败时先查实际别名，禁止盲目重复操作。
+- 日常回退先关闭两个前端搜索开关，再关闭 search.read。需要停止投递时关闭 search.send。重启对应进程，保留表、触发器、消息和索引，注意发件箱增长。恢复投递后重新核对。

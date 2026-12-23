@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: fluxcore-search
+server:
+  port: 18089
+  address: 127.0.0.1
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+---
+spring:
+  config:
+    activate:
+      on-profile: search-local
+    import: file:${FLUXCORE_SEARCH_SETTINGS}

@@ -26,6 +26,26 @@ import { cartEnabled, ordersEnabled } from "../member/routes";
 const api = publicProducts(),
   route = useRoute(),
   router = useRouter();
+const enhanced = import.meta.env.VITE_SEARCH_LOCAL === "true";
+const sort = ref("relevance"),
+  category = ref(""),
+  brand = ref(""),
+  basic = ref(false);
+function filters(): Record<string, string> {
+  if (!enhanced || basic.value) return {};
+  return {
+    ...(sort.value !== "relevance" ? { sort: sort.value } : {}),
+    ...(brand.value ? { brandId: brand.value } : {}),
+    ...(category.value ? { categoryId: category.value } : {}),
+  };
+}
+function restore(simple = false) {
+  basic.value = simple;
+  sort.value = "relevance";
+  category.value = brand.value = "";
+  search(simple ? keyword.value : "");
+}
+const canFallback = ref(false);
 const page = ref<Page>(),
   detail = ref<Detail>(),
   selected = ref<Sku>(),
@@ -52,6 +72,7 @@ function target(n = 1, q = String(route.query.keyword ?? "")) {
   return {
     path: "/products",
     query: {
+      ...filters(),
       ...(q ? { keyword: q } : {}),
       ...(n > 1 ? { page: String(n) } : {}),
     },
@@ -70,10 +91,14 @@ async function load() {
     n = Number(route.query.page ?? 1),
     prior = detail.value?.id === key ? selected.value?.id : undefined;
   keyword.value = String(route.query.keyword ?? "");
+  sort.value = String(route.query.sort ?? "relevance");
+  brand.value = String(route.query.brandId ?? "");
+  category.value = String(route.query.categoryId ?? "");
   page.value = detail.value = selected.value = undefined;
   notice.value = error.value = traceId.value = "";
   loading.value = true;
   missing.value = false;
+  canFallback.value = false;
   try {
     if (key) {
       last = key;
@@ -84,9 +109,12 @@ async function load() {
       if (prior && selected.value.id !== prior)
         notice.value = "原规格已不可选，已为你选择当前最低价规格。";
     } else {
-      const value = await api.list(n, keyword.value);
+      const value =
+        enhanced && !basic.value
+          ? await api.search(n, keyword.value, filters())
+          : await api.list(n, keyword.value);
       if (ticket !== generation) return;
-      if (n > 1 && !value.items.length) {
+      if (value.hasMore === undefined && n > 1 && !value.items.length) {
         void router.replace(target(Math.max(1, Math.ceil(value.total / 20))));
         return;
       }
@@ -101,6 +129,12 @@ async function load() {
       : e instanceof RequestFailure && ["login", "forbidden"].includes(e.kind)
         ? "当前请求未获授权"
         : "商品加载失败，请稍后重试";
+    if (enhanced && !basic.value && !key && e instanceof RequestFailure) {
+      if (["timeout", "unavailable", "network"].includes(e.kind)) {
+        canFallback.value = true;
+        error.value = "搜索暂不可用，请稍后重试或使用基础名称查询";
+      } else if (e.kind === "invalid") error.value = "请检查筛选编号和页码";
+    }
     if (e instanceof RequestFailure && e.traceId) traceId.value = e.traceId;
   } finally {
     if (ticket === generation) {
@@ -188,9 +222,45 @@ onUnmounted(() => {
         <Refresh /> 更新商品信息
       </button>
     </div>
+    <form
+      v-if="enhanced && !id"
+      class="criteria"
+      @submit.prevent="search(keyword)"
+    >
+      <template v-if="!basic">
+        <select aria-label="商品排序" v-model="sort">
+          <option value="relevance">综合排序</option>
+          <option value="priceAsc">价格从低到高</option>
+          <option value="priceDesc">价格从高到低</option>
+        </select>
+        <input
+          aria-label="类目编号"
+          inputmode="numeric"
+          placeholder="类目编号"
+          v-model.trim="category"
+          maxlength="19"
+        />
+        <input
+          aria-label="品牌编号"
+          inputmode="numeric"
+          placeholder="品牌编号"
+          v-model.trim="brand"
+          maxlength="19"
+        />
+        <button>应用筛选</button
+        ><button type="button" @click="restore()">清空筛选</button>
+      </template>
+      <template v-else
+        >正在使用基础名称查询
+        <button type="button" @click="restore()">返回全文搜索</button></template
+      >
+    </form>
     <div v-if="loading" class="shop-loading" role="status">正在加载商品…</div>
     <div v-else-if="error" class="shop-empty" role="alert">
       <h2>{{ error }}</h2>
+      <button v-if="canFallback" class="shop-link" @click="restore(true)">
+        使用基础名称查询
+      </button>
       <p v-if="missing">这款商品可能已下架，去看看其他商品吧。</p>
       <button class="shop-link" @click="load">重新查询</button>
       <small v-if="traceId" class="trace"
@@ -201,15 +271,20 @@ onUnmounted(() => {
       <div v-if="!page.items.length" class="shop-empty">
         <h2>{{ route.query.keyword ? "没有找到相关商品" : "暂无上架商品" }}</h2>
         <button
-          v-if="route.query.keyword"
+          v-if="route.query.keyword || enhanced"
           class="shop-link"
-          @click="search('')"
+          @click="restore()"
         >
           清空搜索
         </button>
       </div>
       <template v-else>
-        <p class="muted">共 {{ page.total }} 款商品 · 类目插画仅供示意</p>
+        <p class="muted">
+          <span v-if="page.hasMore === undefined"
+            >共 {{ page.total }} 款商品 ·
+          </span>
+          类目插画仅供示意
+        </p>
         <div class="shop-cards">
           <RouterLink
             v-for="item in page.items"
@@ -230,15 +305,21 @@ onUnmounted(() => {
             </div>
           </RouterLink>
         </div>
-        <div class="paging" v-if="page.total > page.size">
+        <div
+          class="paging"
+          v-if="page.page > 1 || page.hasMore || page.total > page.size"
+        >
           <button
             :disabled="page.page === 1"
             @click="router.push(target(page.page - 1))"
           >
             上一页</button
-          >{{ page.page }} / {{ Math.ceil(page.total / page.size)
-          }}<button
-            :disabled="page.page * page.size >= page.total"
+          >第 {{ page.page }} 页<button
+            :disabled="
+              page.hasMore === undefined
+                ? page.page * page.size >= page.total
+                : !page.hasMore
+            "
             @click="router.push(target(page.page + 1))"
           >
             下一页
@@ -321,3 +402,45 @@ onUnmounted(() => {
     </div>
   </section>
 </template>
+
+<style scoped lang="scss">
+.criteria {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 22px;
+  input,
+  select,
+  button {
+    background: #fff;
+    border: 1px solid #dedbd4;
+    border-radius: 12px;
+    min-height: 42px;
+    padding: 8px 14px;
+    font: inherit;
+    color: inherit;
+  }
+  input {
+    width: 120px;
+    min-width: 0;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:first-of-type {
+    color: #fff;
+    background: #ae4219;
+    border-color: #ae4219;
+  }
+  @media (max-width: 600px) {
+    input,
+    button {
+      flex: 1 1 40%;
+    }
+    select {
+      width: 100%;
+    }
+  }
+}
+</style>

@@ -80,3 +80,35 @@ it("公开库存只接受三态白名单，不接受内部数量或非法路径"
   await expect(api.availability("1", "2")).rejects.toThrow();
   await expect(api.availability("1", "../2")).rejects.toThrow();
 });
+it("全文检索只带公开筛选参数，拒绝缺失分页标志", async () => {
+  let good = true;
+  const api = publicProducts(
+    createClient(async (config) => {
+      expect(config.url).toBe("/api/mall/search/products");
+      expect(config.headers.Authorization).toBeUndefined();
+      expect(config.params).toEqual({
+        q: "手环",
+        page: 2,
+        size: 20,
+        sort: "priceAsc",
+      });
+      return {
+        config,
+        status: 200,
+        statusText: "OK",
+        headers: new AxiosHeaders(),
+        data: {
+          code: "OK",
+          data: { page: 2, size: 20, items: [], hasMore: good ? false : null },
+        },
+      };
+    }),
+  );
+  expect((await api.search(2, "手环", { sort: "priceAsc" })).hasMore).toBe(
+    false,
+  );
+  good = false;
+  await expect(
+    api.search(2, "手环", { sort: "priceAsc" }),
+  ).rejects.toMatchObject({ kind: "http" });
+});

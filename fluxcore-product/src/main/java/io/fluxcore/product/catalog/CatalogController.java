@@ -44,13 +44,16 @@ final class CatalogController {
     private final CatalogAccess access;
     private final ObjectMapper json;
 
-    CatalogController(CatalogService service, CatalogAccess access, ObjectMapper json) {
+    private final ProductSearch search;
+
+    CatalogController(ProductSearch search, CatalogService service, CatalogAccess access, ObjectMapper json) {
+        this.search = search;
         this.service = service;
         this.access = access;
         this.json = json;
     }
 
-    @RequestMapping({"/api/admin/categories", "/api/admin/categories/{id}", "/api/admin/brands",
+    @RequestMapping({"/api/mall/search/products", "/api/admin/categories", "/api/admin/categories/{id}", "/api/admin/brands",
             "/api/admin/brands/{id}", "/api/admin/products", "/api/admin/products/{id}",
             "/api/admin/products/{id}/status", "/api/mall/products", "/api/mall/products/{id}"})
     ResponseEntity<?> handle(HttpServletRequest request, @RequestAttribute(TraceId.KEY) String trace) {
@@ -90,6 +93,13 @@ final class CatalogController {
                 case PRODUCT -> read ? service.product(id(path.split("/")[4]))
                         : service.edit(actor, id(path.split("/")[4]), change(body, false));
                 case STATUS -> service.publish(actor, id(path.split("/")[4]), status(body));
+                case SEARCH -> {
+                    try {
+                        yield search.search(request.getParameterMap());
+                    } catch (IllegalArgumentException invalidParams) {
+                        throw CatalogProblem.invalid();
+                    }
+                }
                 case MALL_LIST -> service.visible(query(request.getParameterMap(), true));
                 case MALL_DETAIL -> service.detail(id(path.split("/")[4]));
             };

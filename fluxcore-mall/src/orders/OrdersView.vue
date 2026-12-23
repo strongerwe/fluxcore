@@ -26,6 +26,9 @@ import {
   type Summary,
   type Detail,
 } from "./model";
+import OrderSearch from "./OrderSearch.vue";
+const searchEnabled = import.meta.env.VITE_SEARCH_LOCAL === "true";
+const searching = ref(false);
 const no = String(useRoute().params.no || "");
 const session = useSession();
 const rows = ref<Summary[]>([]),
@@ -208,7 +211,12 @@ onBeforeUnmount(() => {
         {{ no ? "刷新状态" : "刷新" }}
       </button>
     </div>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <OrderSearch
+      v-if="!no && searchEnabled"
+      @active="searching = $event"
+      @open="$router.push('/orders/' + $event)"
+    />
+    <p v-if="error && !searching" role="alert">{{ error }}</p>
     <p v-if="busy && !detail" role="status">正在查询订单…</p>
     <template v-if="no && detail">
       <div class="member-card">
@@ -312,7 +320,7 @@ onBeforeUnmount(() => {
         </div>
       </dialog>
     </template>
-    <template v-else-if="!no">
+    <template v-else-if="!no && !searching">
       <div v-if="!rows.length && !busy && !error" class="member-card">
         暂无订单 <RouterLink to="/products">去选购 →</RouterLink>
       </div>

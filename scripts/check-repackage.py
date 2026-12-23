@@ -39,7 +39,7 @@ def check(work):
         else:
             libraries.append(jar)
 
-    if len(apps) < 9 or len(libraries) < 2:
+    if len(apps) < 10 or len(libraries) < 2:
         raise RuntimeError("Incomplete reactor coverage")
     command = ["mvn", "-q", "-Dmaven.test.skip=true", "package"]
     run(command, cwd=work, check=True)

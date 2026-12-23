@@ -132,6 +132,13 @@ class AdminGatewayTest {
         }
         int operations = java.util.Arrays.stream(io.fluxcore.security.CatalogRoute.values())
                 .mapToInt(r -> r.methods.size()).sum();
-        assertEquals(13, operations);
+        assertEquals(14, operations);
+        var search = io.fluxcore.security.CatalogRoute.match("/api/mall/search/products");
+        assertTrue(search.mall());
+        assertEquals(List.of("GET"), search.methods);
+        assertNull(io.fluxcore.security.CatalogRoute.match("/api/admin/search/products"));
+        assertNull(io.fluxcore.security.OrderRoute.match("/api/mall/search/orders/progress"));
+        assertFalse(io.fluxcore.security.OrderRoute.match("/api/admin/search/orders").mall());
+        assertTrue(io.fluxcore.security.OrderRoute.match("/api/mall/search/orders").mall());
     }
 }

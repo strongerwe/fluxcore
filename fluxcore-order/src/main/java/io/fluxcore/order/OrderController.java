@@ -31,8 +31,11 @@ class OrderController extends PrivateEndpoint {
     private final Checkout remote;
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(OrderController.class);
 
-    OrderController(ObjectMapper json, OrderStore store, Checkout remote, TradeFlow flow, org.springframework.core.env.Environment env) {
+    private final OrderSearch search;
+
+    OrderController(OrderSearch search, ObjectMapper json, OrderStore store, Checkout remote, TradeFlow flow, org.springframework.core.env.Environment env) {
         super(json);
+        this.search = search;
         this.store = store;
         this.remote = remote;
         this.flow = flow;
@@ -42,7 +45,8 @@ class OrderController extends PrivateEndpoint {
     record Conflict(String code, String message, Object data, String traceId, String relatedOrderNo) {
     }
 
-    @RequestMapping({"/api/mall/orders", "/api/mall/orders/**", "/api/mall/order-previews",
+    @RequestMapping({"/api/mall/search/orders", "/api/admin/search/orders", "/api/admin/search/orders/progress",
+            "/api/mall/orders", "/api/mall/orders/**", "/api/mall/order-previews",
             "/api/mall/order-previews/**", "/api/admin/orders/**"})
     ResponseEntity<?> orders(HttpServletRequest req) {
         String path = req.getRequestURI(), trace = (String) req.getAttribute(TraceId.KEY);
@@ -60,7 +64,19 @@ class OrderController extends PrivateEndpoint {
             long owner = actor.id();
             Object data;
             int status = 200;
-            if (route==OrderRoute.CANCEL || route==OrderRoute.PAY) {
+            if (route == OrderRoute.SEARCH || route == OrderRoute.STAFF_SEARCH || route == OrderRoute.PROGRESS) {
+                check(req.getContentLengthLong() <= 0 && req.getHeader("Transfer-Encoding") == null);
+                try {
+                    if (route == OrderRoute.PROGRESS) {
+                        check(req.getQueryString() == null);
+                        data = search.progress();
+                    } else {
+                        data = search.search(req.getParameterMap(), route.mall() ? owner : null);
+                    }
+                } catch (IllegalArgumentException | java.time.DateTimeException invalidParams) {
+                    throw new Failure(400, "INVALID_ARGUMENT");
+                }
+            } else if (route==OrderRoute.CANCEL || route==OrderRoute.PAY) {
                 check(req.getQueryString()==null && req.getContentLengthLong()<=0 && req.getHeader("Transfer-Encoding")==null);
                 String no=path.split("/")[4];
                 status=flow.request(owner,no,route==OrderRoute.CANCEL,trace);

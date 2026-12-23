@@ -21,6 +21,7 @@
         <module>fluxcore-order</module>
         <module>fluxcore-payment</module>
         <module>fluxcore-marketing</module>
+        <module>fluxcore-search</module>
     </modules>
 
     <properties>

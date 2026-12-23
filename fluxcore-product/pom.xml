@@ -14,6 +14,10 @@
     <dependencies>
         <dependency>
             <groupId>io.fluxcore</groupId>
+            <artifactId>fluxcore-reliable-message-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.fluxcore</groupId>
             <artifactId>fluxcore-common</artifactId>
         </dependency>
         <dependency>

@@ -22,6 +22,7 @@ export interface Page {
   page: number;
   size: number;
   total: number;
+  hasMore?: boolean;
 }
 export function money(n: number) {
   return "¥" + Math.floor(n / 100) + "." + String(n % 100).padStart(2, "0");
@@ -75,6 +76,21 @@ export function publicProducts(request = createClient()) {
         default:
           throw new RequestFailure("http", traceId);
       }
+    },
+    async search(page: number, q: string, filters: Record<string, string>) {
+      const { value, traceId } = await read<Omit<Page, "total">>(
+        "search/products",
+        { page, size: 20, q, ...filters },
+      );
+      if (
+        value.page !== page ||
+        value.size !== 20 ||
+        typeof value.hasMore !== "boolean" ||
+        !Array.isArray(value.items) ||
+        !value.items.every((i) => validItem(i) && validPrice(i.minPriceCent))
+      )
+        throw new RequestFailure("http", traceId);
+      return { ...value, total: 0 };
     },
     async list(page: number, keyword: string) {
       const { value, traceId } = await read<Page>("products", {

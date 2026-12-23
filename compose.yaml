@@ -49,6 +49,9 @@ services:
     environment:
       JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=512m"
       MQ_SECRET: ${LOCAL_PASSWORD:?}
+      MQ_SEARCH_PRODUCT_SECRET: ${MQ_SEARCH_PRODUCT_SECRET:-}
+      MQ_SEARCH_ORDER_SECRET: ${MQ_SEARCH_ORDER_SECRET:-}
+      MQ_SEARCH_WORKER_SECRET: ${MQ_SEARCH_WORKER_SECRET:-}
       MQ_MARKETING_SECRET: ${MQ_MARKETING_SECRET:-}
       MQ_PAYMENT_SECRET: ${MQ_PAYMENT_SECRET:-}
       MQ_ORDER_SECRET: ${MQ_ORDER_SECRET:-}
@@ -142,6 +145,45 @@ services:
         ACL
         fi
         printf 'accessKey: fluxcore\nsecretKey: "%s"\n' "$$MQ_SECRET" > ../conf/tools.yml
+        if [ -n "$${MQ_SEARCH_PRODUCT_SECRET}" ]; then
+          cat >> ../conf/plain_acl.yml <<ACL
+          - accessKey: fcsearchproduct
+            secretKey: $${MQ_SEARCH_PRODUCT_SECRET}
+            admin: false
+            defaultTopicPerm: DENY
+            defaultGroupPerm: DENY
+            topicPerms:
+              - fc_product_search_v1=PUB
+        ACL
+        fi
+        if [ -n "$${MQ_SEARCH_ORDER_SECRET}" ]; then
+          cat >> ../conf/plain_acl.yml <<ACL
+          - accessKey: fcsearchorder
+            secretKey: $${MQ_SEARCH_ORDER_SECRET}
+            admin: false
+            defaultTopicPerm: DENY
+            defaultGroupPerm: DENY
+            topicPerms:
+              - fc_order_search_v1=PUB
+        ACL
+        fi
+        if [ -n "$${MQ_SEARCH_WORKER_SECRET}" ]; then
+          cat >> ../conf/plain_acl.yml <<ACL
+          - accessKey: fcsearchworker
+            secretKey: $${MQ_SEARCH_WORKER_SECRET}
+            admin: false
+            defaultTopicPerm: DENY
+            defaultGroupPerm: DENY
+            topicPerms:
+              - fc_product_search_v1=SUB
+              - "%RETRY%fc_product_search_v1_c=PUB|SUB"
+              - fc_order_search_v1=SUB
+              - "%RETRY%fc_order_search_v1_c=PUB|SUB"
+            groupPerms:
+              - fc_order_search_v1_c=PUB|SUB
+              - fc_product_search_v1_c=PUB|SUB
+        ACL
+        fi
         printf 'brokerIP1=127.0.0.1\nbrokerName=fluxcore-broker\nbrokerId=0\naclEnable=true\nnamesrvAddr=namesrv:9876\n' > ../conf/fluxcore.conf
         exec sh mqbroker -c "$$ROCKETMQ_HOME/conf/fluxcore.conf"
   nacos:

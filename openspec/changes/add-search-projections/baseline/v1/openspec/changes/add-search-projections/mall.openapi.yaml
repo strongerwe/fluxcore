@@ -1,0 +1,100 @@
+openapi: 3.0.3
+info: {title: FluxCore mall search, version: 1.0.0-draft}
+security: [{buyer: []}]
+paths:
+  /api/mall/search/products:
+    get:
+      operationId: mallSearchProducts
+      security: [{}, {buyer: []}]
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 64}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 1}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}}
+        - {name: categoryId, in: query, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+        - {name: brandId, in: query, schema: {type: string, pattern: '^[1-9][0-9]*$'}}
+        - {name: sort, in: query, schema: {type: string, enum: [relevance, priceAsc, priceDesc], default: relevance}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, traceId, data]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  traceId: {type: string}
+                  data: {$ref: '#/components/schemas/Products'}
+        '400': {description: 参数无效}
+        '401': {description: 身份无效或端不匹配}
+        '403': {description: 权限不足}
+        '503': {description: 搜索依赖不可用}
+  /api/mall/search/orders:
+    get:
+      operationId: mallSearchOrders
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 64}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 1}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}}
+        - {name: status, in: query, schema: {type: string, enum: [CREATING, PENDING_PAYMENT, CLOSING, CLOSED, PAID]}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, traceId, data]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  traceId: {type: string}
+                  data: {$ref: '#/components/schemas/Orders'}
+        '400': {description: 参数无效}
+        '401': {description: 身份无效或端不匹配}
+        '403': {description: 权限不足}
+        '503': {description: 搜索依赖不可用}
+components:
+  securitySchemes:
+    buyer: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Orders:
+      type: object
+      required: [items, page, size, hasMore]
+      properties:
+        page: {type: integer}
+        size: {type: integer}
+        hasMore: {type: boolean}
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [orderNo, status, amountCent, createdAt]
+            properties:
+              orderNo: {type: string}
+              status: {type: string}
+              amountCent: {type: integer}
+              createdAt: {type: string, format: date-time}
+    Products:
+      type: object
+      required: [items, page, size, hasMore]
+      properties:
+        page: {type: integer}
+        size: {type: integer}
+        hasMore: {type: boolean}
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, brandName, categoryName, minPriceCent]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              brandName: {type: string}
+              categoryName: {type: string}
+              minPriceCent: {type: integer}

@@ -12,3 +12,5 @@ dist/
 .env.*.local
 /fluxcore-*/.env
 .pnpm-store/
+
+__pycache__/

@@ -21,6 +21,7 @@ public enum CatalogRoute {
     PRODUCTS("/api/admin/products", "GET", "POST"),
     PRODUCT("/api/admin/products/{id}", "GET", "PUT"),
     STATUS("/api/admin/products/{id}/status", "PUT"),
+    SEARCH("/api/mall/search/products", "GET"),
     MALL_LIST("/api/mall/products", "GET"),
     MALL_DETAIL("/api/mall/products/{id}", "GET");
 
@@ -42,7 +43,7 @@ public enum CatalogRoute {
     }
 
     public boolean mall() {
-        return this == MALL_LIST || this == MALL_DETAIL;
+        return this == SEARCH || this == MALL_LIST || this == MALL_DETAIL;
     }
 
     public String permission(String method) {

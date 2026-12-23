@@ -1,0 +1,80 @@
+openapi: 3.0.3
+info: {title: FluxCore admin search, version: 1.0.0-draft}
+security: [{staff: []}]
+paths:
+  /api/admin/search/orders:
+    get:
+      operationId: adminSearchOrders
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 64}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 1}}
+        - {name: size, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 10}}
+        - {name: status, in: query, schema: {type: string, enum: [CREATING, PENDING_PAYMENT, CLOSING, CLOSED, PAID]}}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, traceId, data]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  traceId: {type: string}
+                  data: {$ref: '#/components/schemas/Orders'}
+        '400': {description: 参数无效}
+        '401': {description: 身份无效或端不匹配}
+        '403': {description: 权限不足}
+        '503': {description: 搜索依赖不可用}
+  /api/admin/search/orders/progress:
+    get:
+      operationId: adminSearchProgress
+      responses:
+        '200':
+          description: 查询成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, traceId, data]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  traceId: {type: string}
+                  data: {$ref: '#/components/schemas/Progress'}
+        '400': {description: 参数无效}
+        '401': {description: 身份无效或端不匹配}
+        '403': {description: 权限不足}
+        '503': {description: 搜索依赖不可用}
+components:
+  securitySchemes:
+    staff: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Orders:
+      type: object
+      required: [items, page, size, hasMore]
+      properties:
+        page: {type: integer}
+        size: {type: integer}
+        hasMore: {type: boolean}
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [orderNo, status, amountCent, createdAt]
+            properties:
+              orderNo: {type: string}
+              status: {type: string}
+              amountCent: {type: integer}
+              createdAt: {type: string, format: date-time}
+    Progress:
+      type: object
+      required: [total, matched, checkedAt]
+      properties:
+        total: {type: integer}
+        matched: {type: integer}
+        checkedAt: {type: string, format: date-time}

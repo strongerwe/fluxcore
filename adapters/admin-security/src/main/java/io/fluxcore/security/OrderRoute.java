@@ -13,6 +13,7 @@ import java.util.List;
  * @since 2026-12-20
  */
 public enum OrderRoute {
+    SEARCH("GET"), STAFF_SEARCH("GET"), PROGRESS("GET"),
     PREVIEW("POST"), RESULT("GET"), ORDERS("GET", "POST"), DETAIL("GET"), ADMIN("GET"), CANCEL("POST"), PAY("POST"), PAYMENT_RECORD("GET");
 
     public final List<String> methods;
@@ -22,10 +23,19 @@ public enum OrderRoute {
     }
 
     public boolean mall() {
-        return this != ADMIN && this != PAYMENT_RECORD;
+        return this != STAFF_SEARCH && this != PROGRESS && this != ADMIN && this != PAYMENT_RECORD;
     }
 
     public static OrderRoute match(String path) {
+        if (path.equals("/api/mall/search/orders")) {
+            return SEARCH;
+        }
+        if (path.equals("/api/admin/search/orders")) {
+            return STAFF_SEARCH;
+        }
+        if (path.equals("/api/admin/search/orders/progress")) {
+            return PROGRESS;
+        }
         if (path.equals("/api/mall/order-previews")) {
             return PREVIEW;
         }

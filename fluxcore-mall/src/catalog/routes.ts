@@ -10,6 +10,15 @@ export function validTarget(path: string) {
   const params = new URLSearchParams(query);
   for (const [key, value] of params) {
     if (params.getAll(key).length !== 1) return false;
+    if (import.meta.env.VITE_SEARCH_LOCAL === "true") {
+      if ((key === "categoryId" || key === "brandId") && productId(value))
+        continue;
+      if (
+        key === "sort" &&
+        ["priceAsc", "priceDesc", "relevance"].includes(value)
+      )
+        continue;
+    }
     if (
       key === "keyword" &&
       value.trim() &&
