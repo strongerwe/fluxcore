@@ -97,3 +97,13 @@ Seata AT/TCC、RocketMQ 事务消息、WebClient 对比、灰度、Kubernetes、
 ## 2026-12-23 · Day 6 搜索投影
 
 P1 [搜索功能](openspec/specs/search-projections/spec.md)已验收并归档。商城商品与本人订单搜索、后台订单检索和索引进度已交付。[维护窗口验证](openspec/changes/archive/2026-12-23-add-search-projections/review-v4.md)通过，原权限、读别名和服务已恢复。BUG-008、BUG-009、BUG-010 均已关闭。
+
+### Day 6 · 秒杀反馈与可靠性验证
+
+[秒杀领取优化](openspec/changes/archive/2026-12-23-optimize-flash-claim-feedback/review.md)已验收归档，完成第 4 周降低待确认比例的目标。本机 1,000 并发三轮对照，待确认从 2,487/3,000 降至 0/3,000，低并发下 P95 略有增加。已验证短时 Broker 中断后继续发放，本机已启用合并复核，默认配置仍关闭。
+
+下一阶段按以下顺序补证。
+
+1. 在隔离环境演练营销消息重试耗尽和死信恢复，检查恢复前后每人每场只有一份权益。
+2. 用订单号与权益标识核对订单、库存、支付和营销四域。覆盖主动取消、超时关闭、支付成功与重复事件。
+3. 经 Gateway 和 OAuth 持续施压，分开记录首响和最终结果，跟踪连接池等待、慢 SQL 与订单预览耗时，再评估限流和熔断需求。
