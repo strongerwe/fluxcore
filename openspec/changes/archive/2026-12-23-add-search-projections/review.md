@@ -19,4 +19,4 @@
 - `java scripts/CheckJavaBraces.java`、`mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt`、`java scripts/CheckJavaOverrides.java` 通过，156 个文件两项扫描均无违规。
 - `python3 scripts/check-repackage.py` 保持 10 个已打开的启动包不变和 2 个类库可用。`python3 scripts/check-services.py` 临时端口 10 个 UP，冲突拒绝后网关仍健康。
 - Node 24.22.3，pnpm 11.25.0。两端独立执行 lint、format:check、typecheck、test:unit、build，Admin 59 项，Mall 44 项通过。浏览器脚本 `node scripts/check-search-ui.cjs` 需本机 Playwright、Chrome、含手环订单的 FLUXCORE_SEARCH_BUYER 回归账号，以及 FLUXCORE_TEST_ADMIN_PASSWORD_FILE、FLUXCORE_TEST_BUYER_PASSWORD_FILE 指向私有文件。
-- `docker compose config -q` 和 `python3 -m unittest discover -s scripts/search` 通过。迁移依赖、对账限制、重建和开关回退见 [本地手册](../../../doc/local-infrastructure.md#day-6-本地搜索)。尚未进行十万事件规模的执行计划测试。
+- `docker compose config -q` 和 `python3 -m unittest discover -s scripts/search` 通过。迁移依赖、对账限制、重建和开关回退见 [本地手册](../../../../doc/local-infrastructure.md#day-6-本地搜索)。尚未进行十万事件规模的执行计划测试。

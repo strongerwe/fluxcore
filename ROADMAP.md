@@ -96,4 +96,4 @@ Seata AT/TCC、RocketMQ 事务消息、WebClient 对比、灰度、Kubernetes、
 
 ## 2026-12-23 · Day 6 搜索投影
 
-P1 [搜索联合设计已确认并完成首轮本机联调](openspec/changes/add-search-projections/review.md)。商城商品和本人订单、后台订单检索和进度已可试用。[本机撤权、ES 断连、双写与回切验证](openspec/changes/add-search-projections/review-v4.md)已通过，原权限、读别名和服务已恢复。待验收，暂未归档。
+P1 [搜索功能](openspec/specs/search-projections/spec.md)已验收并归档。商城商品与本人订单搜索、后台订单检索和索引进度已交付。[维护窗口验证](openspec/changes/archive/2026-12-23-add-search-projections/review-v4.md)通过，原权限、读别名和服务已恢复。BUG-008、BUG-009、BUG-010 均已关闭。
