@@ -14,7 +14,7 @@
 
 原逻辑三轮首次观察 Redis 暂空到最后一笔受理返回相隔 434、446、551 ms。所有 2,543 次待确认均在此期间读到本人无记录且数据库余量为 1～96。另三轮获准者获取连接的中位数为 121～252 ms，加锁读约 14～23 ms。后者含网络及执行，未拆分行锁和查询的贡献。数据来自本机 .fluxcore/flash7，不能外推线上容量。
 
-[Claims.submit](../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/Claims.java#L38) 先查本人及活动，再调用 [ClaimGate.take](../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/ClaimGate.java#L97)。Redis 返回 0 后每个请求再查本人和活动，900 个落选者通常增加 1,800 次 SQL，与持锁写入共用连接池。Redis 预占可退还，MySQL 才能确认受理和余量。原失败路径与同一买家重复预占都不能直接归为售罄。
+[Claims.submit](../../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/Claims.java#L38) 先查本人及活动，再调用 [ClaimGate.take](../../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/ClaimGate.java#L97)。Redis 返回 0 后每个请求再查本人和活动，900 个落选者通常增加 1,800 次 SQL，与持锁写入共用连接池。Redis 预占可退还，MySQL 才能确认受理和余量。原失败路径与同一买家重复预占都不能直接归为售罄。
 
 ## 方案与取舍
 
