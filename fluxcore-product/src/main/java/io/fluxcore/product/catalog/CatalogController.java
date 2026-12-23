@@ -27,7 +27,7 @@ import static io.fluxcore.product.catalog.CatalogInput.*;
 import static io.fluxcore.product.catalog.CatalogProblem.*;
 
 /**
- * 按已登记的十三项商品操作分发请求并返回无缓存的脱敏响应。
+ * 按已登记的商品操作分发请求并返回无缓存的脱敏响应。
  *
  * <p>类型：class；源文件：CatalogController.java</p>
  * <p>创建时间：2026-12-18 17:24:09</p>
@@ -123,6 +123,9 @@ final class CatalogController {
             return reply(503, ApiResponse.failure(ApiError.DEPENDENCY_UNAVAILABLE, trace));
         } catch (RuntimeException e) {
             LOG.error("traceId={} operation={} failure={}", trace, route, e.getClass().getSimpleName());
+            if (route == CatalogRoute.SEARCH && e instanceof IllegalStateException) {
+                return reply(503, ApiResponse.failure(ApiError.DEPENDENCY_UNAVAILABLE, trace));
+            }
             return reply(500, ApiResponse.failure(ApiError.INTERNAL_ERROR, trace));
         }
     }

@@ -4,7 +4,11 @@ const { chromium } = require("playwright"),
 const buyer = process.env.FLUXCORE_SEARCH_BUYER;
 assert(/^mall_[a-f0-9]{8}$/.test(buyer));
 async function run() {
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const browser = await chromium.launch({
+    channel: "chrome",
+    headless: true,
+    args: ["--no-proxy-server"],
+  });
   try {
     for (const admin of [false, true]) {
       const p = await browser.newPage({
@@ -142,6 +146,49 @@ async function run() {
       await first.waitFor();
       await layout();
       await btn("重置").click();
+      // 先截留有结果的响应，重置后查询空结果，再释放旧响应。
+      let release, captured;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      const pending = new Promise((resolve) => {
+        captured = resolve;
+      });
+      const pattern = "**/search/orders?*";
+      await p.route(
+        pattern,
+        async (route) => {
+          const response = await route.fetch();
+          captured();
+          await gate;
+          await route.fulfill({ response });
+        },
+        { times: 1 },
+      );
+      const field = p.getByLabel("商品名称或订单号");
+      await field.fill("手环");
+      await btn("搜索订单").click();
+      await pending;
+      await btn("重置").click();
+      await field.fill("无此订单AC607");
+      await btn("搜索订单").click();
+      const empty = p.getByText(/没有匹配的订单/);
+      await empty.waitFor();
+      const finished = p.waitForEvent(
+        "requestfinished",
+        (r) => new URL(r.url()).searchParams.get("q") === "手环",
+      );
+      release();
+      await finished;
+      await p.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      assert.equal(await first.count(), 0);
+      assert.ok(await empty.isVisible());
+      await btn("重置").click();
       await p.route("**/search/orders?*", (r) =>
         r.fulfill({
           status: 503,
@@ -154,6 +201,7 @@ async function run() {
         .first()
         .waitFor();
       await p.unroute("**/search/orders?*");
+      await field.fill("手环");
       await btn("搜索订单").click();
       await first.click();
       if (!admin) await p.getByRole("heading", { name: "订单详情" }).waitFor();
@@ -173,10 +221,59 @@ async function run() {
         );
         assert.equal(await p.getByText(/已同步 [0-9]+/).count(), 0);
       }
+      if (!admin) {
+        await p.goBack();
+        await first.waitFor();
+        assert.equal(await field.inputValue(), "手环");
+        await p.goForward();
+        await p.getByRole("heading", { name: "订单详情" }).waitFor();
+        await p.goBack();
+        await first.waitFor();
+        await p.locator("button.member").click();
+        await btn("退出登录").click();
+        await btn("确认退出").click();
+        await p
+          .locator("button.member")
+          .filter({ hasText: "登录 / 注册" })
+          .waitFor();
+        assert.equal(await first.count(), 0);
+        assert.equal(await field.count(), 0);
+        // 可选的另一个空订单测试账号与主回归账号共用本地夹具密码。
+        const second = process.env.FLUXCORE_SEARCH_EMPTY_BUYER;
+        if (second) {
+          assert.ok(second !== buyer && /^mall_[a-f0-9]{8}$/.test(second));
+          await p.locator("button.member").click();
+          await p.waitForURL("http://[::1]:18081/mall/login");
+          await p.fill("#username", second);
+          await p.fill(
+            "#password",
+            fs
+              .readFileSync(
+                process.env.FLUXCORE_TEST_BUYER_PASSWORD_FILE,
+                "utf8",
+              )
+              .trim(),
+          );
+          await p.keyboard.press("Enter");
+          await p.waitForURL(
+            (u) =>
+              u.origin === new URL(url).origin &&
+              !u.pathname.startsWith("/auth"),
+          );
+          if (new URL(p.url()).pathname !== "/orders") {
+            await p.locator("button.member").click();
+            await p.getByRole("link", { name: "我的订单" }).first().click();
+          }
+          assert.equal(await field.inputValue(), "");
+          await btn("搜索订单").click();
+          await empty.waitFor();
+          assert.equal(await first.count(), 0);
+        }
+      }
       assert.deepEqual(errors, []);
       console.log(
         admin ? "Admin" : "Mall",
-        "search layout, navigation, detail and 503 recovery passed",
+        "search layout, navigation, late response, detail, session and 503 recovery passed",
       );
     }
   } finally {

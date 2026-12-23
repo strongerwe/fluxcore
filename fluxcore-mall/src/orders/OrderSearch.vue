@@ -2,7 +2,6 @@
 const saved = new WeakMap<
   object,
   {
-    owner: unknown;
     q: string;
     status: string;
     from: string;
@@ -13,6 +12,11 @@ const saved = new WeakMap<
 </script>
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch, onMounted, nextTick } from "vue";
+import {
+  onBeforeRouteLeave,
+  onBeforeRouteUpdate,
+  type RouteLocationNormalized,
+} from "vue-router";
 import { useSession } from "../auth/session";
 import { RequestFailure } from "../api/client";
 import { states } from "./model";
@@ -44,7 +48,7 @@ function reset() {
   error.value = "";
   q.value = status.value = from.value = to.value = "";
   emit("active", false);
-  saved.delete(session);
+  if (session.profile) saved.delete(session.profile);
 }
 let savedFilters: [string, string, string] = ["", "", ""];
 function editFilters() {
@@ -120,21 +124,30 @@ watch(() => session.profile?.id, reset);
 onBeforeUnmount(() => {
   generation++;
 });
-function open(no: string) {
-  saved.set(session, {
-    owner: session.profile,
+// 浏览器前进不会触发结果按钮。每次从搜索列表进入详情时保存当前会话的筛选。
+function remember(destination: RouteLocationNormalized) {
+  if (
+    !session.profile ||
+    !results.value ||
+    !destination.path.startsWith("/orders/")
+  )
+    return;
+  saved.set(session.profile, {
     q: q.value,
     status: status.value,
     from: from.value,
     to: to.value,
-    page: results.value?.page ?? 1,
+    page: results.value.page,
   });
-  emit("open", no);
 }
+onBeforeRouteLeave(remember);
+onBeforeRouteUpdate(remember);
 onMounted(async () => {
-  const previous = saved.get(session);
-  saved.delete(session);
-  if (previous && previous.owner === session.profile) {
+  const owner = session.profile;
+  if (!owner) return;
+  const previous = saved.get(owner);
+  saved.delete(owner);
+  if (previous) {
     q.value = previous.q;
     status.value = previous.status;
     from.value = previous.from;
@@ -208,7 +221,7 @@ onMounted(async () => {
         class="hit"
         v-for="row in results.items"
         :key="row.orderNo"
-        @click="open(row.orderNo)"
+        @click="emit('open', row.orderNo)"
       >
         <span
           >{{ row.orderNo
