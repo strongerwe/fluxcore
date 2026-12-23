@@ -23,7 +23,7 @@ import static io.fluxcore.marketing.Campaigns.*;
 @Component
 @Profile("marketing-local")
 class ClaimGate {
-    record Window(String key,long epoch,String state,int left,Instant start,Instant end,Instant now) {
+    record Window(String key,String kind,long epoch,String state,int left,Instant start,Instant end,Instant now) {
         List<String> keys() {
             String base = "mk:{"+key+"}:"+epoch+":";
             return List.of(base+"quota",base+"owners",base+"pending");
@@ -84,7 +84,7 @@ class ClaimGate {
 
     Window window(String key, boolean lock) {
         return one(c.db.query("SELECT *,UTC_TIMESTAMP(6) sample FROM campaign WHERE id=?"+(lock ? " FOR UPDATE" : ""),
-                (rs,n) -> new Window(key,rs.getLong("epoch"),status(rs),rs.getInt("quota")-rs.getInt("issued")-rs.getInt("queued"),
+                (rs,n) -> new Window(key,rs.getString("kind"),rs.getLong("epoch"),status(rs),rs.getInt("quota")-rs.getInt("issued")-rs.getInt("queued"),
                         at(rs,"start_at"),at(rs,"end_at"),at(rs,"sample")),key));
     }
 

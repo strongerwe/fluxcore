@@ -42,3 +42,24 @@ it("库存扣减完成后仍持续核对核销", () => {
     }),
   ).toBe(true);
 });
+
+import { pollDelay } from "./model";
+it("本人秒杀反馈只允许活动下的精确 GET 路径", () => {
+  const path =
+    "marketing/campaigns/12345678-1234-1234-1234-123456789abc/claim-feedback";
+  expect(accessPath(path, "GET")).toBe(marketingEnabled);
+  expect(accessPath(path, "POST")).toBe(false);
+  expect(accessPath(path + "?customerId=1", "GET")).toBe(false);
+});
+it("仅排队或未核清时允许五次有限查询", () => {
+  for (const state of ["QUEUED", "UNCONFIRMED"] as const) {
+    [1, 2, 4, 8, 15].forEach((seconds, step) => {
+      const delay = pollDelay(step, state);
+      expect(delay).toBeGreaterThanOrEqual(seconds * 1000);
+      expect(delay).toBeLessThanOrEqual(seconds * 1000 + 250);
+    });
+    expect(pollDelay(5, state)).toBeUndefined();
+  }
+  for (const state of ["SOLD_OUT", "ENDED", "GRANTED", "FAILED"] as const)
+    expect(pollDelay(0, state)).toBeUndefined();
+});

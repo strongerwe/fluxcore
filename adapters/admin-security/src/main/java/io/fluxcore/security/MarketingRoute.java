@@ -23,6 +23,7 @@ public enum MarketingRoute {
     PUBLIC_LIST(true,"campaigns","GET"),
     PUBLIC_SINGLE(true,"campaigns/:id","GET"),
     CLAIM(true,"campaigns/:id/claim","GET","POST"),
+    FEEDBACK(true,"campaigns/:id/claim-feedback","GET"),
     HISTORY(true,"claims","GET"),
     WALLET(true,"benefits","GET"),
     BENEFIT(true,"benefits/:id","GET");

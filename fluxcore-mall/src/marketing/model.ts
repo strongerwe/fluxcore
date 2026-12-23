@@ -85,7 +85,7 @@ export const accessPath = (path: string, method: string) =>
     new RegExp(
       "^marketing/(campaigns(/" +
         uuid +
-        "(/claim)?)?|claims|benefits(/" +
+        "(/claim(-feedback)?)?)?|claims|benefits(/" +
         uuid +
         ")?)$",
     ).test(path)) ||
@@ -95,4 +95,17 @@ export function missing(b: Benefit, total: number) {
   return "thresholdCent" in b.rule
     ? Math.max(0, b.rule.thresholdCent - total)
     : 0;
+}
+
+export type FlashFeedback =
+  | { outcome: "RECORDED"; claim: Claim }
+  | { outcome: "SOLD_OUT" | "ENDED" | "UNCONFIRMED" };
+
+export function pollDelay(
+  step: number,
+  state: Claim["state"] | FlashFeedback["outcome"],
+) {
+  if (state !== "UNCONFIRMED" && state !== "QUEUED") return;
+  const seconds = [1, 2, 4, 8, 15][step];
+  if (seconds) return seconds * 1000 + Math.floor(Math.random() * 251);
 }

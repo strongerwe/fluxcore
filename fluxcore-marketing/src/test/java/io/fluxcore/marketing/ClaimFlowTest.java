@@ -80,7 +80,9 @@ class ClaimFlowTest {
                     assertEquals("100",redis.opsForValue().get(gate.window(key,false).keys().getFirst()));
                     var start = new CountDownLatch(1);
                     var times = new ConcurrentLinkedQueue<Long>();
-                    try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+                    try (var nodeA = new FlashReview(q,gate);
+                         var nodeB = new FlashReview(q,gate);
+                         var pool = Executors.newVirtualThreadPerTaskExecutor()) {
                         var requests = new ArrayList<Future<Integer>>();
                         for (long i=1;i<=1000;i++) {
                             long buyer = i;
@@ -88,7 +90,15 @@ class ClaimFlowTest {
                                 start.await();
                                 long begin = System.nanoTime();
                                 try {
-                                    return claims.submit(buyer,key,"test-"+key+"-"+buyer,uuid()).status();
+                                    var node = buyer%2==0 ? nodeA : nodeB;
+                                    try {
+                                        return claims.submitAsync(buyer,key,"test-"+key+"-"+buyer,uuid(),node).join().status();
+                                    } catch (CompletionException e) {
+                                        if (e.getCause() instanceof Problem problem) {
+                                            throw problem;
+                                        }
+                                        throw e;
+                                    }
                                 } catch (Problem e) {
                                     assertTrue(Set.of("CLAIM_UNKNOWN","SOLD_OUT").contains(e.getMessage()),e.getMessage());
                                     return e.status;
@@ -110,6 +120,15 @@ class ClaimFlowTest {
                             assertEquals(original,claims.submit(owner,key,"duplicate",uuid()).data());
                         }
                         assertNull(q.claim(5501,key));
+                        if (flash) {
+                            assertEquals(Map.of("outcome","RECORDED","claim",original),q.feedback(owner,key));
+                            assertEquals(Map.of("outcome","SOLD_OUT"),q.feedback(5501,key));
+                            var snapshot = q.snapshot(key,Set.of(owner,5501L));
+                            assertEquals(Set.of(owner),snapshot.records().keySet());
+                            assertEquals(0,snapshot.left());
+                        } else {
+                            assertEquals(404,assertThrows(Problem.class,() -> q.feedback(owner,key)).status);
+                        }
                     }
                     assertEquals(100,db.queryForObject("SELECT queued FROM campaign WHERE id=?",Integer.class,key));
                     c.save(1,"STOP",key,json.createObjectNode().put("version","2").put("requestId",uuid()),uuid(),() -> {});
@@ -122,6 +141,7 @@ class ClaimFlowTest {
                             Thread.sleep(250);
                         }
                     }
+                    assertEquals(100,db.queryForObject("SELECT issued FROM campaign WHERE id=?",Integer.class,key));
                     var events = db.queryForList("""
                         SELECT o.envelope FROM marketing_outbox o JOIN claim x ON o.aggregate_id=x.id
                         WHERE x.campaign_id=?

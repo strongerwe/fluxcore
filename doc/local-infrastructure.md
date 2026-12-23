@@ -367,6 +367,12 @@ mvn -pl fluxcore-marketing,fluxcore-order,fluxcore-user,fluxcore-gateway -am pac
 5. 在 IDEA 启动 FluxCore Marketing JAR（18087），启用 marketing-local，FLUXCORE_MARKETING_SETTINGS 指向上述 properties 绝对路径。User、Order、Gateway 保留原有配置并追加 marketing-local。迁移后重启 Order 刷新列信息。先启动业务服务再开网关。Admin、Mall 各自私有 .env.development.local 设置 VITE_MARKETING_LOCAL=true 并确认 Vite 已重载。
 6. User 的 FLUXCORE_MARKETING_READERS、FLUXCORE_MARKETING_WRITERS 为逗号分隔的员工 ID，默认空。使用 properties 时对应 fluxcore.marketing.readers、fluxcore.marketing.writers。写入要求同时在两份名单、具有 ADMIN 角色和商品读取权限。仅按明确授权修改。重启 User 后刷新权限。订单与支付查询仍各自授权。
 
+### 秒杀领取反馈
+
+- 按 Marketing、Gateway、Mall 顺序升级。Marketing 侧 `fluxcore.marketing.flash-review.enabled` 默认关闭。需要启用时在该服务启动参数加入 `--fluxcore.marketing.flash-review.enabled=true` 并重启。保留原营销与商城开关。关闭合并不影响本人反馈接口。
+- 从商城首页 → 限时秒杀 → 活动 → 抢购买资格进入。仅在明确售罄时结束，未核清时不重复提交。登录买家可经 `GET /api/mall/marketing/campaigns/{campaignId}/claim-feedback` 核对本人结果。后台发放进度只统计持久记录。
+- 有复核流量时查看 Marketing 每分钟的“秒杀复核”日志。waiting 和 peak 是当前及区间峰值，probes 和 batches 是共享探测及分批查询次数，rejected 是拒绝次数，unknown 是未核清次数。首响待确认率需另用全部首次请求作分母。异常时先关闭合并并重启 Marketing，保留消息消费和查询；若撤回接口，依次回退 Mall、Gateway、Marketing，不清库、不清 Redis、不重发领取。
+
 ### 核验与回退
 
 - 查健康和公开活动。空活动时 items 为空，未授权后台账号不显示中心。具备权限后，从工作台或顶部营销中心进入「秒杀活动」「优惠券」。商城首页 Banner 下方可进入两类活动，昵称菜单进入「我的权益」。

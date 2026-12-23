@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import java.time.*;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import static io.fluxcore.marketing.Campaigns.*;
 
 /**
@@ -36,17 +37,26 @@ class Claims {
     }
 
     Result submit(long owner,String key,String ip,String trace) {
+        return submitAsync(owner,key,ip,trace,null).join();
+    }
+
+    CompletableFuture<Result> submitAsync(long owner,String key,String ip,String trace,
+                                          FlashReview review) {
+        long start = System.nanoTime();
         var old = queries.claim(owner,key);
         if (old != null) {
-            return new Result(200,old);
+            return CompletableFuture.completedFuture(new Result(200,old));
         }
         var w = gate.window(key,false);
         String token = uuid();
         long admitted = gate.take(w,owner,ip,token);
+        if (review != null && admitted == 0 && "FLASH".equals(w.kind())) {
+            return review.register(w,owner,start);
+        }
         if (admitted != 1) {
             old = queries.claim(owner,key);
             if (old != null) {
-                return new Result(200,old);
+                return CompletableFuture.completedFuture(new Result(200,old));
             }
             if (admitted == 0 && gate.window(key,false).left() == 0) {
                 throw new Problem(409,"SOLD_OUT");
@@ -84,7 +94,7 @@ class Claims {
                 return new Result(202,queries.claim(owner,key));
             });
             gate.finish(w,owner,token,result.status() == 200);
-            return result;
+            return CompletableFuture.completedFuture(result);
         } catch (Problem e) {
             gate.finish(w,owner,token,true);
             throw e;

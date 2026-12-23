@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.*;
 import org.springframework.stereotype.Service;
 import java.util.*;
+import io.fluxcore.mall.PrivateEndpoint.Problem;
 import java.sql.*;
 import java.time.*;
 import java.nio.charset.StandardCharsets;
@@ -61,6 +62,53 @@ class MarketingQueries {
         return m;
     }
 
+    record Snapshot(long epoch, String state, int left, Map<Long,Object> records) {
+        String outcome() {
+            return switch (state) {
+                case "ENDED", "STOPPED" -> "ENDED";
+                case "LIVE" -> left == 0 ? "SOLD_OUT" : "UNCONFIRMED";
+                case "SCHEDULED" -> "UNCONFIRMED";
+                default -> throw new Problem(503,"MARKETING_UNAVAILABLE");
+            };
+        }
+    }
+
+    // 同一条语句读取活动余量和本人记录，避免两次查询间发生提交。
+    Snapshot snapshot(String key, Set<Long> owners) {
+        if (owners.isEmpty() || owners.size() > 200) {
+            throw new IllegalArgumentException("Invalid batch size");
+        }
+        var args = new ArrayList<Object>(owners);
+        args.add(key);
+        var sql = """
+                SELECT c.epoch,c.stage,c.gate,c.start_at,c.end_at,UTC_TIMESTAMP(6) sample,
+                       c.quota-c.queued-c.issued remaining,c.kind,c.title,x.id,x.customer_id,
+                       x.campaign_id,x.state,x.reason,x.accepted_at,b.id benefit_id
+                FROM campaign c LEFT JOIN claim x ON x.campaign_id=c.id AND x.customer_id IN (%s)
+                LEFT JOIN benefit b ON b.claim_id=x.id
+                WHERE c.id=? AND c.kind='FLASH' AND c.stage<>'DRAFT'
+                """.formatted(String.join(",",Collections.nCopies(owners.size(),"?")));
+        return db.query(sql,rs -> {
+            if (!rs.next()) {
+                throw new Problem(404,"NOT_FOUND");
+            }
+            var records = new HashMap<Long,Object>();
+            var snapshot = new Snapshot(rs.getLong("epoch"),status(rs),rs.getInt("remaining"),records);
+            do {
+                if (rs.getString("id") != null) {
+                    records.put(rs.getLong("customer_id"),personal(rs,true));
+                }
+            } while (rs.next());
+            return snapshot;
+        },args.toArray());
+    }
+
+    Object feedback(long owner,String key) {
+        var view = snapshot(key,Set.of(owner));
+        var record = view.records().get(owner);
+        return record == null ? Map.of("outcome",view.outcome()) : Map.of("outcome","RECORDED","claim",record);
+    }
+
     Object claim(long owner, String key) {
         return db.query(CLAIMS+" AND x.campaign_id=?",(rs,n) -> personal(rs,true),owner,key).stream().findFirst().orElse(null);
     }
@@ -110,7 +158,7 @@ class MarketingQueries {
                 sql += " AND (x."+time+op+"? OR (x."+time+"=? AND x.id"+op+"?))";
                 Collections.addAll(args,when,when,id(parts[1]));
             } catch (DateTimeException | IllegalArgumentException e) {
-                throw new io.fluxcore.mall.PrivateEndpoint.Problem(400,"INVALID_ARGUMENT");
+                throw new Problem(400,"INVALID_ARGUMENT");
             }
         }
         String sort = ascending ? " ASC" : " DESC";

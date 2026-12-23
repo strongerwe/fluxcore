@@ -1,0 +1,481 @@
+---
+openapi: 3.0.3
+info:
+  title: Mall 秒杀反馈增量契约
+  version: 1.1.0-draft
+  description: mall.access，仅本人。保留原领取路径，新增 GET 只读反馈。禁止查询参数和请求体，禁止缓存。
+servers:
+- url: http://127.0.0.1:18080
+security:
+- MallBearer: []
+paths:
+  "/api/mall/marketing/campaigns/{campaignId}/claim":
+    post:
+      operationId: mallClaim
+      summary: 登录后抢资格或领券，无请求体；首次 202，已有记录 200
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 成功或返回既有结果
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Claim"
+        '202':
+          description: 已受理，尚未发放
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Claim"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+      description: 409 SOLD_OUT 必须经权威余量与本人记录复核。503 CLAIM_UNKNOWN 仅核对，禁止自动重发。其他冲突按业务码显示。
+    get:
+      operationId: mallMyClaim
+      summary: 本人按活动恢复，404 表示暂无持久记录
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 成功或返回既有结果
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Claim"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '409':
+          "$ref": "#/components/responses/Error409"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+  "/api/mall/marketing/campaigns/{campaignId}/claim-feedback":
+    get:
+      operationId: mallFlashClaimFeedback
+      summary: 本人秒杀反馈。无记录时返回当前活动判定，404 表示不存在、不可见或非秒杀
+      parameters:
+      - name: X-Trace-Id
+        in: header
+        schema:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+      - name: campaignId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 成功或返回既有结果
+          headers:
+            X-Trace-Id:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+            Date:
+              description: 服务器 UTC 时间，HTTP-date
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                - data
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - OK
+                  message:
+                    type: string
+                  traceId:
+                    type: string
+                  data:
+                    "$ref": "#/components/schemas/Feedback"
+        '400':
+          "$ref": "#/components/responses/Error400"
+        '401':
+          "$ref": "#/components/responses/Error401"
+        '403':
+          "$ref": "#/components/responses/Error403"
+        '404':
+          "$ref": "#/components/responses/Error404"
+        '429':
+          "$ref": "#/components/responses/Error429"
+        '503':
+          "$ref": "#/components/responses/Error503"
+components:
+  securitySchemes:
+    MallBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Failure:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      - traceId
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        data:
+          type: object
+          nullable: true
+          enum:
+          - null
+        traceId:
+          type: string
+    Claim:
+      type: object
+      additionalProperties: false
+      required:
+      - claimId
+      - campaignId
+      - kind
+      - title
+      - state
+      - acceptedAt
+      - benefitId
+      - reason
+      properties:
+        claimId:
+          type: string
+          format: uuid
+        campaignId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - FLASH
+          - COUPON
+        title:
+          type: string
+          minLength: 1
+          maxLength: 60
+        state:
+          type: string
+          enum:
+          - QUEUED
+          - GRANTED
+          - FAILED
+        acceptedAt:
+          type: string
+          format: date-time
+        benefitId:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+    Feedback:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - outcome
+        - claim
+        properties:
+          outcome:
+            type: string
+            enum:
+            - RECORDED
+          claim:
+            "$ref": "#/components/schemas/Claim"
+      - type: object
+        additionalProperties: false
+        required:
+        - outcome
+        properties:
+          outcome:
+            type: string
+            enum:
+            - SOLD_OUT
+            - ENDED
+            - UNCONFIRMED
+            description: 均无本人记录。依次表示当前已抢完、活动结束、暂未查到。最后一项不代表已受理。
+  responses:
+    Error400:
+      description: INVALID_ARGUMENT 字段、类型或参数非法
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error401:
+      description: UNAUTHORIZED 身份失效或错端
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error403:
+      description: FORBIDDEN 缺少权限
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error404:
+      description: NOT_FOUND 不存在或不属于本人
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error409:
+      description: SOLD_OUT、NOT_STARTED 或 ENDED，按业务码区分
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error429:
+      description: RATE_LIMITED 稍后重查
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"
+    Error503:
+      description: UNAVAILABLE 依赖不可用，写入先核对结果；含 CLAIM_UNKNOWN、MARKETING_UNAVAILABLE，先查询再决定是否主动重试
+      headers:
+        X-Trace-Id:
+          schema:
+            type: string
+        Cache-Control:
+          schema:
+            type: string
+            enum:
+            - no-store
+        Date:
+          description: 服务器 UTC 时间，HTTP-date
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/Failure"

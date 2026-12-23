@@ -6,6 +6,7 @@ import io.fluxcore.mall.PrivateEndpoint;
 import io.fluxcore.security.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import org.springframework.web.context.request.async.DeferredResult;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
@@ -33,19 +34,29 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
     private final Claims claims;
     private final MarketingQueries queries;
     private final boolean writes;
+    private final FlashReview review;
     private final Map<Long,Integer> reads = new ConcurrentHashMap<>();
 
-    MarketingController(ObjectMapper json, Campaigns campaigns, Claims claims, MarketingQueries queries, Environment env) {
+    MarketingController(ObjectMapper json, Campaigns campaigns, Claims claims, MarketingQueries queries, ClaimGate gate, Environment env) {
         super(json);
         this.campaigns = campaigns;
         this.claims = claims;
         this.queries = queries;
+        review = env.getProperty("fluxcore.marketing.flash-review.enabled",Boolean.class,false)
+                ? new FlashReview(queries,gate) : null;
         writes = env.getProperty("fluxcore.marketing.writes",Boolean.class,true);
     }
 
     @org.springframework.scheduling.annotation.Scheduled(fixedRate=1000)
     void resetLimits() {
         reads.clear();
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=60000)
+    void reportReview() {
+        if (review != null) {
+            review.report();
+        }
     }
 
     private long authorize(HttpServletRequest req, MarketingRoute route, String trace) {
@@ -63,16 +74,16 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
     }
 
     @RequestMapping("/api/admin/marketing/**")
-    ResponseEntity<?> admin(HttpServletRequest req) {
+    Object admin(HttpServletRequest req) {
         return handleMarketing(req,false);
     }
 
     @RequestMapping("/api/mall/marketing/**")
-    ResponseEntity<?> mall(HttpServletRequest req) {
+    Object mall(HttpServletRequest req) {
         return handleMarketing(req,true);
     }
 
-    private ResponseEntity<?> handleMarketing(HttpServletRequest req, boolean mall) {
+    private Object handleMarketing(HttpServletRequest req, boolean mall) {
         String path = req.getRequestURI(), trace = (String)req.getAttribute(TraceId.KEY);
         var route = MarketingRoute.match(path);
         try {
@@ -105,6 +116,7 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
                             case PROGRESS -> campaigns.progress(key);
                             case RECEIPT -> campaigns.receipt(owner,key,null);
                             case CLAIM -> queries.claim(owner,key);
+                            case FEEDBACK -> queries.feedback(owner,key);
                             case BENEFIT -> queries.benefit(owner,key);
                             default -> throw new Problem(404,"NOT_FOUND");
                         };
@@ -119,6 +131,9 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
             } else if (mall) {
                 check(route == MarketingRoute.CLAIM && req.getQueryString() == null && req.getContentLengthLong() <= 0
                         && req.getHeader("Transfer-Encoding") == null);
+                if (review != null) {
+                    return submitReviewed(owner,key,req.getRemoteAddr(),trace);
+                }
                 result = claims.submit(owner,key,req.getRemoteAddr(),trace);
             } else {
                 var action = switch (route) {
@@ -149,6 +164,24 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
         }
     }
 
+    private DeferredResult<ResponseEntity<?>> submitReviewed(long owner,String key,String ip,String trace) {
+        var future = claims.submitAsync(owner,key,ip,trace,review);
+        var deferred = new DeferredResult<ResponseEntity<?>>(1000L);
+        deferred.onCompletion(() -> future.cancel(false));
+        deferred.onTimeout(() -> future.cancel(false));
+        deferred.onError(error -> future.cancel(false));
+        future.whenComplete((value,error) -> {
+            if (error == null) {
+                deferred.setResult(reply(value.status()).body(ApiResponse.success(value.data(),trace)));
+            } else {
+                var problem = error instanceof Problem p ? p : new Problem(503,"CLAIM_UNKNOWN");
+                deferred.setResult(reply(problem.status).body(
+                        new ApiResponse<>(problem.getMessage(),"营销请求未完成",null,trace)));
+            }
+        });
+        return deferred;
+    }
+
     private ResponseEntity.BodyBuilder reply(int status) {
         var result = ResponseEntity.status(status).header("Cache-Control","no-store");
         return status == 429 ? result.header("Retry-After","1") : result;
@@ -156,6 +189,9 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
 
     @Override
     public void close() {
+        if (review != null) {
+            review.close();
+        }
         staff.close();
         buyers.close();
     }

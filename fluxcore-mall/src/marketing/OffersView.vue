@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref } from "vue";
+import { computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSession } from "../auth/session";
 import { createClient, RequestFailure } from "../api/client";
 import { hint } from "../member/state";
 import { publicProducts } from "../catalog/products";
+import { ordersEnabled } from "../member/routes";
 import { selection } from "../orders/model";
 import {
+  type FlashFeedback,
+  pollDelay,
   displayTime,
   offer,
   yuan,
@@ -27,7 +30,11 @@ const wallet = route.path === "/account/benefits",
   result = route.path.endsWith("/result"),
   id = String(route.params.campaignId || "");
 const kind = ref<Kind | "CLAIMS">(
-  props.sku || route.path === "/flash" ? "FLASH" : "COUPON",
+  wallet && globalThis.history.state?.benefitTab === "CLAIMS"
+    ? "CLAIMS"
+    : props.sku || route.path === "/flash"
+      ? "FLASH"
+      : "COUPON",
 );
 const campaigns = ref<Campaign[]>([]),
   benefits = ref<Benefit[]>([]),
@@ -46,7 +53,7 @@ const request = createClient();
 let active = true,
   clock = 0,
   poll = 0,
-  step = 0;
+  step = ref(0);
 const path = "marketing/campaigns/" + id;
 async function read<T>(url: string, params?: object) {
   if (session.profile) return session.member<T>(url, "GET", params);
@@ -66,7 +73,10 @@ function report(e: unknown) {
     MARKETING_UNAVAILABLE: "活动暂时不可用",
   };
   if (e instanceof RequestFailure && e.kind === "limited")
-    retry.value = Date.now() + 1000 * (e.retryAfter || 1);
+    retry.value = Math.max(
+      retry.value,
+      Date.now() + 1000 * (e.retryAfter || 1),
+    );
   error.value =
     e instanceof RequestFailure && e.code && text[e.code]
       ? text[e.code] + (e.traceId ? " · " + e.traceId : "")
@@ -115,43 +125,135 @@ async function page(more = false) {
     loading.value = false;
   }
 }
+function rememberCard(x: Campaign) {
+  if (route.path === "/flash")
+    globalThis.history.replaceState(
+      { ...globalThis.history.state, returnCard: "/campaigns/" + x.campaignId },
+      "",
+    );
+}
 function switchTab(k: Kind | "CLAIMS") {
   kind.value = k;
   void page();
 }
-async function inspect() {
-  if (!session.profile) return;
-  try {
-    record.value = await session.member<Claim>(path + "/claim");
-    if (record.value.benefitId)
-      awarded.value = await session.member<Benefit>(
-        "marketing/benefits/" + record.value.benefitId,
-      );
-  } catch (e) {
-    if (!(e instanceof RequestFailure && e.kind === "missing") || record.value)
-      throw e;
+const outcome = ref<FlashFeedback["outcome"]>("UNCONFIRMED");
+const nextCheck = ref(0);
+const title = ref<{ focus(): void }>();
+const terminal = computed(
+  () => outcome.value === "SOLD_OUT" || outcome.value === "ENDED",
+);
+const resultTitle = computed(() => {
+  if (record.value?.kind === "FLASH" && record.value.state === "QUEUED")
+    return "已受理，正在发放";
+  if (record.value?.kind === "FLASH" && record.value.state === "GRANTED")
+    return "已发放购买资格";
+  if (record.value) return claimText[record.value.state];
+  if (outcome.value === "SOLD_OUT") return "本场已抢完";
+  if (outcome.value === "ENDED") return "活动已结束";
+  return step.value >= 5 && !loading.value
+    ? "仍未查到记录"
+    : "正在核对领取结果";
+});
+let flash = result && historyStateFlash(),
+  paused = false;
+function historyStateFlash() {
+  return globalThis.history.state?.flashCampaign === id;
+}
+function scheduleCheck() {
+  if (!result || !active || error.value) return;
+  const delay = pollDelay(step.value, record.value?.state ?? outcome.value);
+  if (!delay) return;
+  if (globalThis.document.hidden) {
+    paused = true;
+    return;
   }
-  if (
-    result &&
-    active &&
-    !globalThis.document.hidden &&
-    (!record.value || record.value.state === "QUEUED") &&
-    step < 5
-  ) {
-    const delay = [1, 2, 4, 8, 15][step++];
-    poll = globalThis.window.setTimeout(() => {
-      if (active && !globalThis.document.hidden) void load();
-    }, delay * 1000);
+  nextCheck.value = Date.now() + delay;
+  poll = globalThis.window.setTimeout(() => {
+    if (!active || globalThis.document.hidden) return;
+    step.value++;
+    void load();
+  }, delay);
+}
+function visibility() {
+  if (globalThis.document.hidden && nextCheck.value) {
+    globalThis.window.clearTimeout(poll);
+    paused = true;
+    nextCheck.value = 0;
+  } else if (!globalThis.document.hidden && paused) {
+    paused = false;
+    scheduleCheck();
   }
 }
-async function load() {
+async function existing() {
+  try {
+    return await session.member<Claim>(path + "/claim");
+  } catch (e) {
+    if (!(e instanceof RequestFailure && e.kind === "missing")) throw e;
+  }
+}
+async function inspect() {
+  if (!session.profile) return;
+  if (!flash || !result) {
+    const row = await existing();
+    if (!active) return;
+    record.value = row;
+    if (result && !row) flash = (await read<Campaign>(path)).kind === "FLASH";
+    else if (row) flash = row.kind === "FLASH";
+    if (row) outcome.value = "RECORDED";
+  }
+  if (!active) return;
+  if (result && flash && (!record.value || record.value.state === "QUEUED")) {
+    try {
+      const data = await session.member<FlashFeedback>(
+        path + "/claim-feedback",
+      );
+      if (!active) return;
+      if (data.outcome === "RECORDED") record.value = data.claim;
+      if (!record.value || data.outcome === "RECORDED")
+        outcome.value = data.outcome;
+    } catch (e) {
+      if (!(e instanceof RequestFailure && e.kind === "missing")) throw e;
+      record.value = (await existing()) ?? record.value;
+    }
+  }
+  if (active && record.value?.state === "GRANTED" && record.value.benefitId) {
+    awarded.value = undefined;
+    awarded.value = await session.member<Benefit>(
+      "marketing/benefits/" + record.value.benefitId,
+    );
+  }
+}
+function manual() {
+  if (loading.value || retry.value > Date.now() || !active) return;
+  retry.value = Date.now() + 2000;
+  void load(false);
+}
+async function load(automatic = true) {
+  nextCheck.value = 0;
+  paused = false;
   if (loading.value || sending.value) return;
-  if (!id) return page();
+  if (!id) {
+    await page();
+    if (
+      active &&
+      route.path === "/flash" &&
+      globalThis.history.state?.returnCard
+    ) {
+      const card = Array.from(
+        globalThis.document.querySelectorAll(".offer-grid a"),
+      ).find(
+        (a) => a.getAttribute("href") === globalThis.history.state.returnCard,
+      );
+      if (card instanceof globalThis.HTMLElement) card.focus();
+    }
+    return;
+  }
   loading.value = true;
   error.value = "";
   globalThis.clearTimeout(poll);
   try {
     if (!result) {
+      if (terminal.value) outcome.value = "UNCONFIRMED";
       const x = await read<Campaign>(path);
       detail.value = x;
       const rule = x.rule;
@@ -171,7 +273,9 @@ async function load() {
         }
       }
     }
+    if (!active) return;
     await inspect();
+    if (automatic) scheduleCheck();
   } catch (e) {
     report(e);
   } finally {
@@ -192,7 +296,15 @@ async function claim() {
   try {
     record.value = await session.member<Claim>(path + "/claim", "POST");
   } catch (e) {
-    if (e instanceof RequestFailure && e.kind === "login") return;
+    if (!active || (e instanceof RequestFailure && e.kind === "login")) return;
+    if (
+      detail.value?.kind === "FLASH" &&
+      e instanceof RequestFailure &&
+      e.code === "SOLD_OUT"
+    ) {
+      outcome.value = "SOLD_OUT";
+      return;
+    }
     if (
       e instanceof RequestFailure &&
       ["limited", "conflict", "invalid", "forbidden", "missing"].includes(
@@ -205,7 +317,11 @@ async function claim() {
   } finally {
     sending.value = false;
   }
-  if (active) await router.push("/campaigns/" + id + "/result");
+  if (active)
+    await router.push({
+      path: "/campaigns/" + id + "/result",
+      state: { flashCampaign: detail.value?.kind === "FLASH" ? id : "" },
+    });
 }
 function use(b: Benefit) {
   if (b.state !== "AVAILABLE") return;
@@ -235,6 +351,10 @@ function countdown(c: Campaign) {
     .join(":");
 }
 onMounted(() => {
+  if (result) {
+    title.value?.focus();
+    globalThis.document.addEventListener("visibilitychange", visibility);
+  }
   void load();
   clock = globalThis.window.setInterval(() => {
     const x = detail.value;
@@ -254,6 +374,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   active = false;
+  globalThis.document.removeEventListener("visibilitychange", visibility);
   globalThis.clearTimeout(poll);
   globalThis.clearInterval(clock);
 });
@@ -261,7 +382,7 @@ onBeforeUnmount(() => {
 <template>
   <section :class="['offers', sku ? 'compact' : 'wrap']">
     <div class="offer-head" v-if="!sku">
-      <h1>
+      <h1 ref="title" tabindex="-1">
         {{
           wallet
             ? "我的权益"
@@ -294,13 +415,15 @@ onBeforeUnmount(() => {
     <p v-if="loading" role="status">查询中…</p>
     <p v-if="error" role="alert">
       {{ error }}
-      <button :disabled="loading || retry > now" @click="load">重新查询</button>
+      <button v-if="!result" :disabled="loading || retry > now" @click="load()">
+        重新查询
+      </button>
     </p>
     <article v-if="detail">
       <div class="offer-head">
         <strong>{{ offer(detail.rule) }}</strong><b
           >{{ statusText[detail.status] }}
-          {{ !detail.available ? " · 已领完" : "" }}</b
+          {{ !detail.available ? " · 暂不可领取" : "" }}</b
         >
       </div>
       <p v-if="detail.status === 'LIVE' || detail.status === 'SCHEDULED'">
@@ -321,7 +444,11 @@ onBeforeUnmount(() => {
         全场满减 · 使用截止 {{ displayTime(detail.rule.useUntil) }} ·
         每人限一张，不叠加。
       </p>
-      <RouterLink v-if="record" :to="'/campaigns/' + id + '/result'"
+      <div v-if="terminal" role="status" class="flash-state">
+        <strong>{{ resultTitle }}</strong>
+        <RouterLink to="/flash">看看其他秒杀 →</RouterLink>
+      </div>
+      <RouterLink v-else-if="record" :to="'/campaigns/' + id + '/result'"
         >{{ claimText[record.state] }} · 查看结果 →</RouterLink
       >
       <button
@@ -340,7 +467,7 @@ onBeforeUnmount(() => {
       >
         {{
           sending
-            ? "提交中…"
+            ? "正在提交…"
             : !session.profile
               ? "登录后领取"
               : detail.kind === "FLASH"
@@ -348,15 +475,22 @@ onBeforeUnmount(() => {
                 : "立即领取"
         }}
       </button>
-      <button :disabled="loading || sending" @click="load">刷新</button>
+      <button :disabled="loading || sending" @click="load()">刷新</button>
     </article>
     <article v-else-if="result" aria-live="polite">
-      <h2>{{ record ? claimText[record.state] : "领取结果待核对" }}</h2>
+      <h2>{{ error && !record ? "暂时无法核对" : resultTitle }}</h2>
+      <RouterLink v-if="terminal" to="/flash">看看其他秒杀 →</RouterLink>
       <p>
         {{ record?.title }}
         {{ record?.reason === "COUPON_EXPIRED" ? "券已过期，未发放" : "" }}
       </p>
-      <p v-if="!record && !loading">尚未查到记录，请稍后核对，避免重复提交。</p>
+      <p v-if="!terminal && !record && !loading && !error && step < 5">
+        暂未查到领取记录，请勿重复提交。
+      </p>
+      <p v-if="nextCheck">稍后将自动核对领取结果</p>
+      <p v-else-if="record?.state === 'QUEUED' && !loading && !error">
+        可稍后在领取记录中查看发放进度。
+      </p>
       <template v-if="awarded"
         ><strong
           >{{ offer(awarded.rule) }} · {{ walletText[awarded.state] }}</strong
@@ -364,7 +498,12 @@ onBeforeUnmount(() => {
         <p>有效期至 {{ displayTime(awarded.expiresAt) }}（北京时间）</p>
         <button
           class="hot"
-          v-if="awarded.state === 'AVAILABLE'"
+          v-if="
+            awarded.state === 'AVAILABLE' &&
+            (awarded.kind !== 'FLASH' ||
+              (ordersEnabled &&
+                Date.parse(awarded.expiresAt) > now + session.clockOffset))
+          "
           @click="use(awarded)"
         >
           {{ awarded.kind === "FLASH" ? "去确认订单" : "去选购" }}
@@ -373,12 +512,22 @@ onBeforeUnmount(() => {
           >查看关联订单 →</RouterLink
         ></template
       >
-      <button :disabled="loading || retry > now" @click="load">刷新结果</button>
+      <div class="flash-state" v-if="!terminal">
+        <button :disabled="loading || retry > now" @click="manual">
+          手动核对
+        </button>
+        <RouterLink :to="'/campaigns/' + id">返回详情</RouterLink>
+        <RouterLink
+          :to="{ path: '/account/benefits', state: { benefitTab: 'CLAIMS' } }"
+          >查看领取记录</RouterLink
+        >
+      </div>
     </article>
     <div v-else class="offer-grid">
       <RouterLink
         v-for="x in campaigns"
         :key="x.campaignId"
+        @click="rememberCard(x)"
         :to="'/campaigns/' + x.campaignId"
       >
         <b>{{ x.title }}</b><strong>{{ offer(x.rule) }}</strong>
@@ -544,6 +693,22 @@ onBeforeUnmount(() => {
   }
   .offers .tabs button {
     padding: 10px 12px;
+  }
+}
+</style>
+
+<style scoped lang="scss">
+.flash-state {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-block: 1rem;
+  a,
+  button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }
 </style>
