@@ -367,6 +367,13 @@ mvn -pl fluxcore-marketing,fluxcore-order,fluxcore-user,fluxcore-gateway -am pac
 5. 在 IDEA 启动 FluxCore Marketing JAR（18087），启用 marketing-local，FLUXCORE_MARKETING_SETTINGS 指向上述 properties 绝对路径。User、Order、Gateway 保留原有配置并追加 marketing-local。迁移后重启 Order 刷新列信息。先启动业务服务再开网关。Admin、Mall 各自私有 .env.development.local 设置 VITE_MARKETING_LOCAL=true 并确认 Vite 已重载。
 6. User 的 FLUXCORE_MARKETING_READERS、FLUXCORE_MARKETING_WRITERS 为逗号分隔的员工 ID，默认空。使用 properties 时对应 fluxcore.marketing.readers、fluxcore.marketing.writers。写入要求同时在两份名单、具有 ADMIN 角色和商品读取权限。仅按明确授权修改。重启 User 后刷新权限。订单与支付查询仍各自授权。
 
+### 秒杀临近结束时恢复名额
+
+- Marketing 启动参数 `--fluxcore.marketing.flash-early-recovery.enabled=true` 单独启用，默认关闭。与下方反馈复核开关独立。多实例应使用一致配置，同机运行前另查 BUG-012 的客户端标识风险。
+- 只在进行中秒杀最后 30 秒、数据库仍有名额、Redis 余量为零且所有真实预扣满 5 秒时尝试提前检查。锁忙跳过，安全切代并按持久记录重建成功才开放。不要按 503 或查询无记录手动退还。剩余不足 5 秒的场次可能无法重新开放。
+- 按分钟查看“秒杀提前核对”。对比 candidates 候选、lockBusy 锁忙、skipped 条件失效或未开放、switched 已切代、published 已开放、scanFailures 单场扫描异常。maxIntervalMs 为最大扫描间隔，maxRecoveryMs 为最大提前尝试耗时。按活动和代次追踪“提前核对”及失败日志，结合排队、已发、余量和领取记录核验。
+- 回退时关闭所有 Marketing 实例的提前开关并重启。保留查询和消息消费，观察 REBUILDING 的活动是否由普通扫描超时接管。禁止降低 epoch、清键或重发领取。关闭后短场次仍有名额闲置风险。
+
 ### 秒杀领取反馈
 
 - 按 Marketing、Gateway、Mall 顺序升级。Marketing 侧 `fluxcore.marketing.flash-review.enabled` 默认关闭。需要启用时在该服务启动参数加入 `--fluxcore.marketing.flash-review.enabled=true` 并重启。保留原营销与商城开关。关闭合并不影响本人反馈接口。
