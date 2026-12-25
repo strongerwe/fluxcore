@@ -83,11 +83,11 @@ public final class ReliableChannel implements AutoCloseable {
         var hook = new AclClientRPCHook(new SessionCredentials(key, secret));
         producer = new DefaultMQProducer(group + "_producer", hook);
         producer.setNamesrvAddr("127.0.0.1:" + port);
-        producer.setInstanceName(group + "_sender");
+        MqClientIdentity.assign(producer, group + "_sender");
         producer.setRetryTimesWhenSendFailed(0);
         consumer = new DefaultMQPushConsumer(group, hook, new org.apache.rocketmq.client.consumer.rebalance.AllocateMessageQueueAveragely());
         consumer.setNamesrvAddr("127.0.0.1:" + port);
-        consumer.setInstanceName(group + "_receiver");
+        MqClientIdentity.assign(consumer, group + "_receiver");
         consumer.setConsumeFromWhere(org.apache.rocketmq.common.consumer.ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
         consumer.setMaxReconsumeTimes(5);
         consumer.setConsumeMessageBatchMaxSize(1);

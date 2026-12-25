@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from "vue";
+import { checkTimer } from "./firstCheck";
+import { watch, computed, onMounted, onBeforeUnmount, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useSession } from "../auth/session";
 import { createClient, RequestFailure } from "../api/client";
@@ -52,7 +53,6 @@ const loading = ref(false),
 const request = createClient();
 let active = true,
   clock = 0,
-  poll = 0,
   step = ref(0);
 const path = "marketing/campaigns/" + id;
 async function read<T>(url: string, params?: object) {
@@ -154,35 +154,35 @@ const resultTitle = computed(() => {
     ? "仍未查到记录"
     : "正在核对领取结果";
 });
-let flash = result && historyStateFlash(),
-  paused = false;
-function historyStateFlash() {
-  return globalThis.history.state?.flashCampaign === id;
-}
+let flash = result && globalThis.history.state?.flashCampaign === id;
+const timer = checkTimer(
+  (additional) => {
+    if (!active) return;
+    if (additional) step.value++;
+    void load();
+  },
+  () => globalThis.document.hidden,
+);
+const visibility = timer.visibility;
+watch(
+  () => session.profile?.id,
+  (owner, previous) => {
+    if (!previous || owner === previous || (!result && !id)) return;
+    timer.cancel();
+    active = false;
+    record.value = undefined;
+    awarded.value = undefined;
+    nextCheck.value = 0;
+    error.value = "登录状态已变化，请重新进入活动";
+  },
+  { flush: "sync" },
+);
 function scheduleCheck() {
   if (!result || !active || error.value) return;
   const delay = pollDelay(step.value, record.value?.state ?? outcome.value);
   if (!delay) return;
-  if (globalThis.document.hidden) {
-    paused = true;
-    return;
-  }
   nextCheck.value = Date.now() + delay;
-  poll = globalThis.window.setTimeout(() => {
-    if (!active || globalThis.document.hidden) return;
-    step.value++;
-    void load();
-  }, delay);
-}
-function visibility() {
-  if (globalThis.document.hidden && nextCheck.value) {
-    globalThis.window.clearTimeout(poll);
-    paused = true;
-    nextCheck.value = 0;
-  } else if (!globalThis.document.hidden && paused) {
-    paused = false;
-    scheduleCheck();
-  }
+  timer.schedule(globalThis.performance.now() + delay, true);
 }
 async function existing() {
   try {
@@ -213,14 +213,16 @@ async function inspect() {
         outcome.value = data.outcome;
     } catch (e) {
       if (!(e instanceof RequestFailure && e.kind === "missing")) throw e;
-      record.value = (await existing()) ?? record.value;
+      const row = await existing();
+      if (active && row) record.value = row;
     }
   }
   if (active && record.value?.state === "GRANTED" && record.value.benefitId) {
     awarded.value = undefined;
-    awarded.value = await session.member<Benefit>(
+    const benefit = await session.member<Benefit>(
       "marketing/benefits/" + record.value.benefitId,
     );
+    if (active) awarded.value = benefit;
   }
 }
 function manual() {
@@ -230,7 +232,7 @@ function manual() {
 }
 async function load(automatic = true) {
   nextCheck.value = 0;
-  paused = false;
+
   if (loading.value || sending.value) return;
   if (!id) {
     await page();
@@ -250,7 +252,7 @@ async function load(automatic = true) {
   }
   loading.value = true;
   error.value = "";
-  globalThis.clearTimeout(poll);
+  timer.cancel();
   try {
     if (!result) {
       if (terminal.value) outcome.value = "UNCONFIRMED";
@@ -291,10 +293,23 @@ async function claim() {
     Date.now() < retry.value
   )
     return;
+  let key: string | undefined;
   sending.value = true;
   error.value = "";
   try {
-    record.value = await session.member<Claim>(path + "/claim", "POST");
+    const response = await session.memberResponse<Claim>(
+      path + "/claim",
+      "POST",
+    );
+    if (!active) return;
+    record.value = response.data;
+    key = session.flashCheck.prepare(
+      import.meta.env.VITE_FLASH_DELAY_FIRST_CHECK === "true" &&
+        detail.value?.kind === "FLASH",
+      id,
+      response.status,
+      response.data,
+    );
   } catch (e) {
     if (!active || (e instanceof RequestFailure && e.kind === "login")) return;
     if (
@@ -317,11 +332,21 @@ async function claim() {
   } finally {
     sending.value = false;
   }
-  if (active)
-    await router.push({
-      path: "/campaigns/" + id + "/result",
-      state: { flashCampaign: detail.value?.kind === "FLASH" ? id : "" },
-    });
+  if (active) {
+    try {
+      const failure = await router.push({
+        path: "/campaigns/" + id + "/result",
+        state: {
+          flashCheckKey: key,
+          flashCampaign: detail.value?.kind === "FLASH" ? id : "",
+        },
+      });
+      if (failure) session.flashCheck.clear();
+    } catch (e) {
+      session.flashCheck.clear();
+      throw e;
+    }
+  }
 }
 function use(b: Benefit) {
   if (b.state !== "AVAILABLE") return;
@@ -355,7 +380,18 @@ onMounted(() => {
     title.value?.focus();
     globalThis.document.addEventListener("visibilitychange", visibility);
   }
-  void load();
+  const entry =
+    result &&
+    flash &&
+    session.profile &&
+    session.flashCheck.consume(globalThis.history.state?.flashCheckKey, id);
+  if (entry) {
+    record.value = entry.claim;
+    outcome.value = "RECORDED";
+    nextCheck.value =
+      Date.now() + Math.max(0, entry.due - globalThis.performance.now());
+    timer.schedule(entry.due, false);
+  } else void load();
   clock = globalThis.window.setInterval(() => {
     const x = detail.value;
     const before = now.value;
@@ -375,7 +411,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   active = false;
   globalThis.document.removeEventListener("visibilitychange", visibility);
-  globalThis.clearTimeout(poll);
+  timer.cancel();
   globalThis.clearInterval(clock);
 });
 </script>

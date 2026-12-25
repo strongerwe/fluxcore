@@ -64,6 +64,20 @@ docker compose exec -T broker sh mqadmin topicList -n namesrv:9876
 
 在 Broker 容器内运行管理工具可使用已配置的 ACL 凭据。集群列表应包含 `fluxcore-broker`，地址为 `127.0.0.1:10911`，激活状态为 `true`。仅出现表头时，等待注册后重试。
 
+#### 同机多实例消息检查
+
+BUG-012 修复版在构造客户端时为通道和角色追加 UUID。组名、主题及 ACL 保持原值。更新时先保留单个原版进程，逐个重新打包并替换受影响服务，确认新实例已注册后再扩容。不要覆盖运行中加载的 JAR。此改动仅处理消息身份，日常启动仍遵循各服务的端口和实例限制。
+
+以营销发放组为例，在两次采样之间至少间隔 10 秒。
+
+```sh
+docker compose exec -T broker sh mqadmin consumerConnection -n namesrv:9876 -g fc_marketing_grant_v1_c
+docker compose exec -T broker sh mqadmin consumerStatus -n namesrv:9876 -g fc_marketing_grant_v1_c
+docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876 -g fc_marketing_grant_v1_c
+```
+
+检查客户端 ID 各不相同、订阅一致、再均衡后每个队列只有一个归属。流量停止后核对积压和在途归零，再逐事件核对 Inbox 与权益。120 秒仍未收敛就停止扩容并排查。必要时回退至单个原版进程，保留原组和位点。已有领取继续核对，禁止直接返还名额。
+
 ### Nacos
 
 ```sh
@@ -379,6 +393,27 @@ mvn -pl fluxcore-marketing,fluxcore-order,fluxcore-user,fluxcore-gateway -am pac
 - 按 Marketing、Gateway、Mall 顺序升级。Marketing 侧 `fluxcore.marketing.flash-review.enabled` 默认关闭。需要启用时在该服务启动参数加入 `--fluxcore.marketing.flash-review.enabled=true` 并重启。保留原营销与商城开关。关闭合并不影响本人反馈接口。
 - 从商城首页 → 限时秒杀 → 活动 → 抢购买资格进入。仅在明确售罄时结束，未核清时不重复提交。登录买家可经 `GET /api/mall/marketing/campaigns/{campaignId}/claim-feedback` 核对本人结果。后台发放进度只统计持久记录。
 - 有复核流量时查看 Marketing 每分钟的“秒杀复核”日志。waiting 和 peak 是当前及区间峰值，probes 和 batches 是共享探测及分批查询次数，rejected 是拒绝次数，unknown 是未核清次数。首响待确认率需另用全部首次请求作分母。异常时先关闭合并并重启 Marketing，保留消息消费和查询；若撤回接口，依次回退 Mall、Gateway、Marketing，不清库、不清 Redis、不重发领取。
+
+### 营销发放对账与商城首查
+
+两个开关独立，默认关闭，无需改表。日常验收使用已有营销环境。
+
+- Mall 在本机开发环境文件设置 `VITE_FLASH_DELAY_FIRST_CHECK=true` 后重启 Vite，静态包需要重新构建。首页 → 限时秒杀 → 活动详情 → 抢购买资格。仅新受理的 202 排队秒杀在 400–650 ms 后首次自动核对。可提前手查。写入结果未知立即核对，禁止自动重交。移除开关重启或重新构建恢复原节奏。
+- Marketing 在一台 marketing-local 实例追加 `--fluxcore.marketing.grant-reconciliation.enabled=true` 并重启。看 grant audit 日志中的 status、counts、visited、complete、lastSuccess 和 oldestUnresolvedSeconds。每 30 秒独立扫描，DEAD 直接核对，其他记录满 120 秒判定，扫描周期随历史量增长。停用时去掉参数并重启。
+- CHECK_FAILED 表示检查失败，先看数据库连接与索引。CONFLICT 先保留证据并核对归属。UNRESOLVED 核对租约、权限、发送次数和消费积压，稍后用新快照复查。DEAD 且 GRANTED 已发放，EXPIRED 为券过期失败。不得凭发送状态重投、改状态、退额或补发。
+
+用只读账号连接营销库。把样本事件 ID 绑定到下列查询的问号，只核对必要字段。若仅知道领取 ID，先按 marketing_outbox 的 aggregate_id 和 event_type 查找对应事件。查不到须单独调查，自动扫描无法覆盖缺失的发件记录。
+
+```sql
+SELECT o.event_id, o.status, o.attempts, o.due_at, c.id AS claim_id, c.state,
+       c.reason, i.event_id AS consumed, b.id AS benefit_id, b.state AS benefit_state,
+       EXISTS (SELECT 1 FROM trade_message_conflict f WHERE f.source_id=o.event_id) AS conflict
+FROM marketing_outbox o
+LEFT JOIN claim c ON c.id=o.aggregate_id
+LEFT JOIN marketing_inbox i ON i.event_id=o.event_id AND i.aggregate_id=c.id AND i.event_type=o.event_type
+LEFT JOIN benefit b ON b.claim_id=c.id AND b.campaign_id=c.campaign_id AND b.customer_id=c.customer_id
+WHERE o.event_id=? AND o.event_type='GrantBenefit';
+```
 
 ### 核验与回退
 

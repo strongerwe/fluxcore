@@ -47,6 +47,7 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
           : { data }),
       });
       return {
+        status: response.status,
         data: response.data,
         serverDate: response.headers["date"] as string | undefined,
         traceId: response.headers["x-trace-id"] as string | undefined,

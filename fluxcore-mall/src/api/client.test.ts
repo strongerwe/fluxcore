@@ -11,6 +11,7 @@ it("请求限于本端并透传追踪标识", async () => {
   });
   expect(await createClient(adapter)("orders/42")).toEqual({
     data: "/api/mall/orders/42",
+    status: 200,
     traceId: "abc",
   });
 });

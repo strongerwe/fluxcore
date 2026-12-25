@@ -32,7 +32,7 @@ public final class SearchPublisher implements AutoCloseable {
         this.topic = topic;
         producer = new DefaultMQProducer(topic + "_p", new AclClientRPCHook(new SessionCredentials(key, secret)));
         producer.setNamesrvAddr("127.0.0.1:9876");
-        producer.setInstanceName(topic + "_publisher");
+        MqClientIdentity.assign(producer, topic + "_publisher");
         producer.setRetryTimesWhenSendFailed(0);
         producer.start();
     }

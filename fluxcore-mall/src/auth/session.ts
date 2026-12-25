@@ -1,3 +1,4 @@
+import { firstCheck } from "../marketing/firstCheck";
 import { accessPath, publicOffer } from "../marketing/model";
 import { pendingKey, selection } from "../orders/model";
 import { privateTarget } from "../member/routes";
@@ -28,6 +29,7 @@ export function identity(data: Profile, subject: string): Profile {
 const resumeKey = "mall.resume";
 const uncertain = "本地已退出，服务端注销未确认";
 export const useSession = defineStore("mall", () => {
+  const flashCheck = firstCheck();
   const profile = shallowRef<Profile>();
   const message = ref(""),
     busy = ref(false),
@@ -47,6 +49,7 @@ export const useSession = defineStore("mall", () => {
     selection.value = undefined;
     if (profile.value) sessionStorage.removeItem(pendingKey(profile.value.id));
     generation++;
+    flashCheck.clear();
     refreshing = undefined;
     token = subject = "";
     profile.value = undefined;
@@ -156,6 +159,7 @@ export const useSession = defineStore("mall", () => {
     });
     window.addEventListener("pagehide", () => {
       generation++;
+      flashCheck.clear();
       token = subject = "";
       profile.value = undefined;
       channel.close();
@@ -220,6 +224,13 @@ export const useSession = defineStore("mall", () => {
     method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
     body?: unknown,
   ): Promise<T> {
+    return (await memberResponse<T>(path, method, body)).data;
+  }
+  async function memberResponse<T>(
+    path: string,
+    method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
+    body?: unknown,
+  ) {
     if (
       !profile.value ||
       !token ||
@@ -245,7 +256,7 @@ export const useSession = defineStore("mall", () => {
         throw new RequestFailure("network", result.traceId);
       if (result.serverDate && Number.isFinite(Date.parse(result.serverDate)))
         clockOffset.value = Date.parse(result.serverDate) - Date.now();
-      return result.data.data;
+      return { status: result.status, data: result.data.data };
     } catch (error) {
       if (
         epoch === generation &&
@@ -259,6 +270,8 @@ export const useSession = defineStore("mall", () => {
   return {
     clockOffset,
     member,
+    memberResponse,
+    flashCheck,
     profile,
     active,
     busy,

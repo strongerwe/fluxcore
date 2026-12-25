@@ -25,7 +25,7 @@ A 已获资格   已发放购买资格          [去确认订单]   仅权益仍
 | 重返活动 | GET /api/mall/marketing/campaigns/{id} | B 收到待确认后可返回详情、刷新并主动点击。重建中可能暂不可用。过期后不能新领。A 已有记录优先恢复 | 901、904 |
 | 查看本人权益 | GET /api/mall/marketing/benefits/{id} | 已发放后手动核对读取权益详情。退出清除记录，切至另一账号不可沿用旧响应或购买入口 | 905 |
 
-会话只允许本人操作，接口不接收前端指定的买家身份。保留认证失效提示，接口故障可按 TraceId 核对。详见[营销接口](../archive/2026-12-21-add-marketing-center/api.md)和[本人反馈契约](../archive/2026-12-23-optimize-flash-claim-feedback/mall.openapi.yaml)。
+会话只允许本人操作，接口不接收前端指定的买家身份。保留认证失效提示，接口故障可按 TraceId 核对。详见[营销接口](../../archive/2026-12-21-add-marketing-center/api.md)和[本人反馈契约](../../archive/2026-12-23-optimize-flash-claim-feedback/mall.openapi.yaml)。
 
 ## Admin · 同场持久化进度
 

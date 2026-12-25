@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.fluxcore.marketing.GrantAuditMapper">
+    <select id="upperBound" resultType="io.fluxcore.marketing.GrantAuditMapper$Key" timeout="1">
+        SELECT due_at, event_id FROM marketing_outbox
+        WHERE status = #{status}
+        ORDER BY due_at DESC, event_id DESC LIMIT 1
+    </select>
+
+    <!-- Page before joining. Even skipped events must advance the cursor. -->
+    <select id="inspectPage" resultType="io.fluxcore.marketing.GrantAuditMapper$Row" timeout="1">
+        SELECT o.due_at, o.event_id, o.aggregate_id AS claim_id,
+               TIMESTAMPDIFF(SECOND, o.created_at, UTC_TIMESTAMP(6)) AS age_seconds,
+               CASE
+                 WHEN o.event_type != 'GrantBenefit'
+                   OR (o.status != 'DEAD' AND o.created_at > UTC_TIMESTAMP(6) - INTERVAL 120 SECOND)
+                   THEN 'SKIP'
+                 WHEN c.id IS NULL OR a.id IS NULL
+                   OR EXISTS (SELECT 1 FROM trade_message_conflict f WHERE f.source_id = o.event_id)
+                   OR NOT COALESCE(
+                       o.envelope->>'$.eventId' = o.event_id
+                       AND o.envelope->>'$.eventType' = o.event_type
+                       AND o.envelope->>'$.aggregateId' = c.id
+                       AND o.envelope->>'$.payload.claimId' = c.id
+                       AND o.envelope->>'$.payload.campaignId' = c.campaign_id
+                       AND o.envelope->>'$.payload.customerId' = CAST(c.customer_id AS CHAR), 0)
+                   OR NOT (i.event_id &lt;=> ai.event_id)
+                   OR (i.event_id IS NOT NULL AND
+                       (i.command_id != o.event_id OR i.envelope != o.envelope))
+                   OR NOT (b.id &lt;=> ab.id)
+                   THEN 'CONFLICT'
+                 WHEN c.state = 'QUEUED' AND i.event_id IS NULL AND b.id IS NULL THEN 'UNRESOLVED'
+                 WHEN c.state = 'GRANTED' AND i.event_id IS NOT NULL AND b.kind = a.kind THEN 'GRANTED'
+                 WHEN c.state = 'FAILED' AND a.kind = 'COUPON' AND c.reason = 'COUPON_EXPIRED'
+                      AND i.event_id IS NOT NULL AND b.id IS NULL THEN 'EXPIRED'
+                 ELSE 'CONFLICT'
+               END AS outcome
+        FROM (
+            SELECT due_at, event_id, aggregate_id, event_type, status, created_at, envelope
+            FROM marketing_outbox FORCE INDEX (ix_due)
+            WHERE status = #{status}
+            <if test="after != null">
+                AND (due_at > #{after.dueAt} OR (due_at = #{after.dueAt} AND event_id > #{after.eventId}))
+            </if>
+            AND (due_at &lt; #{upper.dueAt} OR (due_at = #{upper.dueAt} AND event_id &lt;= #{upper.eventId}))
+            ORDER BY due_at, event_id LIMIT 50
+        ) o
+        LEFT JOIN claim c ON c.id = o.aggregate_id
+        LEFT JOIN campaign a ON a.id = c.campaign_id
+        LEFT JOIN marketing_inbox i ON i.event_id = o.event_id
+        LEFT JOIN marketing_inbox ai ON ai.aggregate_id = o.aggregate_id AND ai.event_type = o.event_type
+        LEFT JOIN benefit b ON b.claim_id = c.id
+        LEFT JOIN benefit ab ON ab.customer_id = c.customer_id AND ab.campaign_id = c.campaign_id
+        ORDER BY o.due_at, o.event_id
+    </select>
+</mapper>

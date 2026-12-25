@@ -121,19 +121,22 @@
 
 ## BUG-011 · 临近结束时回滚的秒杀名额未及时恢复
 
-**已修复，待验收** · 2026-12-24 · AC-107、802、803、901–906
+**用户验收通过，已关闭** · 2026-12-25 · AC-107、802、803、901–906
 
 - 在仅剩一个名额的活动中，A 于结束前 18.21 秒预扣成功，提交请求未送达数据库。B 在结束前 10.56 秒尝试仍收到待确认，活动结束无人领取。剩余约 50 秒的对照场次可在重建后重新领取。详见[提交断连与短活动实测](FluxCore-秒杀第一阶段专项技术复盘.md#72-临近结束时已回滚的名额可能来不及重新开放)。
 - [ClaimGate](../fluxcore-marketing/src/main/java/io/fluxcore/marketing/ClaimGate.java) 对超过 30 秒的未完成预扣触发重建，定时扫描只选尚未结束的活动。此前的进程退出演练使用长活动，漏测了预扣失效时间晚于活动结束的情况。
 - 回归要交叉覆盖剩余时间短于、接近、长于清理窗口，以及提交未送达、提交仍在执行、成功但回包丢失。核对活动结束前其他买家能否使用已安全释放的名额，以及到期后是否禁止新领取。复查共享准入逻辑的优惠券路径，尚未确认优惠券复现。
 - 禁止仅凭 503 或单次本人查询无记录直接退回名额。需证明慢事务和旧代次迟到不会超发，已受理权益不丢失，原请求不自动重提。
 
-- [修复与验证记录](../openspec/changes/fix-flash-quota-recovery/review.md) · 开关默认关闭。单名额剩 18 秒的回滚样本在 5.76 秒后恢复。复查 [EarlyRecoveryTest](../fluxcore-marketing/src/test/java/io/fluxcore/marketing/EarlyRecoveryTest.java)，同时覆盖锁忙、混合年龄、旧请求、局部写入失败与普通接管。优惠券保留原规则。
+- [修复与验证记录](../openspec/changes/archive/2026-12-25-fix-flash-quota-recovery/review.md) · 开关默认关闭。单名额剩 18 秒的回滚样本在 5.76 秒后恢复。复查 [EarlyRecoveryTest](../fluxcore-marketing/src/test/java/io/fluxcore/marketing/EarlyRecoveryTest.java)，同时覆盖锁忙、混合年龄、旧请求、局部写入失败与普通接管。优惠券保留原规则。
 - 同类限时业务必须把扫描间隔、保护期和重建成本一起与业务截止时间比较。分别记录切代、重新开放和最终获益人。极短场次允许未发满，禁止延长窗口或补发。
 
 ## BUG-012 · 同机双实例的 RocketMQ 消费者标识重复
 
-**隔离环境已复现，待单独评审** · 2026-12-24
+**用户验收通过，已关闭** · 2026-12-25
 
-- 两个 Marketing JVM 使用相同地址和 [ReliableChannel](../fluxcore-reliable-message-starter/src/main/java/io/fluxcore/reliable/ReliableChannel.java) 固定实例名。消费者组显示两个连接使用同一客户端 ID，一个队列积压 2 条，Outbox 已发送，领取仍排队。仅隔离副本区分第二个实例名后积压排空。未修改正式消息组件。
+- 两个 Marketing JVM 使用相同地址和 [ReliableChannel](../fluxcore-reliable-message-starter/src/main/java/io/fluxcore/reliable/ReliableChannel.java) 固定实例名。消费者组显示两个连接使用同一客户端 ID，一个队列积压 2 条，Outbox 已发送，领取仍排队。仅隔离副本区分第二个实例名后积压排空。当时仅修改隔离副本。
 - 多实例联调需同时检查组内客户端 ID 唯一、各队列分配、积压与在途量、Inbox 和权益数。单实例压测不能覆盖此问题。后续评审排查同机同组的其他通道，保持消费组和主题不变，验证扩缩容与重启。
+
+- [修复与验证](../openspec/changes/archive/2026-12-25-fix-rocketmq-client-identity/review.md) · 生产和消费客户端在构造时通过 MqClientIdentity 分配独立实例名。禁止固定同机同组实例名、按重试重新生成身份，或通过改消费组绕过冲突。新增通道同时核对 SDK 客户端 ID 与 Broker 实际注册。
+- [自动化检查](../fluxcore-reliable-message-starter/src/test/java/io/fluxcore/reliable/MqClientIdentityTest.java)覆盖同地址、同组双副本。验收还需验证再均衡后的逐队列归属和位点，重投后对账业务结果。营销、搜索已用真实双 JVM 验证，其他交易通道沿用单服务回归。

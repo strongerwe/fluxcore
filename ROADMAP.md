@@ -110,8 +110,16 @@ P1 [搜索功能](openspec/specs/search-projections/spec.md)已验收并归档�
 
 ## 2026-12-24 · Day 7 秒杀故障恢复
 
-[阶段复盘](doc/FluxCore-秒杀第一阶段专项技术复盘.md)已补齐经网关的阶梯压测、消费死信重投和 8 笔交易对账。[BUG-011 验证](openspec/changes/fix-flash-quota-recovery/review.md)覆盖提交前回滚、提交中断连和成功回包丢失。默认关闭提前恢复，健康单名额样本均在 10 秒内重新开放。尚未人工验收。
+[阶段复盘](doc/FluxCore-秒杀第一阶段专项技术复盘.md)已补齐经网关的阶梯压测、消费死信重投和 8 笔交易对账。[BUG-011 验证](openspec/changes/archive/2026-12-25-fix-flash-quota-recovery/review.md)覆盖提交前回滚、提交中断连和成功回包丢失。默认关闭提前恢复，健康单名额样本均在 10 秒内重新开放。尚未人工验收。
 
 1. P0 验收 BUG-011，明确通过后再同步规格与归档。
 2. P0 评审 [BUG-012](doc/FluxCore-Bug防复发清单.md) 的同机消费者标识冲突。检查共享消息组件的各通道，验证双实例启动、退出、重启后的队列分配、积压、在途量和权益唯一性。
 3. P1 补齐真实带券超时释放、生产者发送失败恢复及持续负载下用户等待时间与查询成本的对照。
+
+## 2026-12-25 · Day 8 交易与消息可靠性
+
+P0 已验收归档 [BUG-011](openspec/changes/archive/2026-12-25-fix-flash-quota-recovery/review.md) 和 [BUG-012](openspec/changes/archive/2026-12-25-fix-rocketmq-client-identity/review.md)。日常实例尚未切换至 BUG-012 修复版。
+
+P1 [隔离验证与逐轮对照](doc/experiments/2026-12-25/README.md)已完成。带券超时、取消和支付的四域结果一致。生产者重试耗尽后须先核对消费结果，不能仅凭 DEAD 判断未发放。
+
+P2 [持续负载和故障对照](doc/experiments/2026-12-25/p2.md)已完成。候选节奏减少约一半反馈 GET，但未消除连接池排队。[商城轮询](openspec/changes/optimize-flash-result-polling/design.md)和[发放对账](openspec/changes/reconcile-marketing-grants/design.md)已于 2026-12-25 通过用户验收。两个开关默认关闭，本机已启用。待同步规格并归档。

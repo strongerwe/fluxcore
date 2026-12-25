@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.Environment;
 import io.fluxcore.reliable.SearchHttp;
+import io.fluxcore.reliable.MqClientIdentity;
 import org.apache.rocketmq.acl.common.*;
 import org.apache.rocketmq.client.consumer.*;
 import org.apache.rocketmq.client.consumer.listener.*;
@@ -42,7 +43,7 @@ public class SearchApplication {
                 var consumer = new DefaultMQPushConsumer(topic + "_c", hook, new AllocateMessageQueueAveragely());
                 consumers.add(consumer);
                 consumer.setNamesrvAddr("127.0.0.1:9876");
-                consumer.setInstanceName(topic + "_worker");
+                MqClientIdentity.assign(consumer, topic + "_worker");
                 consumer.setConsumeFromWhere(ConsumeFromWhere.CONSUME_FROM_FIRST_OFFSET);
                 consumer.setMaxReconsumeTimes(5);
                 consumer.setConsumeMessageBatchMaxSize(1);

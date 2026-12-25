@@ -2,19 +2,19 @@
 
 **待评审** · 2026-12-24 · 基线 `4eb2c1de` 及本次 P0 验证记录
 
-[提案](proposal.md) ｜ [增量规格](specs/marketing-claims/spec.md) ｜ [双端示意与兼容验证](frontend-design.md) ｜ [原始问题](../../../doc/FluxCore-Bug防复发清单.md#bug-011--临近结束时回滚的秒杀名额未及时恢复)
+[提案](proposal.md) ｜ [增量规格](specs/marketing-claims/spec.md) ｜ [双端示意与兼容验证](frontend-design.md) ｜ [原始问题](../../../../doc/FluxCore-Bug防复发清单.md#bug-011--临近结束时回滚的秒杀名额未及时恢复)
 
 ## 需求与现状
 
 建议在秒杀最后 **30 秒**，仅当 Redis 余量为零、MySQL 仍有可用份额、所有未完成预扣至少已有 **5 秒** 时，尝试提前重建。**5 秒只触发检查。允许重新分配的依据是旧代次已无法落库，且新代次按数据库事实完成重建。**
 
-现场证据来自[专项复盘第 7 节](../../../doc/FluxCore-秒杀第一阶段专项技术复盘.md#7-追加验证--mysql-提交结果未知与短活动)。A 还剩 18.21 秒时回滚，B 还剩 10.56 秒时仍无法领取，最终无人获发。剩余 49.73 秒的对照场次可以在重建后重新领取。两次在 COMMIT 执行中断流的实验均从首次 UNCONFIRMED 变为已提交。仅凭异常或首次查询不能安全退回名额。
+现场证据来自[专项复盘第 7 节](../../../../doc/FluxCore-秒杀第一阶段专项技术复盘.md#7-追加验证--mysql-提交结果未知与短活动)。A 还剩 18.21 秒时回滚，B 还剩 10.56 秒时仍无法领取，最终无人获发。剩余 49.73 秒的对照场次可以在重建后重新领取。两次在 COMMIT 执行中断流的实验均从首次 UNCONFIRMED 变为已提交。仅凭异常或首次查询不能安全退回名额。
 
-[ClaimGate](../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/ClaimGate.java) 在 Redis 中扣减余量、登记买家和预扣标识。现有 HEALTH 对超过约 30 秒的预扣触发重建。refresh 每轮结束后等待 3 秒再扫描，跳过已结束场次。当前问题是可重新使用的时间窗口消失。过期键仍有 TTL，删除过期键无法挽回已经结束的购买机会。
+[ClaimGate](../../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/ClaimGate.java) 在 Redis 中扣减余量、登记买家和预扣标识。现有 HEALTH 对超过约 30 秒的预扣触发重建。refresh 每轮结束后等待 3 秒再扫描，跳过已结束场次。当前问题是可重新使用的时间窗口消失。过期键仍有 TTL，删除过期键无法挽回已经结束的购买机会。
 
 ## 验收场景
 
-表中均为拟验收条件，尚未执行修复后测试。沿用[原有营销规格](../../specs/marketing-claims/spec.md)的 AC-106、107、108、801–806。
+表中均为拟验收条件，尚未执行修复后测试。沿用[原有营销规格](../../../specs/marketing-claims/spec.md)的 AC-106、107、108、801–806。
 
 | AC | 操作与前置条件 | 预期结果 | 验证方法 |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@
 | 4. 重建 | 只有胜出者进入与普通重建共用的构建逻辑。新代次从 MySQL 读取余量和已受理买家，沿用现有分批写入、占位元素与活动结束后一天的 TTL。不得再次递增代次 | Redis 或数据库异常时不发布半成品，旧代次不可再写入有效领取 |
 | 5. 开放 | 仅当代次仍匹配、门状态仍为 REBUILDING、活动仍有效且余量一致时条件更新为 READY。检查影响行数 | 停场、到期或被接管时不开放。若发布回执丢失，重新读数据库确认，不直接退回或重复初始化 |
 
-[Claims.submitAsync](../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/Claims.java) 在同一事务中先锁活动行，再核对代次并条件增加 queued，随后写领取和 Outbox。该顺序提供两种可验证的结果。
+[Claims.submitAsync](../../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/Claims.java) 在同一事务中先锁活动行，再核对代次并条件增加 queued，随后写领取和 Outbox。该顺序提供两种可验证的结果。
 
 - **受理事务先拿锁**。提前核对跳过。事务提交后，已占名额进入 queued 或 issued，重建按两者扣减。即使 COMMIT 回包丢失也保留资格。回滚后锁释放，后续扫描可重新判断。
 - **重建先拿锁**。旧请求看到代次不符或门未就绪，不能增加 queued。旧 FINISH 只操作旧代次键。迟到请求如已有持久记录，优先返回本人记录，不能按新代次自动重新提交。

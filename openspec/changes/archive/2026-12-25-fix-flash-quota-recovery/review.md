@@ -1,23 +1,23 @@
 # BUG-011 修复验证 · 2026-12-24
 
-**开发验证通过，待用户验收**。对应 [v1 基线](design-confirmation.md) 与 [AC-901～906](specs/marketing-claims/spec.md)。日常环境保持停止，开关默认关闭。双实例部署前需处理 [BUG-012](../../../doc/FluxCore-Bug防复发清单.md#bug-012--同机双实例的-rocketmq-消费者标识重复)。
+**2026-12-25 用户验收通过，已同步规格并归档**。对应 [v1 基线](design-confirmation.md) 与 [AC-901～906](specs/marketing-claims/spec.md)。日常环境保持停止，开关默认关闭。双实例部署前需处理 [BUG-012](../../../../doc/FluxCore-Bug防复发清单.md#bug-012--同机双实例的-rocketmq-消费者标识重复)。
 
 ## 实现与安全依据
 
-[ClaimGate](../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/ClaimGate.java) 复用每轮扫描的 Lua 检查，先判原有异常及 30 秒过期，再判短场次。领取路径没有新增往返。5 秒仅是候选条件。用主键 FOR UPDATE NOWAIT 与 [Claims.submit](../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/Claims.java) 争用同一行。EXPLAIN 为 const、PRIMARY、1 行。MySQL 3572 跳过本轮。锁内条件更新重新判断时间、阶段、代次、状态和持久余量。切代提交后才在锁外按实际领取人重建，条件发布成功才计入 published。
+[ClaimGate](../../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/ClaimGate.java) 复用每轮扫描的 Lua 检查，先判原有异常及 30 秒过期，再判短场次。领取路径没有新增往返。5 秒仅是候选条件。用主键 FOR UPDATE NOWAIT 与 [Claims.submit](../../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/Claims.java) 争用同一行。EXPLAIN 为 const、PRIMARY、1 行。MySQL 3572 跳过本轮。锁内条件更新重新判断时间、阶段、代次、状态和持久余量。切代提交后才在锁外按实际领取人重建，条件发布成功才计入 published。
 
 旧请求若先持锁，复核器无法抢占。若后持锁，原请求会被代次或状态拒绝。旧回调只处理原代次键。发布失败时不猜测事务结果，保持原接管机制。未修改 API、页面、迁移、消息契约和生产 MQ 客户端。
 
 ## 断流、锁和恢复
 
-隔离 MySQL 8.4、Redis 7.4、RocketMQ 5.3.2，双 Marketing JVM，经本机 Gateway 与真实 OAuth。隔离副本用提交前连接标记和 TCP 转发器定向断开 A 的 JDBC 连接。原始复现见[专项复盘](../../../doc/FluxCore-秒杀第一阶段专项技术复盘.md)。时间从发出请求前至首次观测新代次 READY，包含采样延迟。
+隔离 MySQL 8.4、Redis 7.4、RocketMQ 5.3.2，双 Marketing JVM，经本机 Gateway 与真实 OAuth。隔离副本用提交前连接标记和 TCP 转发器定向断开 A 的 JDBC 连接。原始复现见[专项复盘](../../../../doc/FluxCore-秒杀第一阶段专项技术复盘.md)。时间从发出请求前至首次观测新代次 READY，包含采样延迟。
 
 | 场景 | 观测及判定 |
 | --- | --- |
 | AC-901 旧版 | 剩 17.09 秒时 A 提交未送达，剩 11.13 秒 B 仍为 503。结束时零领取。长场次剩 48.66 秒的对照可普通重建 |
 | AC-901 开启 | 18 秒窗口 5.76 秒恢复，B 主动提交 202。另两次错开相位为 5.72、7.42 秒，B 均 202。三场最终均仅 B 获发。18 秒样本所在实例分钟最大扫描间隔 3.31 秒，提前尝试 16 ms |
 | AC-902 | 提交回包丢失时 A 收到 503，反馈已记录。执行中断流时 performance_schema 观察到 COMMIT 未结束且没有回包，反馈先 UNCONFIRMED 后 RECORDED。两者均未重复开放。隔离库提交延时已恢复 0 |
-| AC-903 | [EarlyRecoveryTest](../../../fluxcore-marketing/src/test/java/io/fluxcore/marketing/EarlyRecoveryTest.java) 使用真实活动行锁保持 5.1 秒，竞争者在 2 秒限时内退出。解锁后两个复核器只切一次。旧请求及 FINISH 未改变新代次已扣名额 |
+| AC-903 | [EarlyRecoveryTest](../../../../fluxcore-marketing/src/test/java/io/fluxcore/marketing/EarlyRecoveryTest.java) 使用真实活动行锁保持 5.1 秒，竞争者在 2 秒限时内退出。解锁后两个复核器只切一次。旧请求及 FINISH 未改变新代次已扣名额 |
 | AC-904 | 验证 31、30、18、4、0 秒与 4.999、5、5.001 秒边界，含混合年龄、优惠券、满额和开关关闭。注入部分键写失败模拟中断，未提前开放，模拟经过 31 秒后关闭提前开关仍可接管 |
 | AC-904 实例 | Redis 暂停 4.5 秒，领取返回 503，扫描记录超时。4 秒到期和人工置停场样本随后都为 409，零受理，键仍有 TTL。另一个首次反馈时约剩 5.94 秒的样本虽切代但最终无人领取。恢复不保证发满 |
 
@@ -43,7 +43,7 @@
 
 合成排队记录只用于测量重建，排除在消息对账之外。100、10,000、99,999 条各留一份，双实例从开放候选至观察 READY 分别为 1.69、2.57、2.31 秒，含扫描等待。对应两实例中较长的单次尝试为 12、35、266 ms。配额上限 100,000，满额无提前候选，普通接管 100,000 条从触发到观察 READY 约 436 ms，Redis 持有人含占位符 100,001，余量 0。两实例连接等待采样均为 0，仅代表采样时刻。以上为本机单次样本。
 
-按[运维说明](../../../doc/local-infrastructure.md#秒杀临近结束时恢复名额)关闭提前开关并重启所有 Marketing 实例，保留反馈合并与普通扫描。不得清键、回退代次或自动补发。
+按[运维说明](../../../../doc/local-infrastructure.md#秒杀临近结束时恢复名额)关闭提前开关并重启所有 Marketing 实例，保留反馈合并与普通扫描。不得清键、回退代次或自动补发。
 
 ## 检查记录
 

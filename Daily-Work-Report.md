@@ -217,7 +217,7 @@
 
 **今日结论**　BUG-011 已修复，待用户验收。旧版在活动结束前约 17 秒发生回滚时，唯一名额一直闲置到结束。开启提前恢复后，18 秒窗口样本在 5.76 秒后重新开放，B 主动领取并成为唯一获益人。提交已经成功但回包丢失时，A 的资格仍被保留。
 
-[学习笔记与 10 道模拟面试题](doc/study/2026-12-24.md) · [第一阶段专项复盘](doc/FluxCore-秒杀第一阶段专项技术复盘.md) · [修复验证报告](openspec/changes/fix-flash-quota-recovery/review.md)
+[学习笔记与 10 道模拟面试题](doc/study/2026-12-24.md) · [第一阶段专项复盘](doc/FluxCore-秒杀第一阶段专项技术复盘.md) · [修复验证报告](openspec/changes/archive/2026-12-25-fix-flash-quota-recovery/review.md)
 
 ### 今日交付
 
