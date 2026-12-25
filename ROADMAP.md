@@ -118,8 +118,8 @@ P1 [搜索功能](openspec/specs/search-projections/spec.md)已验收并归档�
 
 ## 2026-12-25 · Day 8 交易与消息可靠性
 
-P0 已验收归档 [BUG-011](openspec/changes/archive/2026-12-25-fix-flash-quota-recovery/review.md) 和 [BUG-012](openspec/changes/archive/2026-12-25-fix-rocketmq-client-identity/review.md)。日常实例尚未切换至 BUG-012 修复版。
+P0 已验收归档 [BUG-011](openspec/changes/archive/2026-12-25-fix-flash-quota-recovery/review.md) 和 [BUG-012](openspec/changes/archive/2026-12-25-fix-rocketmq-client-identity/review.md)。本机 Marketing 已在验收前切换。随后通过 IDEA 逐个切换 Search、Product、Inventory、Payment 和 Order，六个服务共 18 个消息客户端标识，未发现重复。10 个后端健康检查和 2 个前端首页均通过，9 个消费组均在线，核验时积压和在途消息均为 0。
 
 P1 [隔离验证与逐轮对照](doc/experiments/2026-12-25/README.md)已完成。带券超时、取消和支付的四域结果一致。生产者重试耗尽后须先核对消费结果，不能仅凭 DEAD 判断未发放。
 
-P2 [持续负载和故障对照](doc/experiments/2026-12-25/p2.md)已完成。候选节奏减少约一半反馈 GET，但未消除连接池排队。[商城轮询](openspec/changes/optimize-flash-result-polling/design.md)和[发放对账](openspec/changes/reconcile-marketing-grants/design.md)已于 2026-12-25 通过用户验收。两个开关默认关闭，本机已启用。待同步规格并归档。
+P2 [持续负载和故障对照](doc/experiments/2026-12-25/p2.md)已完成。候选节奏减少约一半反馈 GET，但未消除连接池排队。[商城轮询](openspec/changes/archive/2026-12-25-optimize-flash-result-polling/design.md)和[发放对账](openspec/changes/archive/2026-12-25-reconcile-marketing-grants/design.md)已于 2026-12-25 通过用户验收。两个开关默认关闭，本机已启用。已同步 [商城首查](openspec/specs/marketing-claims/spec.md) 与 [营销发放对账](openspec/specs/marketing-grant-reconciliation/spec.md) 共 3 条需求、7 个场景，两项变更均已归档。详见[商城评审](openspec/changes/archive/2026-12-25-optimize-flash-result-polling/review.md)和[对账评审](openspec/changes/archive/2026-12-25-reconcile-marketing-grants/review.md)。

@@ -2,7 +2,7 @@
 
 ## 需求与现状
 
-[对照报告](../../../doc/experiments/2026-12-25/p2.md)显示健康时立即查常常只得到排队，买家随后要等完整一轮。目标是减少空查和可见等待，同时保留 AC-805/806 的恢复和归属保证。
+[对照报告](../../../../doc/experiments/2026-12-25/p2.md)显示健康时立即查常常只得到排队，买家随后要等完整一轮。目标是减少空查和可见等待，同时保留 AC-805/806 的恢复和归属保证。
 
 ## 验收场景
 
@@ -23,7 +23,7 @@ OffersView 仅在本次 FLASH 提交成功、202、QUEUED 且活动匹配时，�
 
 ## 接口、事件与故障处理
 
-沿用[领取与反馈契约](../archive/2026-12-23-optimize-flash-claim-feedback/mall.openapi.yaml)和[权益契约](../archive/2026-12-21-add-marketing-center/api.md)。写回包未知立即走原只读核对。反馈 404 沿用原本人记录兼容查询，429 尊重 Retry-After，读 503 或断连停止自动查询并可手查。已知排队不得被空读覆盖。无自动 POST、无新事件。
+沿用[领取与反馈契约](../2026-12-23-optimize-flash-claim-feedback/mall.openapi.yaml)和[权益契约](../2026-12-21-add-marketing-center/api.md)。写回包未知立即走原只读核对。反馈 404 沿用原本人记录兼容查询，429 尊重 Retry-After，读 503 或断连停止自动查询并可手查。已知排队不得被空读覆盖。无自动 POST、无新事件。
 
 ## 联合评审范围
 
@@ -39,4 +39,4 @@ OffersView 仅在本次 FLASH 提交成功、202、QUEUED 且活动匹配时，�
 
 ## 待确认事项
 
-确认仅新受理秒杀启用候选节奏、默认关闭及上述验收阈值。与[营销对账](../reconcile-marketing-grants/design.md)可一次确认，独立发布。
+确认仅新受理秒杀启用候选节奏、默认关闭及上述验收阈值。与[营销对账](../2026-12-25-reconcile-marketing-grants/design.md)可一次确认，独立发布。

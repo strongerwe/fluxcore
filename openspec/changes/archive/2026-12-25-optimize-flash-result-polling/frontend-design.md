@@ -21,7 +21,7 @@
 
 桌面沿用结果卡片，手机单列换行，不覆盖按钮。跳转聚焦标题，状态区礼貌播报变化，计时不抢焦点。Tab 依次到手查、记录、返回，Enter 激活。返回列表恢复原活动卡焦点。
 
-|操作|控件与校验|[接口](../archive/2026-12-23-optimize-flash-claim-feedback/mall.openapi.yaml)（前缀 /api/mall/marketing）|权限|结果与恢复|AC|
+|操作|控件与校验|[接口](../2026-12-23-optimize-flash-claim-feedback/mall.openapi.yaml)（前缀 /api/mall/marketing）|权限|结果与恢复|AC|
 |---|---|---|---|---|---|
 |抢购买资格|提交中禁重，活动 ID 来自卡片|POST /campaigns/{id}/claim|mall.access 本人|新受理显示排队，售罄留详情，未知立即查|P21、P22|
 |核对|在途禁用，手查冷却 2 秒|GET /campaigns/{id}/claim-feedback|本人|未确认提示勿重提，失败显示原因和可用 TraceId，超限可查看记录|P23|

@@ -2,7 +2,7 @@
 
 ## 需求与现状
 
-[P1 故障记录](../../../doc/experiments/2026-12-25/README.md)中 Broker 暂停与发送权限拒绝都产生 DEAD，前者已发，后者未决。Outbox 记录发送方所见，实际发放由 Claims.grant 在营销库内事务写入。目标是发现异常并给出可核查依据，不改变任何业务结果。
+[P1 故障记录](../../../../doc/experiments/2026-12-25/README.md)中 Broker 暂停与发送权限拒绝都产生 DEAD，前者已发，后者未决。Outbox 记录发送方所见，实际发放由 Claims.grant 在营销库内事务写入。目标是发现异常并给出可核查依据，不改变任何业务结果。
 
 ## 验收场景
 
@@ -36,7 +36,7 @@ Marketing 独立单线程固定延迟任务，配置 fluxcore.marketing.grant-re
 
 ## 联合评审范围
 
-仅 Marketing 内部运维观察。Admin、Mall、Auth 均无交互、授权或展示变化，买家仍读本人结果，管理员仍看业务进度。与[商城节奏](../optimize-flash-result-polling/design.md)独立启停。
+仅 Marketing 内部运维观察。Admin、Mall、Auth 均无交互、授权或展示变化，买家仍读本人结果，管理员仍看业务进度。与[商城节奏](../2026-12-25-optimize-flash-result-polling/design.md)独立启停。
 
 ## 数据库影响
 

@@ -26,5 +26,13 @@
 - JDK 25。运行 `mvn -o -pl fluxcore-marketing,fluxcore-search,fluxcore-product,fluxcore-order,fluxcore-payment,fluxcore-inventory -am test`，启用隔离营销及消息测试。首轮 52 项中 32 通过、20 跳过。按模块启用专用环境后逐个运行 `mvn -o -pl fluxcore-<模块> -am test`，补齐商品 6、库存 9、订单 3、支付 1、搜索 1。合计 52 个不同用例通过。搜索重试耗尽用例使用独立 Broker 和模拟 ES，乱序投递另用真实 ES。
 - 首次临时副本打包缺少 adapters，补齐后 Marketing 与 Search 独立构建成功。未覆盖运行中 JAR。首轮受限环境的 SDK 日志文件写入受限，后续本机隔离运行正常。
 - `java scripts/CheckJavaBraces.java`、`mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt`、`java scripts/CheckJavaOverrides.java` 通过，163 个 Java 文件均无违规。OpenSpec 严格检查和差异检查通过。
-- 实际双进程覆盖营销与搜索。未逐通道演练其他交易服务的多 JVM、生产网络分区或同进程断网重连。搜索正向测试用隔离管理账号，不代表生产权限验证。API 和前端未改变。日常应用未切换为此次修复版。
+- 实际双进程覆盖营销与搜索。未逐通道演练其他交易服务的多 JVM、生产网络分区或同进程断网重连。搜索正向测试用隔离管理账号，不代表生产权限验证。API 和前端未改变。该轮隔离验收时尚未切换日常应用。
 - [运行与回退](../../../../doc/local-infrastructure.md#同机多实例消息检查)需保留原组，逐步替换。禁止让多个旧实例同机争用同一客户端标识。
+
+## 12 月 25 日本机切换复核
+
+Marketing 已运行含 BUG-012 修复的验收版本。对提交 361dfb06 建独立完整构建目录，执行 `mvn -o -pl fluxcore-product,fluxcore-inventory,fluxcore-payment,fluxcore-order,fluxcore-search -am package`。受限环境中 Mockito 无法附加到测试进程，改用本机隔离构建后成功。共 42 项，22 项通过、20 项跳过，无失败。未启用需专用环境的测试，未向日常库写入故障数据。
+
+通过 IDEA 原运行配置依次重启 Search、Product、Inventory、Payment、Order，逐个核对健康及启动日志后再切换下一项。六个服务分别记录 2、1、2、2、7、4 个消息客户端标识（最后一项为 Marketing），共 18 个，全部唯一。十个后端健康接口均返回 UP，两端首页均为 HTTP 200，商城公开秒杀列表返回 OK。
+
+切换前后使用 `mqadmin consumerProgress` 比较消费组清单，9 个组保持不变。切换后逐组用 `consumerConnection` 匹配新实例身份，均为一个在线消费者，逐组 `consumerProgress` 的 Diff Total 和 Inflight Total 均为 0。仅反映检查时点，未改位点、组名和权限。若回退，使用本机 .fluxcore/day8/roll/backup 中对应的切换前 JAR，逐个恢复并复核原组。Product 原为 IDEA 类路径启动，回退时需同时恢复匹配版本的共享组件及模块类路径。
