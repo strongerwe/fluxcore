@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.fluxcore.marketing.ClaimMapper">
+    <select id="hasAuditIndex" timeout="1" resultType="boolean">
+        SELECT COUNT(*) = 3 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) = 'state,accepted_at,id'
+        FROM information_schema.statistics
+        WHERE table_schema = DATABASE() AND table_name = 'claim' AND index_name = 'ix_claim_audit'
+          AND is_visible = 'YES' AND sub_part IS NULL AND collation = 'A'
+    </select>
+
+    <select id="overdueBound" timeout="1" resultType="io.fluxcore.marketing.ClaimMapper$Bound">
+        SELECT accepted_at, id FROM claim FORCE INDEX (ix_claim_audit)
+        WHERE state = 'QUEUED' AND accepted_at &lt;= UTC_TIMESTAMP(6) - INTERVAL 120 SECOND
+        ORDER BY accepted_at DESC, id DESC LIMIT 1
+    </select>
+
+    <select id="overduePage" timeout="1" resultType="io.fluxcore.marketing.ClaimMapper$Evidence">
+        SELECT c.accepted_at, c.id, o.event_id, o.status,
+               CASE
+                 WHEN o.event_id IS NULL THEN
+                     IF(a.id IS NULL OR orphan.event_id IS NOT NULL OR b.id IS NOT NULL OR ab.id IS NOT NULL,
+                        'CONFLICT', 'MISSING_OUTBOX')
+                 <include refid="io.fluxcore.marketing.GrantAuditMapper.classification"/>
+               END AS outcome
+        FROM (
+            SELECT accepted_at, id, state, customer_id, campaign_id, reason FROM claim FORCE INDEX (ix_claim_audit)
+            WHERE state = 'QUEUED'
+            <if test="after != null">
+                AND (accepted_at > #{after.acceptedAt}
+                     OR (accepted_at = #{after.acceptedAt} AND id > #{after.claimId}))
+            </if>
+            AND (accepted_at &lt; #{upper.acceptedAt}
+                 OR (accepted_at = #{upper.acceptedAt} AND id &lt;= #{upper.claimId}))
+            ORDER BY accepted_at, id LIMIT 50
+        ) c
+        LEFT JOIN marketing_outbox o ON o.aggregate_id = c.id AND o.event_type = 'GrantBenefit'
+        LEFT JOIN marketing_inbox orphan ON o.event_id IS NULL AND orphan.aggregate_id = c.id
+            AND orphan.event_type = 'GrantBenefit'
+        <include refid="io.fluxcore.marketing.GrantAuditMapper.evidence"/>
+        ORDER BY c.accepted_at, c.id
+    </select>
+
+    <select id="queueSummary" timeout="1" resultType="io.fluxcore.marketing.ClaimMapper$Summary">
+        SELECT UTC_TIMESTAMP(6), COUNT(*), COUNT(IF(accepted_at &lt;= UTC_TIMESTAMP(6) - INTERVAL 120 SECOND, 1, NULL)),
+               TIMESTAMPDIFF(SECOND, MIN(accepted_at), UTC_TIMESTAMP(6)),
+               TIMESTAMPDIFF(SECOND, MIN(IF(accepted_at &lt;= UTC_TIMESTAMP(6) - INTERVAL 120 SECOND,
+                                           accepted_at, NULL)), UTC_TIMESTAMP(6))
+        FROM claim FORCE INDEX (ix_claim_audit) WHERE state = 'QUEUED'
+    </select>
+</mapper>

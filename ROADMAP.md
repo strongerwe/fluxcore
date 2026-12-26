@@ -123,3 +123,13 @@ P0 已验收归档 [BUG-011](openspec/changes/archive/2026-12-25-fix-flash-quota
 P1 [隔离验证与逐轮对照](doc/experiments/2026-12-25/README.md)已完成。带券超时、取消和支付的四域结果一致。生产者重试耗尽后须先核对消费结果，不能仅凭 DEAD 判断未发放。
 
 P2 [持续负载和故障对照](doc/experiments/2026-12-25/p2.md)已完成。候选节奏减少约一半反馈 GET，但未消除连接池排队。[商城轮询](openspec/changes/archive/2026-12-25-optimize-flash-result-polling/design.md)和[发放对账](openspec/changes/archive/2026-12-25-reconcile-marketing-grants/design.md)已于 2026-12-25 通过用户验收。两个开关默认关闭，本机已启用。已同步 [商城首查](openspec/specs/marketing-claims/spec.md) 与 [营销发放对账](openspec/specs/marketing-grant-reconciliation/spec.md) 共 3 条需求、7 个场景，两项变更均已归档。详见[商城评审](openspec/changes/archive/2026-12-25-optimize-flash-result-polling/review.md)和[对账评审](openspec/changes/archive/2026-12-25-reconcile-marketing-grants/review.md)。
+
+## 2026-12-26 · Day 9 对账与交易性能
+
+P0 [历史扫描、未决年龄与缺失 Outbox 核查](doc/experiments/2026-12-26/README.md)完成。101 条实测整轮约 60 秒，10,000 条按默认调度估算约 99 分 31 秒。最老未决年龄仅代表当前页。
+
+P0.1 [领取优先与全局快照](doc/experiments/2026-12-26/queue-first.md)已实现并完成隔离实验。10,000 条历史下首批 24 ms，识别 4 条超龄领取。复测预览 P95 中位数由 100.14 升至 179.03 ms，超过 10% 门槛，暂缓启用。日常库和开关未改，保留在途变更。
+
+P1 [订单预览尾延迟定位](doc/experiments/2026-12-26/preview-latency.md)完成首轮隔离验证。确认 Auth 到期复核锁等待和并发认证竞争，商品与库存偶发慢请求仍需细分。增强对账继续暂停启用。
+
+P2 设计异常消息人工处置权限、幂等与审计。

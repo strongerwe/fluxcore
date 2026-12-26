@@ -32,9 +32,10 @@ import static org.mockito.Mockito.*;
  * @since 2026-12-25
  */
 class GrantReconciliationTest {
+    private final ClaimMapper claims = mock(ClaimMapper.class);
     private final GrantAuditMapper mapper = mock(GrantAuditMapper.class);
     private final DataSourceTransactionManager manager = mock(DataSourceTransactionManager.class);
-    private final GrantReconciliation audit = new GrantReconciliation(mapper, manager);
+    private final GrantReconciliation audit = new GrantReconciliation(mapper, manager, claims, false);
     private final LocalDateTime time = LocalDateTime.of(2026, 12, 25, 0, 0);
 
     private Row row(int id, String state) {
@@ -85,8 +86,10 @@ class GrantReconciliationTest {
             configuration.setLocalCacheScope(org.apache.ibatis.session.LocalCacheScope.STATEMENT);
             factory.setConfiguration(configuration);
             factory.setDataSource(db.getDataSource());
-            factory.setMapperLocations(new ClassPathResource("mapper/GrantAuditMapper.xml"));
+            factory.setMapperLocations(new ClassPathResource("mapper/GrantAuditMapper.xml"),
+                    new ClassPathResource("mapper/ClaimMapper.xml"));
             SqlSessionFactory sessions = factory.getObject();
+            var queue = new SqlSessionTemplate(sessions).getMapper(ClaimMapper.class);
             var queries = new SqlSessionTemplate(sessions).getMapper(GrantAuditMapper.class);
             new TransactionTemplate(campaigns.tx.getTransactionManager()).executeWithoutResult(tx -> {
                 tx.setRollbackOnly();
@@ -111,6 +114,27 @@ class GrantReconciliationTest {
                         '2026-12-25 00:00:00',NOW()-INTERVAL 5 MINUTE)
                         """, event, claim, event, claim, claim, campaign, String.valueOf(i));
                 }
+                assertTrue(queue.hasAuditIndex());
+                assertEquals(0, queue.queueSummary().overdueCount());
+                db.update("UPDATE claim SET accepted_at=UTC_TIMESTAMP(6)-INTERVAL 120 SECOND WHERE campaign_id=?", campaign);
+                var top = queue.overdueBound();
+                var batch = queue.overduePage(null, top);
+                // A later eligible record must not extend this pass.
+                db.update("""
+                    INSERT INTO claim(id,campaign_id,customer_id,state,token,epoch,trace_id,accepted_at)
+                    VALUES(UUID(),?,102,'QUEUED',UUID(),1,UUID(),UTC_TIMESTAMP(6)-INTERVAL 120 SECOND)
+                    """, campaign);
+                assertNotEquals(top, queue.overdueBound());
+                var next = queue.overduePage(batch.getLast().key(), top);
+                var tail = queue.overduePage(next.getLast().key(), top);
+                assertEquals(List.of(50, 50, 1), List.of(batch.size(), next.size(), tail.size()));
+                assertEquals(top, tail.getFirst().key());
+                assertEquals(101, java.util.stream.Stream.of(batch, next, tail).flatMap(List::stream)
+                        .map(ClaimMapper.Evidence::claimId).distinct().count());
+                assertTrue(batch.stream().allMatch(r -> "UNRESOLVED".equals(r.outcome())));
+                assertEquals(102, queue.queueSummary().overdueCount());
+                db.update("UPDATE claim SET state='FAILED' WHERE campaign_id=? AND customer_id=102", campaign);
+                assertEquals(101, queue.queueSummary().overdueCount());
                 var bound = queries.upperBound("AUDIT_TEST");
                 var first = queries.inspectPage("AUDIT_TEST", null, bound);
                 var second = queries.inspectPage("AUDIT_TEST", first.getLast().key(), bound);
@@ -129,6 +153,7 @@ class GrantReconciliationTest {
                 assertOutcome(queries, bound, "CONFLICT");
                 db.update("UPDATE claim SET state='FAILED',reason='COUPON_EXPIRED' WHERE id=?", target.claimId());
                 assertOutcome(queries, bound, "EXPIRED");
+                assertEquals(100, queue.queueSummary().queuedCount());
                 db.update("UPDATE claim SET state='GRANTED',reason=NULL WHERE id=?", target.claimId());
                 db.update("""
                     INSERT INTO benefit(id,claim_id,customer_id,campaign_id,rule_version,kind,issued_at,expires_at,state,holder_order_no)
@@ -138,11 +163,61 @@ class GrantReconciliationTest {
                 assertOutcome(queries, bound, "GRANTED");
                 db.update("UPDATE benefit SET customer_id=500 WHERE claim_id=?", target.claimId());
                 assertOutcome(queries, bound, "CONFLICT");
+                db.update("UPDATE claim SET state='QUEUED' WHERE id=?", target.claimId());
+                db.update("""
+                    UPDATE marketing_outbox SET event_type='Other'
+                    WHERE aggregate_id IN (SELECT id FROM claim WHERE campaign_id=?) AND status='AUDIT_TEST'
+                    """, campaign);
+                var missing = queue.overduePage(null, top);
+                assertTrue(missing.stream().allMatch(r -> r.eventId() == null));
+                assertTrue(missing.stream().anyMatch(r -> "MISSING_OUTBOX".equals(r.outcome())));
+                db.update("UPDATE claim SET state='FAILED' WHERE campaign_id=? AND id!=?", campaign, target.claimId());
+                assertEquals("CONFLICT", queue.overduePage(null, top).getFirst().outcome());
+                db.update("UPDATE benefit SET customer_id=501,claim_id=UUID() WHERE claim_id=?", target.claimId());
+                // Even without matching benefit evidence the orphan inbox alone proves a conflict.
+                assertEquals("CONFLICT", queue.overduePage(null, top).getFirst().outcome());
+                db.update("UPDATE claim SET state='FAILED' WHERE id=?", target.claimId());
+                assertNull(queue.overdueBound());
+                assertNull(queue.queueSummary().oldestQueuedSeconds());
+                assertEquals(0, queue.queueSummary().queuedCount());
             });
         }
     }
 
     private void assertOutcome(GrantAuditMapper queries, Key bound, String expected) {
         assertEquals(expected, queries.inspectPage("AUDIT_TEST", null, bound).getFirst().outcome());
+    }
+
+    @Test
+    void enhancedRetriesIndependentlyAndRotatesHistory() {
+        when(manager.getTransaction(any())).thenAnswer(call -> new SimpleTransactionStatus());
+        var job = new GrantReconciliation(mapper, manager, claims, true);
+        assertFalse(audit.useQueueFirst());
+        verifyNoInteractions(claims);
+        when(claims.hasAuditIndex()).thenReturn(false, true);
+        assertFalse(job.useQueueFirst());
+        assertTrue(job.useQueueFirst());
+        var limit = new ClaimMapper.Bound(time, "end");
+        when(claims.overdueBound()).thenReturn(limit);
+        var page = IntStream.range(0, 50).mapToObj(i -> new ClaimMapper.Evidence(time,
+                row(i, "").claimId(), row(i, "").eventId(), "SENT", "UNRESOLVED")).toList();
+        when(claims.overduePage(null, limit)).thenReturn(page);
+        var last = page.getLast().key();
+        when(claims.overduePage(last, limit)).thenThrow(new IllegalStateException()).thenReturn(List.of());
+        when(claims.queueSummary()).thenThrow(new IllegalStateException())
+                .thenReturn(new ClaimMapper.Summary(time, 0, 0, null, null));
+        job.scanEnhanced();
+        assertEquals(10, job.report("SENT", List.of(row(0, "UNRESOLVED")), 10, System.nanoTime()));
+        job.scanEnhanced();
+        job.scanEnhanced();
+        verify(claims, times(2)).overduePage(last, limit);
+        verify(claims).overdueBound();
+        verify(claims).queueSummary();
+        for (String state : List.of("DEAD", "PENDING", "SENT")) {
+            verify(mapper).upperBound(state);
+        }
+        job.scanEnhanced();
+        assertFalse(job.stale(System.nanoTime()));
+        assertTrue(job.stale(System.nanoTime() + TimeUnit.SECONDS.toNanos(91)));
     }
 }

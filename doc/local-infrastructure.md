@@ -396,13 +396,26 @@ mvn -pl fluxcore-marketing,fluxcore-order,fluxcore-user,fluxcore-gateway -am pac
 
 ### 营销发放对账与商城首查
 
-两个开关独立，默认关闭，无需改表。日常验收使用已有营销环境。
+商城首查与 Marketing 历史核对独立，默认关闭，均无需改表。下述领取优先模式另需 V2 索引。
 
 - Mall 在本机开发环境文件设置 `VITE_FLASH_DELAY_FIRST_CHECK=true` 后重启 Vite，静态包需要重新构建。首页 → 限时秒杀 → 活动详情 → 抢购买资格。仅新受理的 202 排队秒杀在 400–650 ms 后首次自动核对。可提前手查。写入结果未知立即核对，禁止自动重交。移除开关重启或重新构建恢复原节奏。
 - Marketing 在一台 marketing-local 实例追加 `--fluxcore.marketing.grant-reconciliation.enabled=true` 并重启。看 grant audit 日志中的 status、counts、visited、complete、lastSuccess 和 oldestUnresolvedSeconds。每 30 秒独立扫描，DEAD 直接核对，其他记录满 120 秒判定，扫描周期随历史量增长。停用时去掉参数并重启。
 - CHECK_FAILED 表示检查失败，先看数据库连接与索引。CONFLICT 先保留证据并核对归属。UNRESOLVED 核对租约、权限、发送次数和消费积压，稍后用新快照复查。DEAD 且 GRANTED 已发放，EXPIRED 为券过期失败。不得凭发送状态重投、改状态、退额或补发。
 
-用只读账号连接营销库。把样本事件 ID 绑定到下列查询的问号，只核对必要字段。若仅知道领取 ID，先按 marketing_outbox 的 aggregate_id 和 event_type 查找对应事件。查不到须单独调查，自动扫描无法覆盖缺失的发件记录。
+`oldestUnresolvedSeconds` 仅表示当前状态本页未决事件的最大年龄，0 不代表其他页已清零。120 秒是判龄门槛，发现时间还取决于扫描位置。排查漏报时可按活动执行[排队领取反查](experiments/2026-12-26/inspect-queued.sql)，结合[实验边界](experiments/2026-12-26/README.md)解读。
+
+#### 领取优先模式（隔离验证）
+
+1. 先看[对照实验与启用门槛](experiments/2026-12-26/queue-first.md)。日常环境需单独安排维护。在独立维护连接上核对目标库、UTC、表结构、长事务、元数据锁、磁盘和现有索引。若已存在同名索引先检查列序和可见性，不重复执行。
+2. 由维护账号一次执行 [V2 迁移](../fluxcore-marketing/src/main/resources/db/migration/V2__claim_audit_index.sql)，等待元数据锁最多 5 秒，要求 INPLACE 与 LOCK=NONE。失败时断开维护连接、排查阻塞，禁止降级为阻塞建表。用 `SHOW INDEX FROM claim` 确认 ix_claim_audit 可见且依次为 state、accepted_at、id，保留 ix_queue。应用无需 DDL 权限。
+3. 部署新版，仅在一台已开总开关的 Marketing 实例追加 `--fluxcore.marketing.grant-reconciliation.queue-first-enabled=true` 后重启。启动时索引校验不通过会记录错误并沿用历史模式。修复后需重启。运行期间索引不可用会报告 CHECK_FAILED。
+4. 检查 `status=QUEUED` 的 counts、missingOutbox 和 complete。按数据库 UTC 受理时间反查满 120 秒的领取，每轮冻结上界，每批最多 50 条，周期结束后等 10 秒。另轮转 DEAD、PENDING、SENT，每次一个状态。MISSING_OUTBOX 用领取 ID 查证，若同时冲突则记 CONFLICT 并保留缺失标志。分类与历史页命中可能重合，不能相加。
+5. 首周期及之后每三个周期看 `grant audit global`。sampledAt 为 UTC，queuedCount 和 overdueCount 分别统计排队总数与超龄数，两个 oldest 字段从领取受理时间计算。空队列数量为 0，年龄为 null。CHECK_FAILED、UNKNOWN、STALE 或日志停止超过 90 秒均不能认定已清空。多个实例只选同一库最新有效样本。
+6. 回退时去掉子开关重启，确认恢复 30 秒历史调度。压力仍高可关总开关。索引保留，另行评估移除。无需回写领取、重投事件或重建其他服务。
+
+#### 手工复核发放证据
+
+用只读账号连接营销库。把样本事件 ID 绑定到下列查询的问号，只核对必要字段。若仅知道领取 ID，先按 marketing_outbox 的 aggregate_id 和 event_type 查找对应事件。查不到须单独调查，仅历史扫描时无法覆盖缺失的发件记录。
 
 ```sql
 SELECT o.event_id, o.status, o.attempts, o.due_at, c.id AS claim_id, c.state,

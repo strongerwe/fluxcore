@@ -15,6 +15,24 @@
                  WHEN o.event_type != 'GrantBenefit'
                    OR (o.status != 'DEAD' AND o.created_at > UTC_TIMESTAMP(6) - INTERVAL 120 SECOND)
                    THEN 'SKIP'
+                 <include refid="classification"/>
+               END AS outcome
+        FROM (
+            SELECT due_at, event_id, aggregate_id, event_type, status, created_at, envelope
+            FROM marketing_outbox FORCE INDEX (ix_due)
+            WHERE status = #{status}
+            <if test="after != null">
+                AND (due_at > #{after.dueAt} OR (due_at = #{after.dueAt} AND event_id > #{after.eventId}))
+            </if>
+            AND (due_at &lt; #{upper.dueAt} OR (due_at = #{upper.dueAt} AND event_id &lt;= #{upper.eventId}))
+            ORDER BY due_at, event_id LIMIT 50
+        ) o
+        LEFT JOIN claim c ON c.id = o.aggregate_id
+        <include refid="evidence"/>
+        ORDER BY o.due_at, o.event_id
+    </select>
+
+    <sql id="classification">
                  WHEN c.id IS NULL OR a.id IS NULL
                    OR EXISTS (SELECT 1 FROM trade_message_conflict f WHERE f.source_id = o.event_id)
                    OR NOT COALESCE(
@@ -34,23 +52,13 @@
                  WHEN c.state = 'FAILED' AND a.kind = 'COUPON' AND c.reason = 'COUPON_EXPIRED'
                       AND i.event_id IS NOT NULL AND b.id IS NULL THEN 'EXPIRED'
                  ELSE 'CONFLICT'
-               END AS outcome
-        FROM (
-            SELECT due_at, event_id, aggregate_id, event_type, status, created_at, envelope
-            FROM marketing_outbox FORCE INDEX (ix_due)
-            WHERE status = #{status}
-            <if test="after != null">
-                AND (due_at > #{after.dueAt} OR (due_at = #{after.dueAt} AND event_id > #{after.eventId}))
-            </if>
-            AND (due_at &lt; #{upper.dueAt} OR (due_at = #{upper.dueAt} AND event_id &lt;= #{upper.eventId}))
-            ORDER BY due_at, event_id LIMIT 50
-        ) o
-        LEFT JOIN claim c ON c.id = o.aggregate_id
+    </sql>
+
+    <sql id="evidence">
         LEFT JOIN campaign a ON a.id = c.campaign_id
         LEFT JOIN marketing_inbox i ON i.event_id = o.event_id
         LEFT JOIN marketing_inbox ai ON ai.aggregate_id = o.aggregate_id AND ai.event_type = o.event_type
         LEFT JOIN benefit b ON b.claim_id = c.id
         LEFT JOIN benefit ab ON ab.customer_id = c.customer_id AND ab.campaign_id = c.campaign_id
-        ORDER BY o.due_at, o.event_id
-    </select>
+    </sql>
 </mapper>
