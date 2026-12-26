@@ -133,3 +133,5 @@ P0.1 [领取优先与全局快照](doc/experiments/2026-12-26/queue-first.md)已
 P1 [订单预览尾延迟定位](doc/experiments/2026-12-26/preview-latency.md)完成首轮隔离验证。确认 Auth 到期复核锁等待和并发认证竞争，商品与库存偶发慢请求仍需细分。增强对账继续暂停启用。
 
 P2 设计异常消息人工处置权限、幂等与审计。
+
+晚间 P1.1、P1.2 [认证链路联合设计 v1](openspec/changes/reduce-checkout-auth-contention/design.md)待确认。次日优先评审提前复核与预览本人地址合并读取。保持 [Day 9 日报](Daily-Work-Report.md#2026-12-26--day-9-营销对账与订单预览尾延迟) 中的性能验收待办。
