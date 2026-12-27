@@ -341,4 +341,17 @@ class AuthFlowTest {
             assertTrue(limited.body().contains("600 秒"));
         }
     }
+
+    @Test
+    void unavailableMachineReviewReturns503() throws Exception {
+        try (var machines = mockConstruction(MachineSecretEncoder.class, (encoder, context) ->
+                doThrow(new AuthenticationServiceException("review timeout")).when(encoder).matches(any(), any()));
+             var server = new SpringApplicationBuilder(AuthApplication.class).profiles("staff-local")
+                     .run("--server.port=0", "--fluxcore.auth.machine-secret.early-review-enabled=true")) {
+            base = URI.create("http://[::1]:" + ((ServletWebServerApplicationContext) server).getWebServer().getPort());
+            var result = post(api, "/oauth2/introspect", "token=invalid", 503);
+            assertEquals("temporarily_unavailable", json.readTree(result.body()).path("error").asText());
+            verify(machines.constructed().getFirst()).matches(any(), any());
+        }
+    }
 }

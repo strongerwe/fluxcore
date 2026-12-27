@@ -456,7 +456,18 @@ mvn verify
 python3 scripts/check-services.py
 ```
 
-若商城订单预览约 5 秒后返回 503，先按 TraceId 对照 Gateway 的 elapsedMs 和 Order 的 checkout 日志。elapsedUs 使用微秒，authenticate 包含身份复核，body 为读取解析，addresses 为地址查询，直购查 product，购物车查 cart。阶段退出时才记录，缺少一段日志不能单独证明下游超时。
+若商城订单预览约 5 秒后返回 503，先按 TraceId 对照 Gateway 的 elapsedMs 和 Order 的 checkout 日志。elapsedUs 使用微秒，local 为本地验签和范围检查，me 为本人查询，body 为读取解析，addresses 为地址查询，直购查 product，购物车查 cart。inventory 按 SKU 记录并发调用，persist 为预览落库，不能将并行耗时直接相加。阶段退出时才记录，缺少一段日志不能单独证明下游超时。
+
+### 预览认证实验开关
+
+仅供[隔离验收](../openspec/changes/reduce-checkout-auth-contention/review.md)，两项默认均为 false。修改对应进程启动参数后重启该副本，不覆盖运行中的 JAR。日常服务不添加这些参数。
+
+|服务|隔离实例参数|检查方法|
+|---|---|---|
+|Auth|`--fluxcore.auth.machine-secret.early-review-enabled=true`|连续访问时查 `machine domain` 日志。每域首次 cold，完整成功满 45 秒后首个命中 early，60 秒起拒绝沿用旧结果。等待者最多等 500 ms，超时返回 503。每次仍内省令牌。|
+|Order|`--fluxcore.order.preview.combined-address-enabled=true`|按同一 TraceId 核查直购预览仅一次 addresses、无 me，User 有一次内省。购物车和营销仍各自鉴权。提交重新查询本人并核价。|
+
+回退时移除相应参数或显式设置为 false 并重启。重启 Auth 后重新登录，确认旧令牌拒绝。双关时直购预览恢复 me 和 addresses 两次调用。无数据库迁移。
 
 ```sh
 pid=$(lsof -nP -t -iTCP:18085 -sTCP:LISTEN)

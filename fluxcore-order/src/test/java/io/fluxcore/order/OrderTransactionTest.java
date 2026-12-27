@@ -46,11 +46,20 @@ class OrderTransactionTest {
         var in = new Intent("DIRECT", "1", "1", null, "1", "1", 2);
         var quote = new Quote(in, new Shipping("示例", "13800000000", "省", "市", "区", "路"),
                 List.of(new Line("1", "1", 2, "样品", Map.of(), 22900, 45800)), 45800);
-        when(remote.quote(user, in)).thenReturn(quote);
+        when(remote.quote(user, in)).thenThrow(new Failure(409, "ADDRESS_CHANGED")).thenReturn(quote);
+        doThrow(io.fluxcore.security.AdminTokens.invalid()).doNothing().when(remote).verifyActor(user, true);
         tx.executeWithoutResult(t -> {
             t.setRollbackOnly();
             String id = (String) ((Map<?, ?>) store.preview(user.id(), quote)).get("previewId");
+            assertEquals("ADDRESS_CHANGED", assertThrows(Failure.class,
+                    () -> store.submit(user, id, remote)).getMessage());
+            verify(remote, never()).verifyActor(any(), anyBoolean());
+            assertNull(store.find(user.id(), id));
+            assertThrows(org.springframework.security.oauth2.core.OAuth2AuthenticationException.class,
+                    () -> store.submit(user, id, remote));
+            assertNull(store.find(user.id(), id));
             var accepted = store.submit(user, id, remote);
+            verify(remote, times(2)).verifyActor(user, true);
             String no = accepted.receipt().orderNo();
             assertTrue(accepted.created());
             assertFalse(store.submit(user, id, remote).created());

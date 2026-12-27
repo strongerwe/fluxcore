@@ -88,9 +88,13 @@ class Checkout implements AutoCloseable {
     private final ObjectMapper json;
 
     private boolean marketing;
+    private boolean combinedAddress;
+
+    record Preview(Actor actor, JsonNode book) {}
 
     @org.springframework.beans.factory.annotation.Autowired
     void configure(org.springframework.core.env.Environment env) {
+        combinedAddress = env.getProperty("fluxcore.order.preview.combined-address-enabled", Boolean.class, false);
         marketing = env.matchesProfiles("marketing-local") && env.getProperty("fluxcore.marketing.checkout",Boolean.class,true);
     }
 
@@ -99,6 +103,24 @@ class Checkout implements AutoCloseable {
     }
 
     Actor authenticate(HttpServletRequest request, boolean customer, String trace) {
+        var actor = localActor(request, customer, trace);
+        verifyActor(actor, customer);
+        return actor;
+    }
+
+    Preview previewIdentity(HttpServletRequest request, String trace) {
+        var actor = timed(trace, "local", () -> localActor(request, true, trace));
+        if (combinedAddress) {
+            return new Preview(actor, addresses(actor));
+        }
+        timed(trace, "me", () -> {
+            verifyActor(actor, true);
+            return actor;
+        });
+        return new Preview(actor, null);
+    }
+
+    Actor localActor(HttpServletRequest request, boolean customer, String trace) {
         var headers = Collections.list(request.getHeaders("Authorization"));
         if (headers.size() != 1 || !headers.getFirst().regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw invalid();
@@ -107,10 +129,8 @@ class Checkout implements AutoCloseable {
         var token = headers.getFirst();
         var jwt = (customer ? mall : staff).verify(token.substring(7), trace);
         requireScope(jwt, domain);
-        var actor = new Actor(Long.parseLong(jwt.getSubject().substring(domain.prefix.length())), token, trace,
+        return new Actor(Long.parseLong(jwt.getSubject().substring(domain.prefix.length())), token, trace,
                 System.nanoTime() + TimeUnit.SECONDS.toNanos(6));
-        verifyActor(actor, customer);
-        return actor;
     }
 
     void verifyActor(Actor actor, boolean customer) {
@@ -123,7 +143,7 @@ class Checkout implements AutoCloseable {
         }
     }
 
-    private JsonNode get(Actor a, int port, String path) {
+    JsonNode get(Actor a, int port, String path) {
         long remaining = a.deadline - System.nanoTime();
         if (remaining <= 0) {
             throw unavailable();
@@ -161,8 +181,31 @@ class Checkout implements AutoCloseable {
         }
     }
 
-    Quote quote(Actor a, Intent in) {
-        var book = timed(a.trace, "addresses", () -> get(a, 18082, "mall/addresses"));
+    private JsonNode addresses(Actor actor) {
+        var book = timed(actor.trace, "addresses", () -> get(actor, 18082, "mall/addresses"));
+        if (!text(book, "version").matches("0|[1-9][0-9]{0,18}") || !book.path("items").isArray()) {
+            throw unavailable();
+        }
+        var ids = new HashSet<String>();
+        for (var item : book.get("items")) {
+            var id = text(item, "id");
+            if (!id.matches("[1-9][0-9]{0,18}") || !ids.add(id)) {
+                throw unavailable();
+            }
+            for (String key : List.of("recipient", "phone", "province", "city", "district", "detail")) {
+                text(item, key);
+            }
+        }
+        return book;
+    }
+
+    Quote quote(Actor actor, Intent in) {
+        return quote(new Preview(actor, null), in);
+    }
+
+    Quote quote(Preview preview, Intent in) {
+        var a = preview.actor();
+        var book = preview.book() == null ? addresses(a) : preview.book();
         if (!in.addressVersion.equals(book.path("version").textValue())) {
             throw new Failure(409, "ADDRESS_CHANGED");
         }
@@ -206,8 +249,8 @@ class Checkout implements AutoCloseable {
         try (var pool = Executors.newFixedThreadPool(4, Thread.ofVirtual().factory())) {
             var jobs = new ArrayList<Future<String>>();
             for (var l : lines.values()) {
-                jobs.add(pool.submit(() -> get(a, 18084,
-                        "mall/products/" + l.productId + "/skus/" + l.skuId + "/availability").path("status").asText()));
+                jobs.add(pool.submit(() -> timed(a.trace, "inventory", () -> get(a, 18084,
+                        "mall/products/" + l.productId + "/skus/" + l.skuId + "/availability").path("status").asText())));
             }
             for (var job : jobs) {
                 switch (job.get()) {

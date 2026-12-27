@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CountDownLatch;
+import org.springframework.security.authentication.AuthenticationServiceException;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
@@ -30,11 +32,36 @@ final class MachineSecretEncoder implements PasswordEncoder {
     private final PasswordEncoder delegate;
     private final LongSupplier clock;
     private final SecretKey key;
+    private static final long EARLY = TimeUnit.SECONDS.toNanos(45);
+    private static final long WAIT = TimeUnit.MILLISECONDS.toNanos(500);
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(MachineSecretEncoder.class);
+    private final boolean earlyReview;
+    private final String domain;
     private volatile Entry verified;
+    private Review pending;
+
+    private static final class Review {
+        final CountDownLatch done = new CountDownLatch(1);
+        final byte[] fingerprint;
+        int waiters;
+        boolean success;
+        boolean failed;
+
+        Review(byte[] fingerprint) {
+            this.fingerprint = fingerprint;
+        }
+    }
 
     private record Entry(byte[] fingerprint, long started) {}
 
     MachineSecretEncoder(String configuredHash, PasswordEncoder delegate, LongSupplier clock) {
+        this(configuredHash, delegate, clock, false, "default");
+    }
+
+    MachineSecretEncoder(String configuredHash, PasswordEncoder delegate, LongSupplier clock,
+                         boolean earlyReview, String domain) {
+        this.earlyReview = earlyReview;
+        this.domain = domain;
         this.configuredHash = configuredHash;
         this.delegate = delegate;
         this.clock = clock;
@@ -51,6 +78,9 @@ final class MachineSecretEncoder implements PasswordEncoder {
             return delegate.matches(raw, encoded);
         }
         byte[] fingerprint = fingerprint(raw);
+        if (earlyReview) {
+            return review(raw, fingerprint);
+        }
         if (hit(fingerprint)) {
             return true;
         }
@@ -63,6 +93,71 @@ final class MachineSecretEncoder implements PasswordEncoder {
             }
             verified = new Entry(fingerprint, clock.getAsLong());
             return true;
+        }
+    }
+
+    // 配置与域在实例生命周期内不可变。锁只保护选举与发布，完整校验和等待都在锁外。
+    private boolean review(CharSequence raw, byte[] candidate) {
+        long start = System.nanoTime();
+        Review current;
+        boolean leader;
+        String kind;
+        synchronized (this) {
+            Entry entry = verified;
+            if (entry != null && !MessageDigest.isEqual(entry.fingerprint(), candidate)) {
+                return false;
+            }
+            long age = entry == null ? TTL : clock.getAsLong() - entry.started();
+            if (age < EARLY || (age < TTL && pending != null)) {
+                return true;
+            }
+            kind = entry == null ? "cold" : age < TTL ? "early" : "expired";
+            leader = pending == null;
+            if (leader) {
+                pending = new Review(candidate);
+            } else if (!MessageDigest.isEqual(pending.fingerprint, candidate)) {
+                return false;
+            } else {
+                pending.waiters++;
+            }
+            current = pending;
+        }
+        if (!leader) {
+            return await(current, candidate, start);
+        }
+
+        boolean success = false;
+        boolean failed = true;
+        try {
+            success = delegate.matches(raw, configuredHash);
+            failed = false;
+            return success;
+        } catch (RuntimeException failure) {
+            throw new AuthenticationServiceException("服务凭据复核不可用", failure);
+        } finally {
+            synchronized (this) {
+                verified = success ? new Entry(candidate, clock.getAsLong()) : null;
+                current.success = success;
+                current.failed = failed;
+                pending = null;
+                current.done.countDown();
+            }
+            LOG.info("machine domain={} review={} elapsedUs={} result={} waiters={}", domain, kind,
+                    TimeUnit.NANOSECONDS.toMicros(System.nanoTime() - start),
+                    failed ? "error" : success ? "ok" : "rejected", current.waiters);
+        }
+    }
+
+    private boolean await(Review current, byte[] candidate, long start) {
+        try {
+            if (!current.done.await(WAIT - (System.nanoTime() - start), TimeUnit.NANOSECONDS)
+                    || current.failed || System.nanoTime() - start >= WAIT) {
+                throw new AuthenticationServiceException("服务凭据复核不可用");
+            }
+            return current.success && hit(candidate);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AuthenticationServiceException("服务凭据复核中断", interrupted);
         }
     }
 

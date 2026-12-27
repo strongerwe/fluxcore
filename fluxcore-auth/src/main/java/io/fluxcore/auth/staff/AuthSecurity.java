@@ -113,9 +113,10 @@ class AuthSecurity {
     @Bean
     @Order(1)
     SecurityFilterChain protocol(HttpSecurity http, StaffGrants grants, StaffDirectory directory,
-                                 @Value("${fluxcore.introspection-hash}") String hash) throws Exception {
+                                 @Value("${fluxcore.introspection-hash}") String hash,
+                                 @Value("${fluxcore.auth.machine-secret.early-review-enabled:false}") boolean earlyReview) throws Exception {
         var machine = new MachineSecretEncoder("{bcrypt}" + hash,
-                PasswordEncoderFactories.createDelegatingPasswordEncoder(), System::nanoTime);
+                PasswordEncoderFactories.createDelegatingPasswordEncoder(), System::nanoTime, earlyReview, realm.site());
         var server = OAuth2AuthorizationServerConfigurer.authorizationServer();
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(realm.origin()));

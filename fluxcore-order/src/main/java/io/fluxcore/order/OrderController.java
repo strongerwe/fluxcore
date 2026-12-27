@@ -58,9 +58,8 @@ class OrderController extends PrivateEndpoint {
             if (!route.methods.contains(req.getMethod())) {
                 throw new Failure(405, "INVALID_ARGUMENT");
             }
-            var actor = route == OrderRoute.PREVIEW
-                    ? timed(trace, "authenticate", () -> remote.authenticate(req, route.mall(), trace))
-                    : remote.authenticate(req, route.mall(), trace);
+            var preview = route == OrderRoute.PREVIEW ? remote.previewIdentity(req, trace) : null;
+            var actor = preview == null ? remote.authenticate(req, route.mall(), trace) : preview.actor();
             long owner = actor.id();
             Object data;
             int status = 200;
@@ -94,7 +93,8 @@ class OrderController extends PrivateEndpoint {
                     case PREVIEW -> {
                         var intent = intent(body);
                         store.unused(owner, intent.cartVersion());
-                        data = store.preview(owner, remote.quote(actor, intent));
+                        var quote = remote.quote(preview, intent);
+                        data = timed(trace, "persist", () -> store.preview(owner, quote));
                     }
                     case ORDERS -> {
                         var id = body.path("previewId").textValue();

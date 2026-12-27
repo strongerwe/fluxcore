@@ -134,4 +134,10 @@ P1 [订单预览尾延迟定位](doc/experiments/2026-12-26/preview-latency.md)�
 
 P2 设计异常消息人工处置权限、幂等与审计。
 
-晚间 P1.1、P1.2 [认证链路联合设计 v1](openspec/changes/reduce-checkout-auth-contention/design.md)待确认。次日优先评审提前复核与预览本人地址合并读取。保持 [Day 9 日报](Daily-Work-Report.md#2026-12-26--day-9-营销对账与订单预览尾延迟) 中的性能验收待办。
+晚间 P1.1、P1.2 [认证链路联合设计 v1](openspec/changes/reduce-checkout-auth-contention/design.md)已于 Day 10 确认，提前复核与预览本人地址合并读取已实现，见[隔离验证记录](openspec/changes/reduce-checkout-auth-contention/review.md)。两个开关默认关闭。保持 [Day 9 日报](Daily-Work-Report.md#2026-12-26--day-9-营销对账与订单预览尾延迟) 中的性能验收待办。
+
+## 2026-12-27 · Day 10 订单预览认证优化
+
+P0 [四组隔离对照](doc/experiments/2026-12-27/checkout-auth.md)完成。双开时同步抢购预览 P95 中位数下降 32.1%。本机 Auth、Order 已通过 IDEA 启用本次实验参数，代码默认关闭。等待商城完整下单人工验收，暂不归档。
+
+P1 [营销增强对账](openspec/changes/prioritize-queued-grant-reconciliation/review.md)仍需固定认证双开后独立复测 A/B/C 三组。今日未切换营销开关。详见 [Day 10 日报](Daily-Work-Report.md#2026-12-27--day-10-订单预览认证优化与四组对照)。
