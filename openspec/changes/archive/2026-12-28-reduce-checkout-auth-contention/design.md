@@ -2,7 +2,7 @@
 
 ## 需求与现状
 
-Day 9 P1.1、P1.2，待确认。阅读顺序为[提案](proposal.md)、[认证规格](specs/admin-access/spec.md)、[预览规格](specs/order-checkout/spec.md)。依据开发分支 `61bccf2c` 的[实测报告](../../../doc/experiments/2026-12-26/preview-latency.md)。保留 JDK 25、Maven BOM、Spring Security 和原有 MySQL 8.4 访问方式。以下时效与收益均待验证。
+Day 9 P1.1、P1.2，待确认。阅读顺序为[提案](proposal.md)、[认证规格](specs/admin-access/spec.md)、[预览规格](specs/order-checkout/spec.md)。依据开发分支 `61bccf2c` 的[实测报告](../../../../doc/experiments/2026-12-26/preview-latency.md)。保留 JDK 25、Maven BOM、Spring Security 和原有 MySQL 8.4 访问方式。以下时效与收益均待验证。
 
 |现象|证据|本版目标|
 |---|---|---|
@@ -27,7 +27,7 @@ Day 9 P1.1、P1.2，待确认。阅读顺序为[提案](proposal.md)、[认证�
 
 ### P1.1 Auth 在有效期内提前复核
 
-[MachineSecretEncoder](../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/MachineSecretEncoder.java) 仅用于 [AuthSecurity](../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/AuthSecurity.java) 已限定的内省服务身份。沿用每域、每进程独立的密钥指纹、配置哈希绑定、恒定时间比对和完整 BCrypt。普通用户密码逻辑不参与。建议开关 `fluxcore.auth.machine-secret.early-review-enabled`，默认 false。
+[MachineSecretEncoder](../../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/MachineSecretEncoder.java) 仅用于 [AuthSecurity](../../../../fluxcore-auth/src/main/java/io/fluxcore/auth/staff/AuthSecurity.java) 已限定的内省服务身份。沿用每域、每进程独立的密钥指纹、配置哈希绑定、恒定时间比对和完整 BCrypt。普通用户密码逻辑不参与。建议开关 `fluxcore.auth.machine-secret.early-review-enabled`，默认 false。
 
 |距最近完整成功的单调时间|当前请求行为|
 |---|---|
@@ -42,17 +42,17 @@ Day 9 P1.1、P1.2，待确认。阅读顺序为[提案](proposal.md)、[认证�
 
 ### P1.2 Order 复用 User 已认证的本人地址读取
 
-建议开关 `fluxcore.order.preview.combined-address-enabled`，默认 false。只在 POST `/api/mall/order-previews` 生效。[Checkout](../../../fluxcore-order/src/main/java/io/fluxcore/order/Checkout.java) 当前先查本人，再在 quote 中查地址。[MallAuthentication](../../../fluxcore-user/src/main/java/io/fluxcore/user/customer/MallAuthentication.java) 已逐次验签、校验授权范围、内省并按 session_version 查当前账号。[AddressController](../../../fluxcore-user/src/main/java/io/fluxcore/user/customer/AddressController.java) 从认证主体取 owner，单条查询读取版本和地址。复用这条链路，无需新增接口。
+建议开关 `fluxcore.order.preview.combined-address-enabled`，默认 false。只在 POST `/api/mall/order-previews` 生效。[Checkout](../../../../fluxcore-order/src/main/java/io/fluxcore/order/Checkout.java) 当前先查本人，再在 quote 中查地址。[MallAuthentication](../../../../fluxcore-user/src/main/java/io/fluxcore/user/customer/MallAuthentication.java) 已逐次验签、校验授权范围、内省并按 session_version 查当前账号。[AddressController](../../../../fluxcore-user/src/main/java/io/fluxcore/user/customer/AddressController.java) 从认证主体取 owner，单条查询读取版本和地址。复用这条链路，无需新增接口。
 
 1. Gateway 与 Order 保留 JWT 域、签名、时效、主体、作用域和单一授权头检查。Order 从已验证的商城主体提取 ID，暂不将其视作已通过实时检查。禁止调用方指定 owner、下游主机或身份头。
 2. 在当前 authenticate 位置，Order 使用同一不可变 Bearer 值和 TraceId 向既有受信 User 地址发送 GET `/api/mall/addresses`。不转发浏览器自报身份，不跟随重定向。User 继续按该令牌主体、当前账号版本和 customer:self 授权读取。只有成功且响应结构有效后才允许进入订单逻辑。
 3. 请求内传递已核验身份和本次地址簿，仅供这一次预览使用。主体一致性的依据从显式比较 me.id 变为两端独立验证同一令牌并仅按其主体查询。地址响应只有 version 和 items，不从地址 ID 反推买家。若两端主体解析不能证明一致，保留原路径，禁止以跳过认证代替合并。
-4. 解析预览参数，保留原 cartVersion 检查及地址版本和选中 ID 校验，只组装选中的配送快照。quote 复用此次地址结果，其他服务各自鉴权。提交走原 [OrderStore](../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderStore.java) 流程，再读取、核价及 verifyActor，禁止把预览结果当提交授权。
+4. 解析预览参数，保留原 cartVersion 检查及地址版本和选中 ID 校验，只组装选中的配送快照。quote 复用此次地址结果，其他服务各自鉴权。提交走原 [OrderStore](../../../../fluxcore-order/src/main/java/io/fluxcore/order/OrderStore.java) 流程，再读取、核价及 verifyActor，禁止把预览结果当提交授权。
 5. 合并会把地址读取前移到请求体解析之前，合法身份的畸形请求也可能产生一次地址查询。保留入口体积上限，验证混合故障的错误优先级。地址读取后并发注销或改址的在途窗口需单独验证，后续请求和提交必须识别撤权与版本变化。本版不增加跨域事务。
 
 ## 接口、事件与故障处理
 
-[接口边界](../../../doc/api/README.md)不变。401、403 按原有身份与权限规则处理。地址缺失、不属于本人或版本过期沿用 409 ADDRESS_CHANGED，不泄露他人地址。依赖断连、超时或响应损坏按原不可用处理，不通过再次请求 me 绕过失败。Order 当前 6 秒总预算和每次调用最多 2 秒保持。没有新事件、补偿或重试。
+[接口边界](../../../../doc/api/README.md)不变。401、403 按原有身份与权限规则处理。地址缺失、不属于本人或版本过期沿用 409 ADDRESS_CHANGED，不泄露他人地址。依赖断连、超时或响应损坏按原不可用处理，不通过再次请求 me 绕过失败。Order 当前 6 秒总预算和每次调用最多 2 秒保持。没有新事件、补偿或重试。
 
 按请求记录预览本地校验、本人地址往返、商品、库存及落库耗时。合并后只记一次地址往返，未执行阶段不报零。Auth 仅记域、复核类型、耗时、结果和等待数。禁止日志记录原始令牌、机器凭据、指纹、地址、买家或请求体。
 
@@ -66,10 +66,10 @@ Day 9 P1.1、P1.2，待确认。阅读顺序为[提案](proposal.md)、[认证�
 
 ## 发布、验证与回滚
 
-- 隔离副本先双关，分别只启用 Auth、只启用 Order、同时启用。每组至少三轮交错，每轮预热后覆盖至少三个完整 60 秒窗口，固定商品、地址、历史量、营销模式与连接池。复用 [I/S/O/M 四种负载](../../../doc/experiments/2026-12-26/preview-latency.md)，补低流量跨截止和双实例轮换。逐轮报告样本数、P50/P95/P99、最大值、锁等待、User 往返、取连接及占用、超时、限流和状态变化。
+- 隔离副本先双关，分别只启用 Auth、只启用 Order、同时启用。每组至少三轮交错，每轮预热后覆盖至少三个完整 60 秒窗口，固定商品、地址、历史量、营销模式与连接池。复用 [I/S/O/M 四种负载](../../../../doc/experiments/2026-12-26/preview-latency.md)，补低流量跨截止和双实例轮换。逐轮报告样本数、P50/P95/P99、最大值、锁等待、User 往返、取连接及占用、超时、限流和状态变化。
 - 建议验收标准为稳定流量下同代提前复核不阻塞其他有效命中，预览直连 User 次数 2→1，同时开启后同步抢购组预览 P95 中位数较同批双关下降至少 10%。任一组普通预览或发放 P95 比对应基线上升超过 10%、新增超时、错误授权或重复写入即暂停。保留异常批次，不合并各轮分位数冒充总体值。
-- 按[防复发清单](../../../doc/FluxCore-Bug防复发清单.md)回归 BUG-007（P15、P18，隔离构建、首次业务调用和重建后复测）、BUG-009（P16，断连错误映射）、BUG-011（P18，结果未知只查询）、BUG-012（P18，实例独立统计）。实施后执行相关 Maven 测试、Java 大括号与重写检查、OpenSpec 严格校验。
-- 独立回退任一开关并重启对应隔离实例，双关回到当前版本。回退后重验冷启动、注销、地址变更和提交。通过后仍需单独重跑[营销 A/B/C 验收](../prioritize-queued-grant-reconciliation/review.md)，不据本变更关闭该待办。
+- 按[防复发清单](../../../../doc/FluxCore-Bug防复发清单.md)回归 BUG-007（P15、P18，隔离构建、首次业务调用和重建后复测）、BUG-009（P16，断连错误映射）、BUG-011（P18，结果未知只查询）、BUG-012（P18，实例独立统计）。实施后执行相关 Maven 测试、Java 大括号与重写检查、OpenSpec 严格校验。
+- 独立回退任一开关并重启对应隔离实例，双关回到当前版本。回退后重验冷启动、注销、地址变更和提交。通过后仍需单独重跑[营销 A/B/C 验收](../../prioritize-queued-grant-reconciliation/review.md)，不据本变更关闭该待办。
 
 ## 待确认事项
 

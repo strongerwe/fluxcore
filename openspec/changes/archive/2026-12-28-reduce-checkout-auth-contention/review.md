@@ -1,6 +1,6 @@
 # 预览认证链路 v1 验证记录
 
-[确认基线](design-confirmation.md) · [实施任务](tasks.md) · [性能记录](../../../doc/experiments/2026-12-27/checkout-auth.md) · [回退步骤](../../../doc/local-infrastructure.md#预览认证实验开关)
+[确认基线](design-confirmation.md) · [实施任务](tasks.md) · [性能记录](../../../../doc/experiments/2026-12-27/checkout-auth.md) · [回退步骤](../../../../doc/local-infrastructure.md#预览认证实验开关)
 
 ## 范围和代码评审
 
@@ -29,3 +29,9 @@ BUG-007 按隔离打包、冷启动首次业务请求和回退重建检查。BUG
 - `java scripts/CheckJavaBraces.java`、`mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt` 和 `java scripts/CheckJavaOverrides.java` 通过，169 个文件均无遗漏。
 - `openspec validate --all --strict` 和 `git diff --check` 通过。双开与双关各 8 条落库预览，分别含 5 条直购、3 条购物车。按 Order 分段逐条核对，双开均为一次 addresses、零次 me，双关均为一次 addresses、一次 me。
 - 12 个完整轮次达到三轮中位数目标，异常及发放统计上下界详见性能记录。隔离容器和服务均已停止，19080～19088 无监听。日常 6 个容器仍运行，18080～18089 健康接口和 5173、5174 首页均为 HTTP 200。等待用户验收，不启用、不归档。增强对账 A/B/C 仍待单独复测。
+
+## 2026-12-28 · 本机验收完成
+
+用户在本机验收后明确回复“验收完成”。本次验收范围为订单预览认证优化。启动时核对 Auth 提前复核、Order 合并地址读取均开启，10 个后端健康检查通过，两个前端首页可访问，9 个 RocketMQ 消费组无积压。
+
+验收前通过商城接口核对直购和购物车两条路径，各自不带券 69.99 元，使用满 40 减 5 元券后 64.99 元。四次预览均成功，权益保持可用、商品有货。准备阶段未代用户提交订单。营销增强对账的三组性能复测仍独立开放。

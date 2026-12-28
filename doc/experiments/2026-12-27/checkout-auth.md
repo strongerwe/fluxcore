@@ -1,6 +1,6 @@
 # 订单预览认证对照实验
 
-2026-12-27 · [联合设计 v1](../../../openspec/changes/reduce-checkout-auth-contention/design.md) · [功能验证](../../../openspec/changes/reduce-checkout-auth-contention/review.md)
+2026-12-27 · [联合设计 v1](../../../openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/design.md) · [功能验证](../../../openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/review.md)
 
 **双开在本机隔离对照达到三轮中位数目标。** 同步抢购时预览 P95 从 150.78 降至 102.40 ms，下降 32.1%，超过 10% 目标。普通预览下降 10.5%。双开每轮只有一次直接 User 往返，未观察到 MachineSecretEncoder 监视器阻塞事件。最慢同步预览仍为 327.12 ms，负责复核的请求仍可能承担一次 BCrypt。禁止据此自动切换日常服务或开启增强对账。
 

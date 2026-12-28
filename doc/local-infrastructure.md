@@ -460,7 +460,7 @@ python3 scripts/check-services.py
 
 ### 预览认证实验开关
 
-仅供[隔离验收](../openspec/changes/reduce-checkout-auth-contention/review.md)，两项默认均为 false。修改对应进程启动参数后重启该副本，不覆盖运行中的 JAR。日常服务不添加这些参数。
+[隔离验证及本机验收记录](../openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/review.md)，两项默认均为 false。修改对应进程启动参数后重启该副本，不覆盖运行中的 JAR。本机已授权的验收启动通过 IDEA 临时传入两项开关，常规启动仍默认关闭。
 
 |服务|隔离实例参数|检查方法|
 |---|---|---|

@@ -272,7 +272,7 @@
 - [x] P0.1 实现只读反查、全局快照、独立开关及 V2 索引。验证双实例、超时恢复、缺索引回退和同时间游标。Marketing 及依赖模块 19 项通过，169 个 Java 文件控制语句与重写检查通过。
 - [ ] [增强对账性能验收](doc/experiments/2026-12-26/queue-first.md)保留开放。两套共 18 轮，复测 7,920 次领取、594 次预览，无超发或重复发放。预览 P95 中位数从 100.14 升到 179.03 ms，超过 10% 上限。23 次 CLAIM_UNKNOWN 后查均售罄。
 - [x] P1 完成[四组隔离实验](doc/experiments/2026-12-26/preview-latency.md)。336 次正式预览全部成功，临时应用和容器已停止。白天成果已推送开发分支 `61bccf2c`，日常库未迁移。
-- [x] P1.1、P1.2 完成[认证链路联合评审稿](openspec/changes/reduce-checkout-auth-contention/design.md)，涵盖 8 个场景。待确认，未实施。
+- [x] P1.1、P1.2 完成[认证链路联合评审稿](openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/design.md)，涵盖 8 个场景。待确认，未实施。
 
 ### 技术复盘
 
@@ -288,7 +288,7 @@
 
 ## 2026-12-27 · Day 10 订单预览认证优化与四组对照
 
-[个人技术学习笔记与 10 道模拟面试题](doc/study/2026-12-27.md) · [实验报告](doc/experiments/2026-12-27/checkout-auth.md) · [功能验收记录](openspec/changes/reduce-checkout-auth-contention/review.md)
+[个人技术学习笔记与 10 道模拟面试题](doc/study/2026-12-27.md) · [实验报告](doc/experiments/2026-12-27/checkout-auth.md) · [功能验收记录](openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/review.md)
 
 **今日结论**　双开后，同步抢购时订单预览的三轮 P95 中位数从 150.78 ms 降至 102.40 ms，下降 32.1%。普通预览从 66.39 ms 降至 59.43 ms，下降 10.5%。隔离验证达到目标，本机已切换，等待人工验收。营销增强对账仍关闭。
 
