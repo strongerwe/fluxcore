@@ -1,6 +1,6 @@
 ## Why
 
-[Day 10 的 P2](../../../Daily-Work-Report.md)要求定义异常消息人工处置的授权、幂等和审计。[现行只读核对](../../specs/marketing-grant-reconciliation/spec.md)区分发件耗尽与业务结果。发送超时后仍可能迟到消费，直接重投可能掩盖冲突。运营人员需要按证据判断，并能追查谁批准了哪一次恢复。
+[Day 10 的 P2](../../../../Daily-Work-Report.md)要求定义异常消息人工处置的授权、幂等和审计。[现行只读核对](../../../specs/marketing-grant-reconciliation/spec.md)区分发件耗尽与业务结果。发送超时后仍可能迟到消费，直接重投可能掩盖冲突。运营人员需要按证据判断，并能追查谁批准了哪一次恢复。
 
 ## What Changes
 

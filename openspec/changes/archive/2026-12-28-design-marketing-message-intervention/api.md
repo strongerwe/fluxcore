@@ -1,6 +1,6 @@
 # Admin 营销异常消息契约 · v1 草案
 
-遵循[双端边界](../../../doc/api/README.md)。下表相对路径统一加 `/api/admin/marketing`。Gateway 和 Marketing 各自验证员工 Access Token、Admin 客户端、aud=fluxcore-admin-api、staff 主体、admin.access 和 User 当前权限。禁止匿名、Mall 令牌和自报身份。查询范围是本营销库全部 GrantBenefit，回执仅本人。两个独立开关为查询和人工恢复，均默认关闭，后者依赖前者。读权简称 R，操作权 W 另须 R。User 的 GET /api/admin/me 仅扩展 permissions 取值。
+遵循[双端边界](../../../../doc/api/README.md)。下表相对路径统一加 `/api/admin/marketing`。Gateway 和 Marketing 各自验证员工 Access Token、Admin 客户端、aud=fluxcore-admin-api、staff 主体、admin.access 和 User 当前权限。禁止匿名、Mall 令牌和自报身份。查询范围是本营销库全部 GrantBenefit，回执仅本人。两个独立开关为查询和人工恢复，均默认关闭，后者依赖前者。读权简称 R，操作权 W 另须 R。User 的 GET /api/admin/me 仅扩展 permissions 取值。
 
 |方法与路径|权限、输入|成功结果|
 |---|---|---|

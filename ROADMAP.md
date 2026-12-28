@@ -148,4 +148,4 @@ P0 本机验收通过，[评审与验收记录](openspec/changes/archive/2026-12
 
 P1 [营销增强对账九轮复测](doc/experiments/2026-12-28/queue-first.md)通过。领取优先组发放 P95 中位数较原调度增加 0.62%，预览下降 23.28%。[实施复评](openspec/changes/archive/2026-12-28-prioritize-queued-grant-reconciliation/review-v2.md)验收通过，规格已同步归档，日常库与营销开关保持不变。
 
-P2 [营销异常消息处置 v1](openspec/changes/design-marketing-message-intervention/review.md)已完成隔离开发验证，待用户验收。仅 DEAD 且排队证据完整的原事件可启动一次恢复周期。日常配置未开启。另跟踪 [BUG-013](doc/experiments/2026-12-28/grant-restart.md)，下一步定位 Broker 暂停后缩容的消费恢复延迟。
+P2 [营销异常消息处置 v1](openspec/changes/archive/2026-12-28-design-marketing-message-intervention/review.md)已通过隔离验收并归档，3 份正式规格已同步。受理后旧快照显示问题另记 BUG-014。仅 DEAD 且排队证据完整的原事件可启动一次恢复周期。日常配置未开启。另跟踪 [BUG-013](doc/experiments/2026-12-28/grant-restart.md)，已定位旧连接占用队列，[隔离恢复 v1](openspec/changes/archive/2026-12-28-bound-grant-consumer-recovery/review.md)四组验证已验收，BUG-013 已关闭，[正式规格](openspec/specs/rocketmq-client-identity/spec.md)已同步归档。日常配置未启用。

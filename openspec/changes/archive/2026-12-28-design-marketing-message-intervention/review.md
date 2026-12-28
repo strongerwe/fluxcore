@@ -1,6 +1,6 @@
 # 营销异常消息处置 · v1 实施评审 · 2026-12-28
 
-[联合设计](design.md)的 8 份原文与确认快照逐字节一致。本轮仅隔离实施，等待用户验收。业务入口、角色和恢复步骤见[运维说明](../../../doc/local-infrastructure.md#营销权益发件人工恢复)及 [Admin OpenAPI](../../../doc/api/marketing-messages-admin.openapi.yaml)。
+[联合设计](design.md)的 8 份原文与确认快照逐字节一致。本轮仅隔离实施，用户已验收。业务入口、角色和恢复步骤见[运维说明](../../../../doc/local-infrastructure.md#营销权益发件人工恢复)及 [Admin OpenAPI](../../../../doc/api/marketing-messages-admin.openapi.yaml)。
 
 ## 验证范围
 
@@ -18,11 +18,17 @@
 ## 回归记录
 
 - Maven 离线执行受影响模块及依赖测试。首次沙箱阻止 Mockito 自附加，改在允许的测试环境运行。补齐 Redis 连接配置，修正模拟 Mapper 无冲突应返回 null 的设置。第一次 User 集成发现临时账号可读 staff_audit，按最小权限收紧临时授权重测。最终分组覆盖依赖 5、Gateway 15、User 20、Marketing 18，条件测试计一次。
-- ClaimFlowTest 在故障演练后的旧环境首次失败，100 笔中仅 50 笔在断言前发放。全新隔离环境重新执行，优惠券与秒杀各 1,000 请求、各 100 笔成功发放，重复消费后仍各 100 个不同买家。保留 [BUG-013 专项记录](../../../doc/experiments/2026-12-28/grant-restart.md)，不将新环境通过解释为重启问题已解决。
+- ClaimFlowTest 在故障演练后的旧环境首次失败，100 笔中仅 50 笔在断言前发放。全新隔离环境重新执行，优惠券与秒杀各 1,000 请求、各 100 笔成功发放，重复消费后仍各 100 个不同买家。保留 [BUG-013 专项记录](../../../../doc/experiments/2026-12-28/grant-restart.md)，不将新环境通过解释为重启问题已解决。
 - JDK 25、Maven 3.9.9。执行 java scripts/CheckJavaBraces.java、mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt 和 java scripts/CheckJavaOverrides.java，173 个 Java 文件零违规。受影响模块及依赖 package 成功。
 - Admin 使用 Node 24.22.3、pnpm 11.25.0，按本机依赖目录指定 store-dir，执行 typecheck、lint、format:check、test:unit、build，全部通过，11 个测试文件 61 项。初版修正详情 conflict 类型和 DOM 全局变量引用。移动端用 Chrome 窄屏模拟，未验证真机。
 - 防复发覆盖 BUG-001、002、003、004、005、008、009、010 的站内操作与状态恢复，BUG-006 的 Java 检查，BUG-007 的锁内权限查询预算、BUG-011 的结果未知和迟到发放、BUG-012 的双实例身份。未对开启处置后的抢购及订单预览做长时性能压测，也未测试生产规模稀疏发件扫描。
 
 ## 发布限制
 
-本次通过仅指人工处置场景。BUG-013 涉及故障后的消费恢复，仍需单独评审和验证，暂缓日常启用。当前处置服从 DEAD 与业务证据双重约束。SENT 积压只能查证，不开放人工重投。回退时关闭处置写入并保留决定表及已受理发件。
+本次通过仅指人工处置场景。BUG-013 涉及故障后的消费恢复，已独立完成隔离验证与归档，日常启用另行评审。当前处置服从 DEAD 与业务证据双重约束。SENT 积压只能查证，不开放人工重投。回退时关闭处置写入并保留决定表及已受理发件。
+
+## 人工验收 · 2026-12-28
+
+用户确认 6174 运维中心可见，提交两张同一事件的截图并确认验收。尾号 000001 的事件原发送尝试 6 次，15:04:39 人工恢复受理。15:04:53 重新检查时显示本轮 1 次、已发送、已发放、已有消费及权益、未见冲突，处置记录可见。两次核对的时间差不能作为实际发放耗时。
+
+P2 v1 验收通过，7 项任务完成，三份正式规格已同步。受理提示与旧快照并存的问题按 [BUG-014](../../../../doc/FluxCore-Bug防复发清单.md) 单独跟踪。日常环境未启用。
