@@ -1,6 +1,6 @@
 # v1 实施评审 · 2026-12-26
 
-**暂缓启用，2.1 保持开放。** [两套对照和复测数据](../../../doc/experiments/2026-12-26/queue-first.md)中，复测预览 P95 中位数增加 78.8%，C5 仍出现 23 次 CLAIM_UNKNOWN。排队核对本身达到时效目标。未改日常索引或开关，未同步归档。
+**暂缓启用，2.1 保持开放。** [两套对照和复测数据](../../../../doc/experiments/2026-12-26/queue-first.md)中，复测预览 P95 中位数增加 78.8%，C5 仍出现 23 次 CLAIM_UNKNOWN。排队核对本身达到时效目标。未改日常索引或开关，未同步归档。
 
 |场景|检查结论|
 |---|---|
@@ -13,5 +13,5 @@
 
 - 临时 MySQL 8.4.13、Redis、RocketMQ，设置隔离测试标志 FLUXCORE_MARKETING_TEST、FLUXCORE_MARKETING_MQ_TEST、FLUXCORE_GRANT_AUDIT_TEST 和专用 FLUXCORE_MARKETING_SETTINGS 后执行 `mvn -o -pl fluxcore-marketing -am test`，Marketing 14 项、依赖模块 5 项通过，无跳过。补充页间新增及孤立消费断言后，在独立夹具再跑 GrantReconciliationTest，4 项通过。隔离副本 Maven package 成功。
 - `java scripts/CheckJavaBraces.java`、`mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt`、`java scripts/CheckJavaOverrides.java` 通过，169 个 Java 文件零遗漏。OpenSpec 全量严格校验 20/20。
-- 下一步在固定历史规模下对齐连接等待、占用、锁等待和预览时间线。P95 回到门槛内且无新增超时、超发、重复发放后再评估启用。保留 [操作与回退说明](../../../doc/local-infrastructure.md#领取优先模式隔离验证)。
+- 下一步在固定历史规模下对齐连接等待、占用、锁等待和预览时间线。P95 回到门槛内且无新增超时、超发、重复发放后再评估启用。保留 [操作与回退说明](../../../../doc/local-infrastructure.md#领取优先模式隔离验证)。
 - 停止隔离应用并核对容器 ID 后清理五个临时容器。日常六个容器仍运行，十个后端 UP，两个前端 HTTP 200。

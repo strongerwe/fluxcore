@@ -140,8 +140,10 @@ P2 设计异常消息人工处置权限、幂等与审计。
 
 P0 [四组隔离对照](doc/experiments/2026-12-27/checkout-auth.md)完成。双开时同步抢购预览 P95 中位数下降 32.1%。本机 Auth、Order 已通过 IDEA 启用本次实验参数，代码默认关闭。等待商城完整下单人工验收，暂不归档。
 
-P1 [营销增强对账](openspec/changes/prioritize-queued-grant-reconciliation/review.md)仍需固定认证双开后独立复测 A/B/C 三组。今日未切换营销开关。详见 [Day 10 日报](Daily-Work-Report.md#2026-12-27--day-10-订单预览认证优化与四组对照)。
+P1 [营销增强对账](openspec/changes/archive/2026-12-28-prioritize-queued-grant-reconciliation/review.md)仍需固定认证双开后独立复测 A/B/C 三组。今日未切换营销开关。详见 [Day 10 日报](Daily-Work-Report.md#2026-12-27--day-10-订单预览认证优化与四组对照)。
 
 ## 2026-12-28 · Day 11 订单预览认证验收
 
-P0 本机验收通过，[评审与验收记录](openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/review.md)已归档。同步[机器凭据提前复核](openspec/specs/admin-access/spec.md)与[预览地址授权](openspec/specs/order-checkout/spec.md)，共 2 条需求、8 个场景。P1 [营销增强对账复测](openspec/changes/prioritize-queued-grant-reconciliation/tasks.md)仍待完成。
+P0 本机验收通过，[评审与验收记录](openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/review.md)已归档。同步[机器凭据提前复核](openspec/specs/admin-access/spec.md)与[预览地址授权](openspec/specs/order-checkout/spec.md)，共 2 条需求、8 个场景。
+
+P1 [营销增强对账九轮复测](doc/experiments/2026-12-28/queue-first.md)通过。领取优先组发放 P95 中位数较原调度增加 0.62%，预览下降 23.28%。[实施复评](openspec/changes/archive/2026-12-28-prioritize-queued-grant-reconciliation/review-v2.md)验收通过，规格已同步归档，日常库与营销开关保持不变。

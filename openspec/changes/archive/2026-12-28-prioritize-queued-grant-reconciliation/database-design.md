@@ -2,7 +2,7 @@
 
 ## 需求与数据归属
 
-AC-R23～R28 仅访问 Marketing 自有 fluxcore_marketing。基于 [V1 结构](../../../fluxcore-marketing/src/main/resources/db/migration/V1__marketing.sql) 和 P0 隔离 MySQL 8.4.13。正式执行前检查目标版本、实际表定义、字符集、排序规则、UTC 时间及现有索引。禁止跨库关联和回写。
+AC-R23～R28 仅访问 Marketing 自有 fluxcore_marketing。基于 [V1 结构](../../../../fluxcore-marketing/src/main/resources/db/migration/V1__marketing.sql) 和 P0 隔离 MySQL 8.4.13。正式执行前检查目标版本、实际表定义、字符集、排序规则、UTC 时间及现有索引。禁止跨库关联和回写。
 
 ## 表、字段与约束
 
@@ -35,4 +35,4 @@ AC-R23～R28 仅访问 Marketing 自有 fluxcore_marketing。基于 [V1 结构](
 
 ## 验证证据
 
-目前只有[基线数据](../../../doc/experiments/2026-12-26/README.md)。待确认后在隔离库分别固定少量排队并增加历史终态、固定历史量并增加排队数，覆盖 0、50、101、1,000、10,000 条排队。核对 EXPLAIN ANALYZE 的实际扫描行、排序、回表和时间，测试持续新增、页间终态变化、阈值边界、索引缺失、查询超时及双实例。按主设计对照索引前后的交易写入与锁成本。
+目前只有[基线数据](../../../../doc/experiments/2026-12-26/README.md)。待确认后在隔离库分别固定少量排队并增加历史终态、固定历史量并增加排队数，覆盖 0、50、101、1,000、10,000 条排队。核对 EXPLAIN ANALYZE 的实际扫描行、排序、回表和时间，测试持续新增、页间终态变化、阈值边界、索引缺失、查询超时及双实例。按主设计对照索引前后的交易写入与锁成本。

@@ -2,7 +2,7 @@
 
 ## 需求与现状
 
-[Day 9 实验](../../../doc/experiments/2026-12-26/README.md)中 101 条 SENT 扫完用了 60.109 秒。按当前节奏，10,000 条预计需 99 分 31 秒。跨页年龄由 3,629 秒降到 359 秒时，最早的领取仍未解决。没有发件记录的领取只能在反查时发现。
+[Day 9 实验](../../../../doc/experiments/2026-12-26/README.md)中 101 条 SENT 扫完用了 60.109 秒。按当前节奏，10,000 条预计需 99 分 31 秒。跨页年龄由 3,629 秒降到 359 秒时，最早的领取仍未解决。没有发件记录的领取只能在反查时发现。
 
 目标是让超龄排队告警不必等历史巡检完成，同时保留历史消费与权益冲突检查。本版给出设计和待验收目标，尚未实施。
 
@@ -17,7 +17,7 @@
 
 ## 方案与取舍
 
-[现有调度器](../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/GrantReconciliation.java)仍使用一个独立单线程。沿用总开关 `fluxcore.marketing.grant-reconciliation.enabled`，新增子开关 `fluxcore.marketing.grant-reconciliation.queue-first-enabled` 默认 false。总开关关时无任务，仅开总开关保持 v1 原节奏。两者都开时替换原调度，不并行运行两套任务。
+[现有调度器](../../../../fluxcore-marketing/src/main/java/io/fluxcore/marketing/GrantReconciliation.java)仍使用一个独立单线程。沿用总开关 `fluxcore.marketing.grant-reconciliation.enabled`，新增子开关 `fluxcore.marketing.grant-reconciliation.queue-first-enabled` 默认 false。总开关关时无任务，仅开总开关保持 v1 原节奏。两者都开时替换原调度，不并行运行两套任务。
 
 |路径|触发与预算|目标|
 |---|---|---|
