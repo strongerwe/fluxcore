@@ -158,8 +158,9 @@
 
 ## BUG-014 · 恢复受理后仍显示提交前的发件详情
 
-**已定位，待修复** · 2026-12-28
+**用户验收通过，已关闭** · 2026-12-28
 
 - [验收记录](../openspec/changes/archive/2026-12-28-design-marketing-message-intervention/review.md)中，15:04:39 已受理，页面仍展示 15:04:34 的「发送耗尽」和「暂无人工处置」。重新检查后终态及审计记录一致。
-- [发件详情](../fluxcore-admin/src/operations/GrantMessages.vue)收到决定后更新提示与操作资格，仍沿用旧详情和历史。原回归只检查受理提示及手动刷新后的终态，漏检两者之间的显示。
+- 修复前，[发件详情](../fluxcore-admin/src/operations/GrantMessages.vue)收到决定后更新提示与操作资格，仍沿用旧详情和历史。原回归只检查受理提示及手动刷新后的终态，漏检两者之间的显示。
 - 后续回归覆盖直接受理、丢失响应后查回执、复查失败与切换事件。明确标识旧快照或重新读取详情，禁止把受理当成已发放，禁止重发写请求。
+- 已在 Admin 受理回执和丢失响应查回两条路径隐藏过期详情，最多串行核对三次。复查失败保留回执，禁止自动重发。后续异步处置在首个读响应返回前、部分完成时和终态分别验证状态、历史与操作资格。复用[时序测试](../fluxcore-admin/src/operations/review.test.ts)、[浏览器检查](../scripts/check-grant-review.cjs)与[评审证据](../openspec/changes/refresh-grant-message-after-decision/review.md)。

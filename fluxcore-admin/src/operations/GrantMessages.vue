@@ -19,6 +19,7 @@ import {
   type Detail,
   type Receipt,
 } from "./model";
+import { useGrantReview } from "./review";
 const session = useSession();
 const key = storageKey + session.profile!.id + ".";
 const status = ref<keyof typeof statuses>("DEAD"),
@@ -39,7 +40,15 @@ const dialog = ref<globalThis.HTMLDialogElement>(),
 let sequence = 0,
   trigger: globalThis.HTMLElement | undefined,
   timer: number | undefined;
-const busy = computed(() => loading.value || sending.value);
+const readDetail = (event: string) =>
+  session.marketing<Detail>("grant-messages/" + event);
+const { review, checking, check, reset } = useGrantReview(
+  detail,
+  readDetail,
+  error,
+);
+const busy = computed(() => loading.value || sending.value || checking.value);
+const showEvidence = computed(() => !review.value || review.value.fresh);
 const time = (v: string | null) =>
   v
     ? new Date(v).toLocaleString("zh-CN", {
@@ -66,6 +75,7 @@ function error(e: unknown) {
   return hint + (e.traceId ? " · 追踪号 " + e.traceId : "");
 }
 function invalidate() {
+  reset();
   globalThis.window.clearTimeout(timer);
   loading.value = false;
   return ++sequence;
@@ -110,7 +120,7 @@ async function inspect(event: string, confirm = false) {
   loading.value = true;
   notice.value = "";
   try {
-    const item = await session.marketing<Detail>("grant-messages/" + event);
+    const item = await readDetail(event);
     if (id !== sequence) return;
     detail.value = item;
     pending.value = globalThis.sessionStorage.getItem(key + event) ?? "";
@@ -161,19 +171,19 @@ function received(r: Receipt) {
   detail.value.blockReason =
     r.decision === "ACCEPTED" ? "ALREADY_ACCEPTED" : "STATE_CHANGED";
   notice.value =
-    r.decision === "ACCEPTED"
-      ? "已受理，等待发放。请重新检查业务结果。"
-      : "未受理 · " + label(r.blockReason);
+    r.decision === "ACCEPTED" ? "" : "未受理 · " + label(r.blockReason);
+  return r.decision === "ACCEPTED";
 }
 async function checkReceipt(step = -1) {
   if (!pending.value || !detail.value || sending.value) return;
   const id = invalidate();
+  let accepted = false;
   loading.value = true;
   try {
     const r = await session.marketing<Receipt>(
       "grant-receipts/" + pending.value,
     );
-    if (id === sequence) received(r);
+    if (id === sequence) accepted = received(r);
   } catch {
     if (id !== sequence) return;
     if (step >= 0 && step < 2) {
@@ -185,6 +195,7 @@ async function checkReceipt(step = -1) {
   } finally {
     if (id === sequence) loading.value = false;
   }
+  if (accepted && id === sequence) void check();
 }
 async function submit() {
   const item = detail.value;
@@ -199,6 +210,7 @@ async function submit() {
     return;
   const id = invalidate(),
     requestId = globalThis.crypto.randomUUID();
+  let accepted = false;
   sending.value = true;
   dialog.value.close();
   try {
@@ -209,7 +221,7 @@ async function submit() {
       "POST",
       { revision: item.revision, reasonCode: reason.value, requestId },
     );
-    if (id === sequence) received(r);
+    if (id === sequence) accepted = received(r);
   } catch (e) {
     if (id !== sequence) return;
     if (!pending.value) notice.value = "无法保存请求号，未提交";
@@ -234,6 +246,7 @@ async function submit() {
       heading.value?.focus();
     }
   }
+  if (accepted && id === sequence) void check();
 }
 watch(
   () => session.canRequeue,
@@ -267,7 +280,16 @@ onBeforeUnmount(() => {
       ><button v-else :disabled="busy" @click="list()">刷新</button>
     </header>
     <p v-if="notice" role="alert" class="notice">{{ notice }}</p>
-    <p v-if="busy" role="status">
+    <p
+      v-if="review"
+      role="status"
+      aria-live="polite"
+      class="review"
+      :class="review.tone"
+    >
+      {{ review.text }}
+    </p>
+    <p v-else-if="busy" role="status">
       {{ sending ? "正在提交处置决定…" : "正在核对发件证据…" }}
     </p>
     <template v-if="!detail">
@@ -314,44 +336,61 @@ onBeforeUnmount(() => {
       </footer>
     </template>
     <template v-else>
-      <h3>{{ statuses[detail.status] }} · {{ outcomes[detail.outcome] }}</h3>
+      <h3 v-if="showEvidence">
+        {{ statuses[detail.status] }} · {{ outcomes[detail.outcome] }}
+      </h3>
       <dl>
         <dt>事件 ID</dt>
         <dd>{{ detail.eventId }}</dd>
-        <dt>活动 ID</dt>
-        <dd>{{ detail.campaignId ?? "缺失" }}</dd>
-        <dt>领取 ID</dt>
-        <dd>{{ detail.claimId }}</dd>
-        <dt>受理时间</dt>
-        <dd>{{ time(detail.acceptedAt) }}</dd>
-        <dt>发送记录</dt>
-        <dd>
-          本轮 {{ detail.attempts }} 次 ·
-          {{ detail.lastErrorCode ?? "无错误码" }}
-        </dd>
-        <dt>证据</dt>
-        <dd>
-          {{ detail.inboxPresent ? "已有消费" : "未见消费" }} ·
-          {{ detail.benefitPresent ? "已有权益" : "未见权益" }} ·
-          {{ detail.conflict ? "存在冲突" : "未见冲突" }}
-        </dd>
-        <dt>核对时间</dt>
-        <dd>{{ time(detail.sampledAt) }}</dd>
+        <template v-if="showEvidence">
+          <dt>活动 ID</dt>
+          <dd>{{ detail.campaignId ?? "缺失" }}</dd>
+          <dt>领取 ID</dt>
+          <dd>{{ detail.claimId }}</dd>
+          <dt>受理时间</dt>
+          <dd>{{ time(detail.acceptedAt) }}</dd>
+          <dt>发送记录</dt>
+          <dd>
+            本轮 {{ detail.attempts }} 次 ·
+            {{ detail.lastErrorCode ?? "无错误码" }}
+          </dd>
+          <dt>证据</dt>
+          <dd>
+            {{ detail.inboxPresent ? "已有消费" : "未见消费" }} ·
+            {{ detail.benefitPresent ? "已有权益" : "未见权益" }} ·
+            {{ detail.conflict ? "存在冲突" : "未见冲突" }}
+          </dd>
+          <dt>核对时间</dt>
+          <dd>{{ time(detail.sampledAt) }}</dd>
+        </template>
+        <template v-else
+          ><dt>发放证据</dt>
+          <dd>{{ checking ? "正在更新" : "待核实" }}</dd></template
+        >
       </dl>
       <p v-if="pending">
         待核实请求号 <code>{{ pending }}</code>
       </p>
       <p v-else-if="!session.canRequeue">当前账号仅可查询</p>
-      <p v-else-if="detail.blockReason">{{ label(detail.blockReason) }}</p>
+      <p v-else-if="!review && detail.blockReason">
+        {{ label(detail.blockReason) }}
+      </p>
       <div class="tools">
-        <button :disabled="busy" @click="inspect(detail.eventId)">
+        <button v-if="review" :aria-disabled="checking" @click="check(true)">
+          重新检查
+        </button>
+        <button
+          v-else-if="!pending"
+          :disabled="busy"
+          @click="inspect(detail.eventId)"
+        >
           重新检查
         </button>
         <button v-if="pending" :disabled="busy" @click="checkReceipt()">
           查询回执
         </button>
         <button
-          v-else-if="session.canRequeue && detail.eligible"
+          v-else-if="!review && session.canRequeue && detail.eligible"
           ref="restore"
           class="primary"
           :disabled="busy"
@@ -361,14 +400,19 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <h3>最近处置记录</h3>
-      <p v-if="!detail.history.length">暂无人工处置</p>
-      <p v-for="(entry, i) in detail.history" :key="i">
-        {{ time(entry.decidedAt) }} · 员工 {{ entry.operator }} ·
-        {{ label(entry.reasonCode) }} · 原尝试 {{ entry.oldAttempts }} 次 ·
-        {{
-          entry.decision === "ACCEPTED" ? "已受理" : label(entry.blockReason)
-        }}
-      </p>
+      <p v-if="!showEvidence">{{ checking ? "正在更新" : "处置记录待核对" }}</p>
+      <template v-else>
+        <p v-if="!detail.history.length">
+          {{ review ? "处置记录待核对" : "暂无人工处置" }}
+        </p>
+        <p v-for="(entry, i) in detail.history" :key="i">
+          {{ time(entry.decidedAt) }} · 员工 {{ entry.operator }} ·
+          {{ label(entry.reasonCode) }} · 原尝试 {{ entry.oldAttempts }} 次 ·
+          {{
+            entry.decision === "ACCEPTED" ? "已受理" : label(entry.blockReason)
+          }}
+        </p>
+      </template>
     </template>
     <dialog ref="dialog" aria-labelledby="grant-title" @cancel.prevent="close">
       <h2 id="grant-title">确认恢复原事件？</h2>
@@ -453,6 +497,28 @@ onBeforeUnmount(() => {
     flex: 1;
     min-width: 200px;
   }
+  .review {
+    padding: 12px 16px;
+    border-radius: 10px;
+    line-height: 1.6;
+    &.reading {
+      background: #edf5ff;
+      color: #164e86;
+    }
+    &.success {
+      background: #e3f6ee;
+      color: #08604c;
+    }
+    &.warning {
+      background: #fff2df;
+      color: #814400;
+    }
+    &.danger {
+      background: #fff0ef;
+      color: #972e24;
+    }
+  }
+  button[aria-disabled="true"],
   button:disabled {
     opacity: 0.48;
     cursor: not-allowed;
