@@ -14,6 +14,10 @@ import java.util.regex.Pattern;
  * @since 2026-12-21
  */
 public enum MarketingRoute {
+    MESSAGES(false,"grant-messages","GET"),
+    MESSAGE(false,"grant-messages/:id","GET"),
+    REQUEUE(false,"grant-messages/:id/requeue","POST"),
+    DECISION(false,"grant-receipts/:id","GET"),
     LIST(false, "campaigns","GET","POST"),
     SINGLE(false,"campaigns/:id","GET","PUT"),
     PUBLISH(false,"campaigns/:id/publish","POST"),
@@ -37,6 +41,21 @@ public enum MarketingRoute {
         this.methods = List.of(methods);
         path = Pattern.compile("/api/" + (mall ? "mall" : "admin") + "/marketing/" +
                 suffix.replace(":id", "[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}"));
+    }
+
+    public boolean intervention() {
+        return this == MESSAGES || this == MESSAGE || this == REQUEUE || this == DECISION;
+    }
+
+    public boolean enabled(org.springframework.core.env.Environment env) {
+        return !intervention() || env.getProperty("fluxcore.marketing.messages.enabled", Boolean.class, false);
+    }
+
+    public String permission(String method) {
+        if (intervention()) {
+            return this == REQUEUE ? "marketing-message:requeue" : "marketing-message:read";
+        }
+        return "GET".equals(method) && this != RECEIPT ? "marketing:read" : "marketing:write";
     }
 
     public boolean anonymous() {

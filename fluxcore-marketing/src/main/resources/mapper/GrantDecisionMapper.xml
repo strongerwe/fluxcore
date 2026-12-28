@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.fluxcore.marketing.GrantDecisionMapper">
+    <select id="receipt" resultType="io.fluxcore.marketing.GrantDecision" timeout="1">
+        SELECT request_id,event_id,revision,reason_code,decision,block_reason,decided_at,trace_id
+        FROM marketing_grant_decision WHERE staff_id=#{staff} AND request_id=#{request}
+    </select>
+    <select id="history" resultType="io.fluxcore.marketing.GrantDecision" timeout="1">
+        SELECT staff_id,reason_code,decision,block_reason,decided_at,old_attempts
+        FROM marketing_grant_decision WHERE event_id=#{event}
+        ORDER BY decided_at DESC,id DESC LIMIT 10
+    </select>
+</mapper>

@@ -32,4 +32,17 @@ interface GrantAuditMapper extends BaseMapper<GrantOutbox> {
 
     List<Row> inspectPage(@Param("status") String status, @Param("after") Key after,
                           @Param("upper") Key upper);
+
+    record Evidence(String eventId, String claimId, String campaignId, String status, int attempts,
+                    LocalDateTime dueAt, String lastError, String outcome, LocalDateTime acceptedAt,
+                    boolean inboxPresent, boolean benefitPresent, LocalDateTime sampledAt, String revision,
+                    boolean alreadyAccepted, boolean leased, boolean validCampaign, boolean validVersion) {}
+
+    List<Evidence> messages(@Param("status") String status, @Param("before") Key before, @Param("limit") int limit);
+    Evidence detail(@Param("event") String event, @Param("lock") boolean lock);
+    String lockCampaign(@Param("id") String id);
+    String lockClaim(@Param("id") String id);
+    String lockEvent(@Param("id") String id);
+    Long lockConflicts(@Param("id") String id);
+    int resume(@Param("id") String id, @Param("attempts") int attempts);
 }

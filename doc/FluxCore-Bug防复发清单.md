@@ -140,3 +140,10 @@
 
 - [修复与验证](../openspec/changes/archive/2026-12-25-fix-rocketmq-client-identity/review.md) · 生产和消费客户端在构造时通过 MqClientIdentity 分配独立实例名。禁止固定同机同组实例名、按重试重新生成身份，或通过改消费组绕过冲突。新增通道同时核对 SDK 客户端 ID 与 Broker 实际注册。
 - [自动化检查](../fluxcore-reliable-message-starter/src/test/java/io/fluxcore/reliable/MqClientIdentityTest.java)覆盖同地址、同组双副本。验收还需验证再均衡后的逐队列归属和位点，重投后对账业务结果。营销、搜索已用真实双 JVM 验证，其他交易通道沿用单服务回归。
+
+## BUG-013 · Broker 暂停后缩容时已发送权益延迟消费
+
+**待定位** · 2026-12-28
+
+- [隔离复现与对照](experiments/2026-12-28/grant-restart.md)发现客户端 ID 各不相同，两个已退出进程仍出现在消费组内。积压最终自动清空，因果和恢复时限待验证。
+- 后续涉及 MQ 故障、重启和扩缩容时，记录退出前后消费组成员、每队列位点与在途量，配合 Inbox、权益和排队终态核对。保留原场景失败证据。禁止看到 SENT 未消费就再次发送或补发权益。

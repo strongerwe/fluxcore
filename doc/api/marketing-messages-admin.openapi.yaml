@@ -1,0 +1,158 @@
+openapi: 3.0.3
+info:
+  title: FluxCore Admin 营销发件处置
+  version: 1.0.0
+  description: 仅限员工令牌和 admin.access。查询要求 marketing-message:read，恢复另需 ADMIN 和 marketing-message:requeue。发送状态不代表业务结果。
+servers:
+  - url: http://127.0.0.1:18080/api/admin/marketing
+security:
+  - employee: []
+paths:
+  /grant-messages:
+    get:
+      operationId: listAdminGrantMessages
+      parameters:
+        - {in: query, name: status, schema: {type: string, enum: [DEAD, PENDING, SENT], default: DEAD}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+        - {in: query, name: cursor, schema: {type: string}, description: 原样使用同状态上一页的 nextCursor}
+      responses:
+        '200':
+          description: 按调度时间与事件编号倒序
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Response'}
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          items: {type: array, items: {$ref: '#/components/schemas/Summary'}}
+                          nextCursor: {type: string, nullable: true}
+        default: {$ref: '#/components/responses/Failure'}
+  /grant-messages/{eventId}:
+    get:
+      operationId: getAdminGrantMessage
+      parameters:
+        - {$ref: '#/components/parameters/Event'}
+      responses:
+        '200':
+          description: 详情与最近十条决定
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/Response'}
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/Detail'}
+        default: {$ref: '#/components/responses/Failure'}
+  /grant-messages/{eventId}/requeue:
+    post:
+      operationId: requeueAdminGrantMessage
+      parameters:
+        - {$ref: '#/components/parameters/Event'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [requestId, revision, reasonCode]
+              properties:
+                requestId: {type: string, format: uuid}
+                revision: {type: string, pattern: '^[0-9a-f]{64}$'}
+                reasonCode: {type: string, enum: [BROKER_RECOVERED, TRANSPORT_FIXED]}
+      responses:
+        '202': {$ref: '#/components/responses/Receipt'}
+        '409':
+          description: STATE_CHANGED、ALREADY_ACCEPTED、KEY_REUSED 或 REQUEUE_DISABLED，禁止自动重试
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Response'}
+        default: {$ref: '#/components/responses/Failure'}
+  /grant-receipts/{requestId}:
+    get:
+      operationId: getOwnAdminGrantReceipt
+      parameters:
+        - {in: path, name: requestId, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {$ref: '#/components/responses/Receipt'}
+        '404':
+          description: RECEIPT_NOT_FOUND，无本人可见决定，不能据此推断回滚
+        default: {$ref: '#/components/responses/Failure'}
+components:
+  securitySchemes:
+    employee: {type: http, scheme: bearer}
+  parameters:
+    Event: {in: path, name: eventId, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Failure:
+      description: 400 参数错误、401 无效或越端令牌、403 无权限、404 未找到、503 服务不可用或提交未知。提交未知仅按原请求号查询。
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Response'}
+    Receipt:
+      description: 人工决定。受理仅表示原发件恢复调度，须另查业务结果。
+      content:
+        application/json:
+          schema:
+            allOf:
+              - {$ref: '#/components/schemas/Response'}
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      eventId: {type: string, format: uuid}
+                      requestId: {type: string, format: uuid}
+                      traceId: {type: string}
+                      decidedAt: {type: string, format: date-time}
+                      decision: {type: string, enum: [ACCEPTED, REJECTED]}
+                      reasonCode: {type: string}
+                      blockReason: {type: string}
+  schemas:
+    Response:
+      type: object
+      properties:
+        code: {type: string}
+        message: {type: string}
+        traceId: {type: string}
+    Summary:
+      type: object
+      properties:
+        eventId: {type: string, format: uuid}
+        claimId: {type: string}
+        campaignId: {type: string, nullable: true}
+        status: {type: string, enum: [DEAD, PENDING, SENT]}
+        attempts: {type: integer}
+        dueAt: {type: string, format: date-time}
+        acceptedAt: {type: string, format: date-time, nullable: true}
+        lastErrorCode: {type: string, nullable: true}
+        outcome: {type: string, enum: [GRANTED, EXPIRED, UNRESOLVED, CONFLICT]}
+    Detail:
+      allOf:
+        - {$ref: '#/components/schemas/Summary'}
+        - type: object
+          properties:
+            revision: {type: string}
+            sampledAt: {type: string, format: date-time}
+            inboxPresent: {type: boolean}
+            benefitPresent: {type: boolean}
+            conflict: {type: boolean}
+            eligible: {type: boolean}
+            blockReason: {type: string, nullable: true}
+            history:
+              type: array
+              maxItems: 10
+              items:
+                type: object
+                properties:
+                  operator: {type: string}
+                  decidedAt: {type: string, format: date-time}
+                  decision: {type: string}
+                  oldAttempts: {type: integer}
+                  reasonCode: {type: string}
+                  blockReason: {type: string}

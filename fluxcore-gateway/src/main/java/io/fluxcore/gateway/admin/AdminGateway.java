@@ -165,11 +165,11 @@ class AdminGateway {
 
     @Bean
     @Profile("marketing-local & mall-local")
-    RouteLocator marketingRoutes(RouteLocatorBuilder builder) {
+    RouteLocator marketingRoutes(RouteLocatorBuilder builder, org.springframework.core.env.Environment env) {
         return builder.routes().route("marketing", r -> r.predicate(exchange -> {
             var req = exchange.getRequest();
             var route = MarketingRoute.match(req.getURI().getRawPath());
-            return route != null && route.methods.contains(req.getMethod().name());
+            return route != null && route.enabled(env) && route.methods.contains(req.getMethod().name());
         }).filters(f -> f.removeResponseHeader("Set-Cookie")).uri("http://127.0.0.1:18087")).build();
     }
 

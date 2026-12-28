@@ -522,3 +522,13 @@ python3 scripts/search/audit.py order
 - 以订单为例，执行 `python3 scripts/search/bootstrap.py create order --version v2`。改为 search.order.targets=fc_orders_v1,fc_orders_v2，重启 Search 并确认所有实例双写后回填订单。执行 `python3 scripts/search/audit.py order --version v2`。商品域替换为 product 与 fc_products_v2。
 - `python3 scripts/search/switch_alias.py order v1 v2` 默认只核对和预演。仅在获批维护窗口，停止相关写入且确认没有支付或超时任务在途，等待事务、发件箱、MQ 重试全部排空并核对死信。无法保证则中止。人工核实后才能追加 `--writes-frozen-and-queues-drained`。该标志只声明人工检查结果。脚本刷新、复核两代数据并一次性移除及添加别名。检查读别名后恢复写入，保留双写。回切时在相同条件下互换 v2 与 v1。失败时先查实际别名，禁止盲目重复操作。
 - 日常回退先关闭两个前端搜索开关，再关闭 search.read。需要停止投递时关闭 search.send。重启对应进程，保留表、触发器、消息和索引，注意发件箱增长。恢复投递后重新核对。
+
+## 营销权益发件人工恢复
+
+本版仅限隔离环境。开关默认关闭。发送耗尽 DEAD 可能已有权益，SENT 也不能证明已消费。RocketMQ 消费死信、证据冲突、缺发件或再次耗尽都需人工排查，不得直接补发、重建事件或改名额。
+
+1. 核准隔离 MySQL、Redis、RocketMQ、应用端口和测试账号，迁移身份在营销库执行 [V3](../fluxcore-marketing/src/main/resources/db/migration/V3__grant_decision.sql)，验证唯一键及审计写入。应用无需 DDL 权限。处置表只需 SELECT、INSERT。先部署服务，保留原营销和 Mall 运行配置。
+2. User、Gateway、Marketing 均启用 `fluxcore.marketing.messages.enabled=true`。User 的 `fluxcore.marketing.messages.readers` 填测试员工 ID 逗号列表。Admin 使用 `VITE_STAFF_LOCAL=true` 和 `VITE_GRANT_MESSAGES=true` 重启或重新构建。授权服务配置变更需重启对应实例。
+3. 仅经批准的隔离写入演练，在 User、Marketing 启用 `fluxcore.marketing.messages.requeue=true`，User 设置 `fluxcore.marketing.messages.operators`。操作人须在职、ADMIN 且同时在两个名单。营销写入总开关必须允许写入。通过工作台或顶部运维中心 → 异常消息进入，手机使用后台导航抽屉。
+4. 对照原发件、消费、权益、冲突和租约，确认故障确实排除。排队满 120 秒只是必要条件。每事件只能恢复一次发送周期，最多 6 次发送。选择原因后确认，受理后刷新详情并按原买家核对。未知时仅凭原请求号查本人回执，不重复点击或手工清空决定表。
+5. 回退先在全部 Marketing 实例关闭恢复开关并重启，再撤销 User 操作名单和开关。核对在途请求和仍在发送的 PENDING，需要时关闭查询及前端入口。保留审计表和所有已受理业务事实，禁用操作不会撤回已受理消息。

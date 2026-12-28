@@ -29,6 +29,7 @@ final class AdminMeController {
     private final boolean inventory;
 
     private final java.util.Set<String> marketingReaders, marketingWriters;
+    private final java.util.Set<String> messageReaders, messageOperators;
 
     private static java.util.Set<String> allowed(org.springframework.core.env.Environment env, String key) {
         if (!env.matchesProfiles("marketing-local")) {
@@ -39,6 +40,10 @@ final class AdminMeController {
     }
 
     AdminMeController(org.springframework.core.env.Environment environment) {
+        messageReaders = environment.getProperty("fluxcore.marketing.messages.enabled", Boolean.class, false)
+                ? allowed(environment, "messages.readers") : java.util.Set.of();
+        messageOperators = environment.getProperty("fluxcore.marketing.messages.requeue", Boolean.class, false)
+                ? allowed(environment, "messages.operators") : java.util.Set.of();
         marketingReaders = allowed(environment, "readers");
         marketingWriters = allowed(environment, "writers");
         orderReaders = environment.matchesProfiles("order-local")
@@ -56,6 +61,14 @@ final class AdminMeController {
     @GetMapping("/api/admin/me")
     ResponseEntity<ApiResponse<AdminIdentity>> me(@AuthenticationPrincipal AdminIdentity identity,
                                                  @RequestAttribute(TraceId.KEY) String traceId) {
+        if (messageReaders.contains(identity.id())) {
+            var access = new java.util.ArrayList<>(identity.permissions());
+            access.add("marketing-message:read");
+            if ("ADMIN".equals(identity.role()) && messageOperators.contains(identity.id())) {
+                access.add("marketing-message:requeue");
+            }
+            identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(access));
+        }
         if (marketingReaders.contains(identity.id())) {
             var access = new java.util.ArrayList<>(identity.permissions());
             access.add("marketing:read");

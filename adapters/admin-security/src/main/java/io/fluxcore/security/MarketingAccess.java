@@ -26,7 +26,7 @@ public final class MarketingAccess {
     public static long verify(ObjectMapper json, MarketingRoute route, String method, String token, String trace, String subject) {
         var domain = route.mall ? Domain.MALL : Domain.STAFF;
         var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:18082/api/" + (route.mall ? "mall" : "admin") + "/me"))
-                .timeout(Duration.ofSeconds(2)).header("Authorization", token).header("X-Trace-Id", trace).build();
+                .timeout(route == MarketingRoute.REQUEUE ? Duration.ofMillis(500) : Duration.ofSeconds(2)).header("Authorization", token).header("X-Trace-Id", trace).build();
         try {
             var response = HTTP.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 401) {
@@ -47,7 +47,7 @@ public final class MarketingAccess {
             if (!subject.equals(domain.prefix + id)) {
                 throw invalid();
             }
-            String permission = method.equals("GET") && route != MarketingRoute.RECEIPT ? "marketing:read" : "marketing:write";
+            String permission = route.permission(method);
             if (!route.mall && me.path("permissions").valueStream().noneMatch(p -> permission.equals(p.asText()))) {
                 throw new OAuth2AuthenticationException("access_denied");
             }

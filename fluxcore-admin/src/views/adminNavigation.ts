@@ -1,4 +1,6 @@
+import { operationsPath } from "../operations/model";
 import {
+  Monitor,
   AlarmClock,
   PriceTag,
   Wallet,
@@ -10,6 +12,7 @@ import {
 } from "@element-plus/icons-vue";
 
 type Access = {
+  canMessages?: boolean;
   canMarketing?: boolean;
   canOrders?: boolean;
   canPayments?: boolean;
@@ -89,6 +92,18 @@ const centers = [
         permission: "canMarketing",
         icon: PriceTag,
         description: "全场满减券与发放进度",
+      },
+    ],
+  },
+  {
+    label: "运维中心",
+    links: [
+      {
+        label: "异常消息",
+        to: operationsPath,
+        permission: "canMessages",
+        icon: Monitor,
+        description: "营销权益发件核查与恢复",
       },
     ],
   },

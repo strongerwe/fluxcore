@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import GrantMessages from "../operations/GrantMessages.vue";
+import { operationsPath } from "../operations/model";
 import CampaignView from "../marketing/CampaignView.vue";
 import OrderLookup from "../orders/OrderLookup.vue";
 import LogoutDialog from "./LogoutDialog.vue";
@@ -75,6 +77,7 @@ watch(
         route.meta.catalog ||
         route.path === "/" ||
         route.path.startsWith("/marketing/") ||
+        route.path === operationsPath ||
         route.path === "/trade/orders" ||
         route.path === "/trade/payments" ||
         route.path === "/system/staff"
@@ -277,6 +280,12 @@ watch(
           />
           <p v-else role="alert">无营销访问权限</p></template
         >
+        <template v-else-if="route.path === operationsPath">
+          <GrantMessages v-if="session.canMessages" :key="session.profile.id" />
+          <p v-else role="alert">
+            无异常消息查询权限。<RouterLink to="/">返回工作台</RouterLink>
+          </p>
+        </template>
         <template v-else-if="route.path === '/trade/payments'">
           <OrderLookup
             v-if="session.canPayments"

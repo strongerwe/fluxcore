@@ -1,3 +1,4 @@
+import { operationsEnabled, operationsPath } from "../operations/model";
 import { marketingTarget } from "../marketing/model";
 import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { catalogEnabled, validTarget } from "../catalog/routes";
@@ -15,6 +16,7 @@ const client = {
 const loginKey = "admin.login";
 export const logoutKey = "admin.logout";
 export const targetPath = (path: string) =>
+  (operationsEnabled && path === operationsPath) ||
   marketingTarget(path) ||
   (paymentsEnabled && path === "/trade/payments") ||
   (ordersEnabled && path === "/trade/orders") ||

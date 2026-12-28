@@ -147,3 +147,5 @@ P1 [营销增强对账](openspec/changes/archive/2026-12-28-prioritize-queued-gr
 P0 本机验收通过，[评审与验收记录](openspec/changes/archive/2026-12-28-reduce-checkout-auth-contention/review.md)已归档。同步[机器凭据提前复核](openspec/specs/admin-access/spec.md)与[预览地址授权](openspec/specs/order-checkout/spec.md)，共 2 条需求、8 个场景。
 
 P1 [营销增强对账九轮复测](doc/experiments/2026-12-28/queue-first.md)通过。领取优先组发放 P95 中位数较原调度增加 0.62%，预览下降 23.28%。[实施复评](openspec/changes/archive/2026-12-28-prioritize-queued-grant-reconciliation/review-v2.md)验收通过，规格已同步归档，日常库与营销开关保持不变。
+
+P2 [营销异常消息处置 v1](openspec/changes/design-marketing-message-intervention/review.md)已完成隔离开发验证，待用户验收。仅 DEAD 且排队证据完整的原事件可启动一次恢复周期。日常配置未开启。另跟踪 [BUG-013](doc/experiments/2026-12-28/grant-restart.md)，下一步定位 Broker 暂停后缩容的消费恢复延迟。

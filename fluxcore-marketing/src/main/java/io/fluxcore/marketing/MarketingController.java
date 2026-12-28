@@ -32,13 +32,17 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
     private final AdminTokens buyers = new AdminTokens(AdminTokens.Domain.MALL);
     private final Campaigns campaigns;
     private final Claims claims;
+    private final GrantMessages messages;
+    private final Environment environment;
     private final MarketingQueries queries;
     private final boolean writes;
     private final FlashReview review;
     private final Map<Long,Integer> reads = new ConcurrentHashMap<>();
 
-    MarketingController(ObjectMapper json, Campaigns campaigns, Claims claims, MarketingQueries queries, ClaimGate gate, Environment env) {
+    MarketingController(ObjectMapper json, Campaigns campaigns, Claims claims, MarketingQueries queries, ClaimGate gate, Environment env, GrantMessages messages) {
         super(json);
+        this.messages = messages;
+        environment = env;
         this.campaigns = campaigns;
         this.claims = claims;
         this.queries = queries;
@@ -87,7 +91,7 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
         String path = req.getRequestURI(), trace = (String)req.getAttribute(TraceId.KEY);
         var route = MarketingRoute.match(path);
         try {
-            if (route == null || route.mall != mall) {
+            if (route == null || route.mall != mall || !route.enabled(environment)) {
                 throw new Problem(404,"NOT_FOUND");
             }
             if (!route.methods.contains(req.getMethod())) {
@@ -103,6 +107,7 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
                     throw new Problem(429,"RATE_LIMITED");
                 }
                 Object data = switch (route) {
+                    case MESSAGES -> messages.list(req.getParameterMap());
                     case LIST, PUBLIC_LIST, HISTORY, WALLET -> {
                         for (var entry : req.getParameterMap().entrySet()) {
                             check(Set.of("cursor","kind","skuId").contains(entry.getKey()) && entry.getValue().length == 1);
@@ -112,6 +117,8 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
                     default -> {
                         check(req.getQueryString() == null);
                         yield switch (route) {
+                            case MESSAGE -> messages.detail(key);
+                            case DECISION -> messages.receipt(owner,key);
                             case SINGLE, PUBLIC_SINGLE -> campaigns.get(key,mall,false);
                             case PROGRESS -> campaigns.progress(key);
                             case RECEIPT -> campaigns.receipt(owner,key,null);
@@ -128,6 +135,12 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
                 result = new Result(200,data);
             } else if (!writes && route != MarketingRoute.STOP) {
                 throw new Problem(503,"MARKETING_UNAVAILABLE");
+            } else if (route == MarketingRoute.REQUEUE) {
+                result = messages.requeue(owner,key,input(req),trace,() -> {
+                    if (authorize(req,route,trace) != owner) {
+                        throw AdminTokens.invalid();
+                    }
+                });
             } else if (mall) {
                 check(route == MarketingRoute.CLAIM && req.getQueryString() == null && req.getContentLengthLong() <= 0
                         && req.getHeader("Transfer-Encoding") == null);
@@ -150,8 +163,14 @@ class MarketingController extends PrivateEndpoint implements AutoCloseable {
             }
             return reply(result.status()).body(ApiResponse.success(result.data(),trace));
         } catch (Problem e) {
+            if (route != null && route.intervention()) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("grant route={} trace={} rejected={}",route,trace,e.getMessage());
+            }
             return reply(e.status).body(new ApiResponse<>(e.getMessage(),"营销请求未完成",null,trace));
         } catch (OAuth2AuthenticationException e) {
+            if (route != null && route.intervention()) {
+                org.slf4j.LoggerFactory.getLogger(getClass()).warn("grant route={} trace={} rejected={}",route,trace,"ACCESS_DENIED");
+            }
             var f = AdminFailure.from(e,req.getHeader("Authorization") != null,mall ? AdminTokens.Domain.MALL : AdminTokens.Domain.STAFF);
             var response = reply(f.status());
             if (f.challenge() != null) {

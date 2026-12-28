@@ -1,3 +1,8 @@
+import {
+  operationsEnabled,
+  messageAccess,
+  clearPending,
+} from "../operations/model";
 import { marketingEnabled, uuid } from "../marketing/model";
 import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { inventoryPermission } from "../inventory/model";
@@ -67,25 +72,41 @@ export const useSession = defineStore("admin", () => {
       canCatalog.value &&
       !!profile.value?.permissions.includes("marketing:write"),
   );
+  const canMessages = computed(
+    () =>
+      operationsEnabled &&
+      !message.value &&
+      !!profile.value?.permissions.includes("marketing-message:read"),
+  );
+  const canRequeue = computed(
+    () =>
+      canMessages.value &&
+      profile.value?.role === "ADMIN" &&
+      profile.value.permissions.includes("marketing-message:requeue"),
+  );
   async function marketing<T>(
     path: string,
     method: "GET" | "POST" | "PUT" = "GET",
     data?: unknown,
   ): Promise<T> {
+    const grant = path.startsWith("grant-");
     const permitted = () =>
-      canMarketing.value &&
-      ((method === "GET" && !path.startsWith("operations/")) ||
-        canRunMarketing.value);
+      grant
+        ? messageAccess(path, method, canMessages.value, canRequeue.value)
+        : canMarketing.value &&
+          ((method === "GET" && !path.startsWith("operations/")) ||
+            canRunMarketing.value);
     if (
       !token ||
       !permitted() ||
-      !new RegExp(
-        "^(campaigns(/" +
-          uuid +
-          "(/(publish|stop|progress))?)?|operations/" +
-          uuid +
-          ")$",
-      ).test(path)
+      (!grant &&
+        !new RegExp(
+          "^(campaigns(/" +
+            uuid +
+            "(/(publish|stop|progress))?)?|operations/" +
+            uuid +
+            ")$",
+        ).test(path))
     )
       throw new RequestFailure("forbidden");
     const epoch = generation;
@@ -210,6 +231,7 @@ export const useSession = defineStore("admin", () => {
       if (result.data.code !== "OK") throw new Error();
       profile.value = identity(result.data.data, subject);
       message.value = "";
+      if (!canMessages.value) clearPending();
       sessionStorage.setItem(resumeKey, "1");
     } catch (error) {
       if (epoch !== generation) return;
@@ -337,6 +359,7 @@ export const useSession = defineStore("admin", () => {
   }
   async function leave() {
     if (!token || busy.value) return;
+    clearPending();
     const credential = token;
     reset("");
     const epoch = generation;
@@ -363,6 +386,7 @@ export const useSession = defineStore("admin", () => {
       history.replaceState(null, "", pathname);
     channel = new BroadcastChannel("fluxcore.admin");
     channel.onmessage = () => {
+      clearPending();
       reset(uncertain);
       pendingLogout.value = true;
     };
@@ -432,6 +456,8 @@ export const useSession = defineStore("admin", () => {
     catalog: { request: catalogRequest },
     canCatalog,
     marketing,
+    canMessages,
+    canRequeue,
     canMarketing,
     canRunMarketing,
     canOrders,

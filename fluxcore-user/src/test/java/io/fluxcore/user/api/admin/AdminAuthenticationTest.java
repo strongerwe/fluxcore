@@ -49,6 +49,28 @@ class AdminAuthenticationTest {
     private final HttpResponse<byte[]> response = mock(HttpResponse.class);
 
     @Test
+    void grantOperationsRequireBothListsAndAdminAndSwitches() {
+        var env = new org.springframework.mock.env.MockEnvironment();
+        env.setActiveProfiles("marketing-local");
+        String prefix = "fluxcore.marketing.messages.";
+        var admin = new AdminIdentity("12", "staff", "员工", "ADMIN", AdminIdentity.permissionsFor("ADMIN"));
+        var reader = new AdminIdentity("12", "staff", "员工", "READ_ONLY", AdminIdentity.permissionsFor("READ_ONLY"));
+        env.setProperty(prefix + "operators", "12");
+        env.setProperty(prefix + "requeue", "true");
+        assertEquals(admin, new AdminMeController(env).me(admin, "test").getBody().data());
+        env.setProperty(prefix + "enabled", "true");
+        assertEquals(admin, new AdminMeController(env).me(admin, "test").getBody().data());
+        env.setProperty(prefix + "readers", "12");
+        var api = new AdminMeController(env);
+        var permissions = api.me(reader, "test").getBody().data().permissions();
+        assertEquals(true, permissions.contains("marketing-message:read"));
+        assertEquals(false, permissions.contains("marketing-message:requeue"));
+        assertEquals(true, api.me(admin, "test").getBody().data().permissions().contains("marketing-message:requeue"));
+        env.setProperty(prefix + "requeue", "false");
+        assertEquals(false, new AdminMeController(env).me(admin, "test").getBody().data().permissions().contains("marketing-message:requeue"));
+    }
+
+    @Test
     void productProfileOnlyExpandsMeAndPreservesStaffPermissions() {
         var env = new org.springframework.mock.env.MockEnvironment();
         for (String role : java.util.List.of("READ_ONLY", "ADMIN")) {

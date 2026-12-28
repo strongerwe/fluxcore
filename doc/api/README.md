@@ -91,3 +91,7 @@
 ## 主动取消与模拟支付
 
 [Mall 本人订单操作](../../openspec/changes/archive/2026-12-21-complete-order-flow/mall.openapi.yaml)与 [Admin 只读支付核对](../../openspec/changes/archive/2026-12-21-complete-order-flow/admin.openapi.yaml)分开授权。支付结果走内部消息，不提供外部到账写入口。
+
+## 营销权益发件处置
+
+[Admin OpenAPI](marketing-messages-admin.openapi.yaml)覆盖异常发件列表、详情、人工恢复及本人回执。活动管理权限不授予消息处置权。Mall 仅使用既有本人领取、权益查询。操作开关和回退见[运维说明](../local-infrastructure.md#营销权益发件人工恢复)。

@@ -61,4 +61,61 @@
         LEFT JOIN benefit b ON b.claim_id = c.id
         LEFT JOIN benefit ab ON ab.customer_id = c.customer_id AND ab.campaign_id = c.campaign_id
     </sql>
+    <sql id="messageColumns">
+        o.event_id, o.aggregate_id, c.campaign_id, o.status, o.attempts, o.due_at, o.last_error,
+        CASE <include refid="classification"/> END AS outcome, c.accepted_at,
+        (i.event_id IS NOT NULL OR ai.event_id IS NOT NULL) AS inbox_present,
+        (b.id IS NOT NULL OR ab.id IS NOT NULL) AS benefit_present, UTC_TIMESTAMP(6) AS sampled_at,
+        SHA2(JSON_ARRAY(o.event_id,o.envelope,o.status,o.attempts,o.lease_id,o.due_at,c.state,c.accepted_at,
+            a.rule_version,a.use_until,i.event_id,ai.event_id,b.id,ab.id),256) AS revision,
+        d.id IS NOT NULL AS already_accepted, o.lease_id IS NOT NULL AS leased,
+        COALESCE(a.queued > 0 AND (a.kind='FLASH' OR a.use_until > UTC_TIMESTAMP(6)),FALSE) AS valid_campaign,
+        COALESCE(o.envelope->'$.aggregateVersion'=CAST('1' AS JSON)
+             AND o.envelope->'$.schemaVersion'=CAST('1' AS JSON)
+             AND o.envelope->>'$.traceId'=c.trace_id
+             AND JSON_TYPE(o.envelope->'$.payload.customerId')='STRING',FALSE) AS valid_version
+    </sql>
+    <sql id="messageJoins">
+        LEFT JOIN claim c ON c.id=o.aggregate_id
+        <include refid="evidence"/>
+        LEFT JOIN marketing_grant_decision d ON d.accepted_event_id=o.event_id
+    </sql>
+    <select id="messages" resultType="io.fluxcore.marketing.GrantAuditMapper$Evidence" timeout="2">
+        SELECT <include refid="messageColumns"/>
+        FROM (
+            SELECT event_id,aggregate_id,event_type,envelope,status,attempts,due_at,last_error,lease_id
+            FROM marketing_outbox FORCE INDEX(ix_due)
+            WHERE status=#{status} AND event_type='GrantBenefit'
+            <if test="before != null">
+                AND (due_at &lt; #{before.dueAt} OR (due_at=#{before.dueAt} AND event_id &lt; #{before.eventId}))
+            </if>
+            ORDER BY due_at DESC,event_id DESC LIMIT #{limit}
+        ) o
+        <include refid="messageJoins"/>
+        ORDER BY o.due_at DESC,o.event_id DESC
+    </select>
+    <select id="detail" resultType="io.fluxcore.marketing.GrantAuditMapper$Evidence" timeout="2">
+        SELECT <include refid="messageColumns"/>
+        FROM marketing_outbox o
+        <include refid="messageJoins"/>
+        WHERE o.event_id=#{event} AND o.event_type='GrantBenefit'
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="lockCampaign" resultType="string" timeout="2">
+        SELECT id FROM campaign WHERE id=#{id} FOR UPDATE
+    </select>
+    <select id="lockClaim" resultType="string" timeout="2">
+        SELECT id FROM claim WHERE id=#{id} FOR UPDATE
+    </select>
+    <select id="lockEvent" resultType="string" timeout="2">
+        SELECT event_id FROM marketing_outbox WHERE event_id=#{id} AND event_type='GrantBenefit' FOR UPDATE
+    </select>
+    <select id="lockConflicts" resultType="long" timeout="2">
+        SELECT id FROM trade_message_conflict WHERE source_id=#{id} LIMIT 1 FOR UPDATE
+    </select>
+    <update id="resume" timeout="2">
+        UPDATE marketing_outbox SET status='PENDING',attempts=0,due_at=UTC_TIMESTAMP(6),last_error=NULL
+        WHERE event_id=#{id} AND event_type='GrantBenefit' AND status='DEAD'
+          AND attempts=#{attempts} AND lease_id IS NULL
+    </update>
 </mapper>

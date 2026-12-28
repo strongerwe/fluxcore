@@ -1,3 +1,4 @@
+import { operationsEnabled, operationsPath } from "../operations/model";
 import { marketingEnabled } from "../marketing/model";
 import { ordersEnabled, paymentsEnabled } from "../orders/model";
 import { createRouter, type RouterHistory } from "vue-router";
@@ -20,6 +21,7 @@ export function makeRouter(
     routes: [
       ...(staff
         ? [
+            ...(operationsEnabled ? [operationsPath] : []),
             ...(marketingEnabled
               ? ["/marketing/flash", "/marketing/coupons"].flatMap((p) => [
                   p,
