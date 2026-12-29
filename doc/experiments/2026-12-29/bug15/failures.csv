@@ -1,0 +1,8 @@
+kind,received_s,status,inventory_error,inventory_ms,first_ms,second_start_s,second_ms,mysql_socket_reads,mysql_max_read_ms
+preview,38.683,503,TimeoutException,1013.681,277,37.486,621,5,107.083
+preview,38.712,503,TimeoutException,972.024,345,37.512,2776,8,1113.456
+preview,38.712,503,TimeoutException,971.755,345,37.512,651,6,108.748
+preview,39.36,503,TimeoutException,1129.384,126,38.308,2581,8,1787.253
+preview,39.366,503,TimeoutException,1128.81,125,38.308,2179,8,1060.551
+preview,40.277,503,TimeoutException,1906.02,710,39.329,1790,9,773.853
+order,40.276,503,TimeoutException,1094.082,1138,37.433,677,7,108.315

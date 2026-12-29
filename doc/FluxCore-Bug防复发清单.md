@@ -164,3 +164,11 @@
 - 修复前，[发件详情](../fluxcore-admin/src/operations/GrantMessages.vue)收到决定后更新提示与操作资格，仍沿用旧详情和历史。原回归只检查受理提示及手动刷新后的终态，漏检两者之间的显示。
 - 后续回归覆盖直接受理、丢失响应后查回执、复查失败与切换事件。明确标识旧快照或重新读取详情，禁止把受理当成已发放，禁止重发写请求。
 - 已在 Admin 受理回执和丢失响应查回两条路径隐藏过期详情，最多串行核对三次。复查失败保留回执，禁止自动重发。后续异步处置在首个读响应返回前、部分完成时和终态分别验证状态、历史与操作资格。复用[时序测试](../fluxcore-admin/src/operations/review.test.ts)、[浏览器检查](../scripts/check-grant-review.cjs)与[评审证据](../openspec/changes/archive/2026-12-28-refresh-grant-message-after-decision/review.md)。
+
+## BUG-015 · 高积压对照时普通下单返回 503（排查中）
+
+[Day 12 A1 证据](../openspec/changes/verify-grant-backlog-recovery/review.md)显示，订单复核库存时二次查询商品用时超过库存端 500 ms 等待预算。当前仅有单次失败，未定位商品变慢原因。回归需覆盖正常负载与积压并发，按同一 Trace 分开检查首次商品读取和库存回查，不能只看商品服务的 200。超时后先按预览核对订单与库存，在隔离库退出前保留核账证据，禁止重试写入掩盖错误。
+
+离线复核发现，故障轮主机 CPU 连续 12 个采样点均高于 86%，同规模另一轮均值约 32%。后续性能回归同步记录采样任务起止、并发数和主机负载，核对客户端超时原因与服务端返回时间，避免将观测开销或主机抖动误判为业务 SQL 退化。见[逐秒对照](experiments/2026-12-29/backlog/diagnostic.csv)。
+
+[BUG-015 第二次复现](../openspec/changes/diagnose-checkout-under-grant-backlog/review.md)涉及预览和提交两个入口。7 条 503 均有库存回查 TimeoutException，单任务采样也可复现。后续须同时验证预览、提交及按本人预览查结果，分开统计首查与回查，按线程匹配数据库读取和应用耗时。中止时保留独立库，逐笔核对预览、订单、库存、发件和消费，单列位点未追平。直接失败环节已确认，底层资源原因待查，尚未修复。

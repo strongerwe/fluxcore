@@ -1,0 +1,5 @@
+tag,stable_count,stable_samples,grants_matched,checks,orders_including_warmup,pending_before_cancel,reserved_after_cancel,conflicts,last_mq_read_s,dlq_rows
+A1,0,9,10124,2,62,60,0,0,77.746,0
+B1,0,9,10124,2,62,60,0,0,75.775,0
+C1,1000,9,11124,2,62,60,0,0,77.426,0
+D1,1000,9,11124,2,62,60,0,0,75.608,0
