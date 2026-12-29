@@ -148,4 +148,6 @@ P0 本机验收通过，[评审与验收记录](openspec/changes/archive/2026-12
 
 P1 [营销增强对账九轮复测](doc/experiments/2026-12-28/queue-first.md)通过。领取优先组发放 P95 中位数较原调度增加 0.62%，预览下降 23.28%。[实施复评](openspec/changes/archive/2026-12-28-prioritize-queued-grant-reconciliation/review-v2.md)验收通过，规格已同步归档，日常库与营销开关保持不变。
 
-P2 [营销异常消息处置 v1](openspec/changes/archive/2026-12-28-design-marketing-message-intervention/review.md)已通过隔离验收并归档，3 份正式规格已同步。[BUG-014 受理后旧详情显示](openspec/changes/refresh-grant-message-after-decision/review.md)已在 6174 通过人工验收，BUG-014 已关闭。仅 DEAD 且排队证据完整的原事件可启动一次恢复周期。日常配置未开启。另跟踪 [BUG-013](doc/experiments/2026-12-28/grant-restart.md)，已定位旧连接占用队列，[隔离恢复 v1](openspec/changes/archive/2026-12-28-bound-grant-consumer-recovery/review.md)四组验证已验收，BUG-013 已关闭，[正式规格](openspec/specs/rocketmq-client-identity/spec.md)已同步归档。日常配置未启用。
+P2 [营销异常消息处置 v1](openspec/changes/archive/2026-12-28-design-marketing-message-intervention/review.md)已通过隔离验收并归档，3 份正式规格已同步。[BUG-014 受理后旧详情显示](openspec/changes/archive/2026-12-28-refresh-grant-message-after-decision/review.md)已在 6174 通过人工验收，BUG-014 已关闭并归档，[前端正式规格](openspec/specs/web-applications/spec.md)新增 1 条需求、5 个场景。仅 DEAD 且排队证据完整的原事件可启动一次恢复周期。另跟踪 [BUG-013](doc/experiments/2026-12-28/grant-restart.md)，已定位旧连接占用队列，[隔离恢复 v1](openspec/changes/archive/2026-12-28-bound-grant-consumer-recovery/review.md)四组验证已验收，BUG-013 已关闭，[正式规格](openspec/specs/rocketmq-client-identity/spec.md)已同步归档。
+
+[日常消费恢复与运维中心](openspec/changes/archive/2026-12-28-enable-local-marketing-operations/review.md)已通过本机验收并归档，三份规格新增 3 条需求、8 个场景。5174 已向指定管理员开放异常消息查询和恢复权限。五分钟观测无新增流量，新消息消费耗时待自然流量验证。未提交日常恢复请求。

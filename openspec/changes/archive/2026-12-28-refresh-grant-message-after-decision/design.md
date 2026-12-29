@@ -4,7 +4,7 @@
 
 [提案](proposal.md)与[增量规格](specs/web-applications/spec.md)覆盖 Admin 详情。15:04:34 查询的耗尽记录，在 15:04:39 操作已受理后仍显示旧状态和「暂无人工处置」。15:04:53 手动核对已发放。两次读数无法推算实际发放耗时。
 
-[GrantMessages.vue](../../../fluxcore-admin/src/operations/GrantMessages.vue) 的 received 处理直接响应和查回回执，仅改提示及操作资格。既有 inspect 会清理提示、改变焦点和读取待核实请求号，自动刷新应复用其读取逻辑，分离交互副作用。
+[GrantMessages.vue](../../../../fluxcore-admin/src/operations/GrantMessages.vue) 的 received 处理直接响应和查回回执，仅改提示及操作资格。既有 inspect 会清理提示、改变焦点和读取待核实请求号，自动刷新应复用其读取逻辑，分离交互副作用。
 
 ## 验收场景
 
@@ -27,7 +27,7 @@
 
 ## 接口、事件与故障处理
 
-[已有 OpenAPI](../../../doc/api/marketing-messages-admin.openapi.yaml)保持不变。POST 未知继续原查证节奏（依次等待 1、2、7 秒），只查原请求号，未确定时保留手动查回执。明确 REJECTED 或 409 提示原因，允许复查详情。已受理后的详情网络错误停止自动刷新并保留受理结论。401 沿用重登，403 刷新权限，失读权清空，失写权只读。保留可用 TraceId，不记录令牌。
+[已有 OpenAPI](../../../../doc/api/marketing-messages-admin.openapi.yaml)保持不变。POST 未知继续原查证节奏（依次等待 1、2、7 秒），只查原请求号，未确定时保留手动查回执。明确 REJECTED 或 409 提示原因，允许复查详情。已受理后的详情网络错误停止自动刷新并保留受理结论。401 沿用重登，403 刷新权限，失读权清空，失写权只读。保留可用 TraceId，不记录令牌。
 
 不改变 Outbox 事务、发送轮次、消费者幂等、审计或重试策略。复用现有查询接口，无自动重发、补偿或批量操作。
 

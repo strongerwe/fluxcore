@@ -32,7 +32,7 @@
 
 蓝色配文字表示核对中，绿色对勾仅用于已发放，琥珀色表示待核实，红色警示用于冲突或再次耗尽，券过期单列原因。保留两个状态维度，发送耗尽但已有权益时同时呈现证据并禁止补发。首次新详情返回前保留事件标识，隐藏旧结论、次数、空历史和操作入口。后续读取时保留最新已核对数据与时间。受理后历史仍为空时展示「处置记录待核对」，不虚构时间或员工。
 
-[Admin 契约](../../../doc/api/marketing-messages-admin.openapi.yaml) 以下路径均相对 /api/admin/marketing。读权为 marketing-message:read，写入另需 ADMIN、marketing-message:requeue、开关开启且服务端复核通过。
+[Admin 契约](../../../../doc/api/marketing-messages-admin.openapi.yaml) 以下路径均相对 /api/admin/marketing。读权为 marketing-message:read，写入另需 ADMIN、marketing-message:requeue、开关开启且服务端复核通过。
 
 | 页面与操作 | 控件、字段、校验及单位 | 方法、路径 | 权限和数据范围 | 成功、失败与恢复 | AC |
 | --- | --- | --- | --- | --- | --- |

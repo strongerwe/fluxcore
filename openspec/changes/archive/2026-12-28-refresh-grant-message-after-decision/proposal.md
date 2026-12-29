@@ -1,6 +1,6 @@
 ## Why
 
-[BUG-014](../../../doc/FluxCore-Bug防复发清单.md) 来自 P2 的两张验收截图。恢复已受理，页面仍展示提交前的耗尽状态和空历史，操作员容易误判失败。手动复查后已发放，详见[原验收记录](../archive/2026-12-28-design-marketing-message-intervention/review.md)。
+[BUG-014](../../../../doc/FluxCore-Bug防复发清单.md) 来自 P2 的两张验收截图。恢复已受理，页面仍展示提交前的耗尽状态和空历史，操作员容易误判失败。手动复查后已发放，详见[原验收记录](../2026-12-28-design-marketing-message-intervention/review.md)。
 
 ## What Changes
 
@@ -15,7 +15,7 @@
 
 ### Modified Capabilities
 
-- [web-applications](../../specs/web-applications/spec.md) 在 AC-M03、M04 上补充受理到终态之间的展示、刷新上限和迟到响应隔离。
+- [web-applications](../../../specs/web-applications/spec.md) 在 AC-M03、M04 上补充受理到终态之间的展示、刷新上限和迟到响应隔离。
 
 ## Impact
 

@@ -523,12 +523,28 @@ python3 scripts/search/audit.py order
 - `python3 scripts/search/switch_alias.py order v1 v2` 默认只核对和预演。仅在获批维护窗口，停止相关写入且确认没有支付或超时任务在途，等待事务、发件箱、MQ 重试全部排空并核对死信。无法保证则中止。人工核实后才能追加 `--writes-frozen-and-queues-drained`。该标志只声明人工检查结果。脚本刷新、复核两代数据并一次性移除及添加别名。检查读别名后恢复写入，保留双写。回切时在相同条件下互换 v2 与 v1。失败时先查实际别名，禁止盲目重复操作。
 - 日常回退先关闭两个前端搜索开关，再关闭 search.read。需要停止投递时关闭 search.send。重启对应进程，保留表、触发器、消息和索引，注意发件箱增长。恢复投递后重新核对。
 
+## 日常 Marketing 消费恢复
+
+仅在 IDEA 的 FluxCore Marketing JAR 的 VM options 添加 `-Dcom.rocketmq.remoting.client.closeSocketIfTimeout=false`。保留 marketing-local、原配置路径与消费组，不写入全局环境。该属性同时影响生产者，须关注半开连接和发送超时。
+
+```bash
+pid=$(lsof -nP -tiTCP:18087 -sTCP:LISTEN)
+jcmd "$pid" VM.system_properties | grep '^com.rocketmq.remoting.client.closeSocketIfTimeout='
+for group in fc_marketing_grant_v1_c fc_marketing_order_v1; do
+  for op in consumerConnection consumerStatus consumerProgress; do
+    docker compose exec -T broker sh mqadmin "$op" -n namesrv:9876 -g "$group"
+  done
+done
+```
+
+切换前和就绪后第 0、30、60、120、300 秒记录成员、消费报告中的实际 ProcessQueueInfo、位点、积压和在途。无流量时新增消费待验证。60 秒内未获分配、积压持续且连续两段位点不动、重复权益或持续发送超时，暂停推广，撤销新增参数，以原组重启复核。禁止在日常暂停 Broker、造数或重置位点。
+
 ## 营销权益发件人工恢复
 
-本版仅限隔离环境。开关默认关闭。发送耗尽 DEAD 可能已有权益，SENT 也不能证明已消费。RocketMQ 消费死信、证据冲突、缺发件或再次耗尽都需人工排查，不得直接补发、重建事件或改名额。
+开关默认关闭。日常 5174 经 18080 接入，员工登录走 18081。隔离 6174 使用 19081 和独立数据。真实恢复须单独授权，写入演练仅用隔离样例。发送耗尽 DEAD 可能已有权益，SENT 也不能证明已消费。RocketMQ 消费死信、证据冲突、缺发件或再次耗尽都需人工排查，不得直接补发、重建事件或改名额。
 
-1. 核准隔离 MySQL、Redis、RocketMQ、应用端口和测试账号，迁移身份在营销库执行 [V3](../fluxcore-marketing/src/main/resources/db/migration/V3__grant_decision.sql)，验证唯一键及审计写入。应用无需 DDL 权限。处置表只需 SELECT、INSERT。先部署服务，保留原营销和 Mall 运行配置。
-2. User、Gateway、Marketing 均启用 `fluxcore.marketing.messages.enabled=true`。User 的 `fluxcore.marketing.messages.readers` 填测试员工 ID 逗号列表。Admin 使用 `VITE_STAFF_LOCAL=true` 和 `VITE_GRANT_MESSAGES=true` 重启或重新构建。授权服务配置变更需重启对应实例。
-3. 仅经批准的隔离写入演练，在 User、Marketing 启用 `fluxcore.marketing.messages.requeue=true`，User 设置 `fluxcore.marketing.messages.operators`。操作人须在职、ADMIN 且同时在两个名单。营销写入总开关必须允许写入。通过工作台或顶部运维中心 → 异常消息进入，手机使用后台导航抽屉。
+1. 核准目标库、消息环境、端口和账号。先在独立实例试恢复营销库备份并核对行数。迁移身份仅在缺表时执行 [V3](../fluxcore-marketing/src/main/resources/db/migration/V3__grant_decision.sql)，核对生成列、唯一键、CHECK 和历史索引。已有等价表跳过，结构漂移暂停。仅追加新表 SELECT，操作名单留空，两端 requeue 关闭。先部署服务，保留原营销和 Mall 运行配置。
+2. User、Gateway、Marketing 均启用 `fluxcore.marketing.messages.enabled=true`。User 的 `fluxcore.marketing.messages.readers` 填写获准的在职员工 ID。日常仅允许核准后的 local_admin。Gateway 可在 IDEA 单独设置 FLUXCORE_MARKETING_MESSAGES_ENABLED=true。Admin 使用 `VITE_STAFF_LOCAL=true` 和 `VITE_GRANT_MESSAGES=true` 重启或重新构建。授权服务配置变更需重启对应实例。
+3. 先检查 5174 的 /api/admin/me 只有消息读权，默认 DEAD 为空时用 SENT 查详情。只读通过且处置权限已获批准后，应用追加新表 INSERT，依次在 Marketing、User 启用 `fluxcore.marketing.messages.requeue=true`，User 设置 `fluxcore.marketing.messages.operators`。操作人须在职、ADMIN 且同时在两个名单。营销写入总开关必须允许写入。通过工作台或顶部运维中心 → 异常消息进入，手机使用后台导航抽屉。
 4. 对照原发件、消费、权益、冲突和租约，确认故障确实排除。排队满 120 秒只是必要条件。每事件只能恢复一次发送周期，最多 6 次发送。选择原因后确认，受理后刷新详情并按原买家核对。未知时仅凭原请求号查本人回执，不重复点击或手工清空决定表。
-5. 回退先在全部 Marketing 实例关闭恢复开关并重启，再撤销 User 操作名单和开关。核对在途请求和仍在发送的 PENDING，需要时关闭查询及前端入口。保留审计表和所有已受理业务事实，禁用操作不会撤回已受理消息。
+5. 回退先在全部 Marketing 实例关闭恢复开关并重启，再撤销 User 操作名单和开关。核对在途请求和仍在发送的 PENDING，排空后撤新增 INSERT。需要退出只读时关闭前端入口及三端查询开关，重启后撤新增 SELECT。保留审计表和所有已受理业务事实，禁用操作不会撤回已受理消息。

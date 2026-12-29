@@ -4,12 +4,12 @@
 
 [设计](design.md)、[页面方案](frontend-design.md)、[提案](proposal.md)及[增量规格](specs/web-applications/spec.md)与确认快照一致。复用既有 GET，未修改 Java、服务权限、数据库、OpenAPI、依赖或日常开关。原缺陷是回执更新后旧详情仍作为当前状态显示。原有验收只在手动刷新后检查终态，漏检了两个响应之间的页面。
 
-[详情组件](../../../fluxcore-admin/src/operations/GrantMessages.vue)在提交或查回执的忙状态复位后统一处理匹配的受理结果。首次读取完成前仅保留事件标识，隐藏旧业务结论与处置记录。未知请求保留查回执入口，禁止重发。[核对逻辑](../../../fluxcore-admin/src/operations/review.ts)独立管理只读计时器，不触发确认框和焦点跳转。返回、换事件或组件卸载清理计时器并使旧响应失效。员工变更沿用父组件账号 key 和会话权限复核。
+[详情组件](../../../../fluxcore-admin/src/operations/GrantMessages.vue)在提交或查回执的忙状态复位后统一处理匹配的受理结果。首次读取完成前仅保留事件标识，隐藏旧业务结论与处置记录。未知请求保留查回执入口，禁止重发。[核对逻辑](../../../../fluxcore-admin/src/operations/review.ts)独立管理只读计时器，不触发确认框和焦点跳转。返回、换事件或组件卸载清理计时器并使旧响应失效。员工变更沿用父组件账号 key 和会话权限复核。
 
 ## 验证记录
 
-- Node 24.22.3、pnpm 11.25.0。Admin 使用已有 store 执行 pnpm install --offline --frozen-lockfile，锁文件未变。pnpm run lint、format:check、typecheck、test:unit、build 均通过，12 个单测文件共 72 项，含 [11 项新用例](../../../fluxcore-admin/src/operations/review.test.ts)。新增文件前首次测试因缺少 review 模块无法加载，未把该次运行计作功能复现。
-- [Chrome 脚本](../../../scripts/check-grant-review.cjs)使用本机 Playwright 和独立浏览器上下文。仅连接验收后台 6174，认证端口 19081。real、lost 两种模式会实际恢复指定合成记录，只能选择全新、未处置、允许恢复的测试事件。其他模式在浏览器拦截写请求，不能当作真实写入证据。
+- Node 24.22.3、pnpm 11.25.0。Admin 使用已有 store 执行 pnpm install --offline --frozen-lockfile，锁文件未变。pnpm run lint、format:check、typecheck、test:unit、build 均通过，12 个单测文件共 72 项，含 [11 项新用例](../../../../fluxcore-admin/src/operations/review.test.ts)。新增文件前首次测试因缺少 review 模块无法加载，未把该次运行计作功能复现。
+- [Chrome 脚本](../../../../scripts/check-grant-review.cjs)使用本机 Playwright 和独立浏览器上下文。仅连接验收后台 6174，认证端口 19081。real、lost 两种模式会实际恢复指定合成记录，只能选择全新、未处置、允许恢复的测试事件。其他模式在浏览器拦截写请求，不能当作真实写入证据。
 - 从仓库根目录执行 `NODE_PATH="$PWD/.fluxcore/m5/node_modules" node scripts/check-grant-review.cjs <模式> <尾号数字>`，要求验收副本已启动，使用本地管理员密码文件，不输出令牌。
 
 | 场景 | 操作与观察 |
