@@ -2,6 +2,7 @@ import { operationsEnabled, operationsPath } from "../operations/model";
 import { marketingTarget } from "../marketing/model";
 import {
   fulfillmentEnabled,
+  saleTarget,
   ordersEnabled,
   paymentsEnabled,
 } from "../orders/model";
@@ -22,6 +23,9 @@ export const logoutKey = "admin.logout";
 export const targetPath = (path: string) =>
   (operationsEnabled && path === operationsPath) ||
   marketingTarget(path) ||
+  (fulfillmentEnabled &&
+    import.meta.env.VITE_AFTER_SALES_LOCAL === "true" &&
+    saleTarget(path)) ||
   (fulfillmentEnabled && path === "/trade/fulfillments") ||
   (paymentsEnabled && path === "/trade/payments") ||
   (ordersEnabled && path === "/trade/orders") ||

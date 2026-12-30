@@ -40,7 +40,7 @@ public final class ReliableChannel implements AutoCloseable {
         this(db, tx, inventory ? Lane.INVENTORY : Lane.ORDER_STOCK, prefix, port, key, secret, receive);
     }
 
-    public enum Lane { INVENTORY, ORDER_STOCK, ORDER_PAYMENT, PAYMENT, GRANT, MARKETING, ORDER_BENEFIT }
+    public enum Lane { INVENTORY, ORDER_STOCK, ORDER_PAYMENT, PAYMENT, GRANT, MARKETING, ORDER_BENEFIT, ORDER_REFUND, PAYMENT_REFUND, ORDER_RESTOCK, INVENTORY_RESTOCK }
 
     public ReliableChannel(JdbcTemplate db, TransactionTemplate tx, Lane lane, String prefix, int port,
                            String key, String secret, Consumer<byte[]> receive) throws Exception {
@@ -52,9 +52,15 @@ public final class ReliableChannel implements AutoCloseable {
         inventory = lane == Lane.INVENTORY;
         boolean payment = lane == Lane.PAYMENT || lane == Lane.ORDER_PAYMENT;
         boolean benefit = lane == Lane.ORDER_BENEFIT || lane == Lane.MARKETING;
-        boolean reply = inventory || lane == Lane.PAYMENT || lane == Lane.MARKETING;
-        table = lane == Lane.GRANT || lane == Lane.MARKETING ? "marketing_outbox" : inventory ? "inventory_delivery" : reply ? "payment_outbox" : "order_outbox";
+        boolean refund = lane == Lane.ORDER_REFUND || lane == Lane.PAYMENT_REFUND;
+        boolean restock = lane == Lane.ORDER_RESTOCK || lane == Lane.INVENTORY_RESTOCK;
+        boolean reply = lane == Lane.PAYMENT_REFUND || lane == Lane.INVENTORY_RESTOCK || inventory || lane == Lane.PAYMENT || lane == Lane.MARKETING;
+        table = refund || restock ? "after_sale_outbox" : lane == Lane.GRANT || lane == Lane.MARKETING ? "marketing_outbox" : inventory ? "inventory_delivery" : reply ? "payment_outbox" : "order_outbox";
         selector = switch (lane) {
+            case ORDER_REFUND -> " AND event_type='RefundPayment'";
+            case PAYMENT_REFUND -> " AND event_type IN ('PaymentRefunded','RefundConflict')";
+            case ORDER_RESTOCK -> " AND event_type='RestockOrder'";
+            case INVENTORY_RESTOCK -> " AND event_type IN ('OrderRestocked','RestockConflict')";
             case GRANT -> " AND event_type='GrantBenefit'";
             case MARKETING -> " AND event_type IN ('BenefitHeld','BenefitRejected','BenefitReleased','BenefitRedeemed')";
             case ORDER_BENEFIT -> " AND event_type IN ('HoldBenefit','ReleaseBenefit','RedeemBenefit')";
@@ -64,7 +70,11 @@ public final class ReliableChannel implements AutoCloseable {
         };
         String command = prefix + (payment ? "_order_payment_cmd_v1" : "_order_stock_cmd_v1");
         String result = prefix + (payment ? "_payment_order_result_v1" : "_inventory_order_result_v1");
-        if (benefit) {
+        if (refund || restock) {
+            String topic = prefix + (refund ? "_refund" : "_restock");
+            command = topic + "_cmd_v1";
+            result = topic + "_result_v1";
+        } else if (benefit) {
             command = prefix + "_order_benefit_cmd_v1";
             result = prefix + "_benefit_order_result_v1";
         } else if (lane == Lane.GRANT) {
@@ -72,6 +82,10 @@ public final class ReliableChannel implements AutoCloseable {
         }
         outgoing = reply ? result : command;
         String group = prefix + switch (lane) {
+            case ORDER_REFUND -> "_order_refund_v1";
+            case ORDER_RESTOCK -> "_order_restock_v1";
+            case PAYMENT_REFUND -> "_payment_refund_v1";
+            case INVENTORY_RESTOCK -> "_inventory_restock_v1";
             case INVENTORY -> "_inventory_order_v1";
             case ORDER_STOCK -> "_order_stock_v1";
             case ORDER_PAYMENT -> "_order_payment_v1";
@@ -124,7 +138,7 @@ public final class ReliableChannel implements AutoCloseable {
             }
             String id = ids.getFirst(), lease = UUID.randomUUID().toString();
             String fields = inventory ? "d.attempts,o.aggregate_id,o.event_type,o.envelope FROM inventory_delivery d JOIN inventory_outbox o ON d.event_id=o.event_id WHERE d.event_id=?" :
-                    "attempts," + (table.equals("marketing_outbox") ? "aggregate_id" : "order_no") + ",event_type,envelope FROM " + table + " WHERE event_id=?";
+                    "attempts," + (table.equals("after_sale_outbox") ? "case_no" : table.equals("marketing_outbox") ? "aggregate_id" : "order_no") + ",event_type,envelope FROM " + table + " WHERE event_id=?";
             Delivery item = db.queryForObject("SELECT " + fields, (rs, n) -> new Delivery(id, lease, rs.getInt(1) + 1,
                     rs.getString(2), rs.getString(3), rs.getString(4)), id);
             db.update("UPDATE " + table + " SET attempts=attempts+1,lease_id=?,due_at=UTC_TIMESTAMP(6)+INTERVAL 30 SECOND WHERE event_id=?", lease, id);
@@ -164,7 +178,7 @@ public final class ReliableChannel implements AutoCloseable {
 
     private void finish(Delivery d, String error) {
         String state = error == null ? "SENT" : d.attempts >= 6 ? "DEAD" : "PENDING";
-        int delay = state.equals("PENDING") ? BACKOFF[d.attempts - 1] : 0;
+        int delay = state.equals("PENDING") ? (table.equals("after_sale_outbox") ? 1 << (d.attempts - 1) : BACKOFF[d.attempts - 1]) : 0;
         if (error != null) {
             LOG.error("delivery={} attempt={} state={} error={}", d.id, d.attempts, state, error);
         }

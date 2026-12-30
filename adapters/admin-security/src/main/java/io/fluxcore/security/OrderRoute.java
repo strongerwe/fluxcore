@@ -13,6 +13,9 @@ import java.util.List;
  * @since 2026-12-20
  */
 public enum OrderRoute {
+    SALE_LIST("GET"), SALE_STAFF("GET"), SALE_BUYER("GET"), SALE_APPLY("GET","POST"),
+    SALE_REVIEW("POST"), SALE_INSPECT("POST"), SALE_WITHDRAW("POST"), SALE_RETURN("POST"),
+    SALE_ADMIN_REQUEST("GET"), SALE_MALL_REQUEST("GET"),
     FULFILLMENTS("GET"), FULFILLMENT("GET"), SHIP("POST"), RECEIVE("POST"),
     SEARCH("GET"), STAFF_SEARCH("GET"), PROGRESS("GET"),
     PREVIEW("POST"), RESULT("GET"), ORDERS("GET", "POST"), DETAIL("GET"), ADMIN("GET"), CANCEL("POST"), PAY("POST"), PAYMENT_RECORD("GET");
@@ -24,6 +27,12 @@ public enum OrderRoute {
     }
 
     public boolean mall() {
+        if (afterSales()) {
+            return switch (this) {
+                case SALE_BUYER, SALE_APPLY, SALE_WITHDRAW, SALE_RETURN, SALE_MALL_REQUEST -> true;
+                default -> false;
+            };
+        }
         return this != FULFILLMENTS && this != FULFILLMENT && this != SHIP && this != STAFF_SEARCH && this != PROGRESS && this != ADMIN && this != PAYMENT_RECORD;
     }
 
@@ -31,7 +40,29 @@ public enum OrderRoute {
         return this == FULFILLMENTS || this == FULFILLMENT || this == SHIP || this == RECEIVE;
     }
 
+    public boolean afterSales() {
+        return name().startsWith("SALE_");
+    }
+
     public static OrderRoute match(String path) {
+        if (path.contains("/after-sales")) {
+            if (path.matches("/api/mall/orders/FC[A-F0-9]{32}/after-sales")) {
+                return SALE_APPLY;
+            }
+            if (path.equals("/api/admin/after-sales")) {
+                return SALE_LIST;
+            }
+            if (path.matches("/api/(mall|admin)/after-sales/requests/[a-f0-9-]{36}")) {
+                return path.startsWith("/api/mall/") ? SALE_MALL_REQUEST : SALE_ADMIN_REQUEST;
+            }
+            if (path.matches("/api/admin/after-sales/AS[A-F0-9]{32}(/review|/inspection)?")) {
+                return path.endsWith("/review") ? SALE_REVIEW : path.endsWith("/inspection") ? SALE_INSPECT : SALE_STAFF;
+            }
+            if (path.matches("/api/mall/after-sales/AS[A-F0-9]{32}(/withdraw|/return-shipment)?")) {
+                return path.endsWith("/withdraw") ? SALE_WITHDRAW : path.endsWith("/return-shipment") ? SALE_RETURN : SALE_BUYER;
+            }
+            return null;
+        }
         if (path.equals("/api/admin/fulfillments")) {
             return FULFILLMENTS;
         }

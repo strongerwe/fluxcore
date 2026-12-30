@@ -4,6 +4,7 @@ import {
   addressesEnabled,
   cartEnabled,
   ordersEnabled,
+  salesEnabled,
   privateTarget,
 } from "../member/routes";
 import HomeView from "../views/HomeView.vue";
@@ -31,6 +32,9 @@ export function makeRouter(history: RouterHistory, products = catalogEnabled) {
               "/account/benefits",
               "/campaigns/:campaignId([a-f0-9-]{36})/result",
             ]
+          : []),
+        ...(salesEnabled
+          ? ["/orders/:no(FC[A-F0-9]{32})/after-sales/:caseNo(AS[A-F0-9]{32})"]
           : []),
         ...(ordersEnabled
           ? ["/checkout", "/orders", "/orders/:no(FC[A-F0-9]{32})"]

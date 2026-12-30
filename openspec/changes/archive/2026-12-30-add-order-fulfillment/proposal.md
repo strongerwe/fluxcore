@@ -1,6 +1,6 @@
 ## Why
 
-[现行架构](../../../ARCHITECTURE.md)将履约列在交付范围外。根据 2026-12-30 的订单履约规划，拟扩展模拟支付后的整单发货和本人签收。TradeFlow 可先落 PAID，OrderMessages 和 BenefitFlow 分别接收库存与权益回执，单凭已付款无法安全发货。
+[现行架构](../../../../ARCHITECTURE.md)将履约列在交付范围外。根据 2026-12-30 的订单履约规划，拟扩展模拟支付后的整单发货和本人签收。TradeFlow 可先落 PAID，OrderMessages 和 BenefitFlow 分别接收库存与权益回执，单凭已付款无法安全发货。
 
 ## What Changes
 

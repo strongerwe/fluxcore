@@ -8,6 +8,224 @@ servers:
 security:
   - MallBearer: []
 paths:
+  /api/mall/after-sales/{caseNo}:
+    get:
+      summary: 售后详情
+      description: 仅限本人。响应禁止缓存。
+      parameters:
+        - in: path
+          name: caseNo
+          required: true
+          schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/mall/after-sales/requests/{requestId}:
+    get:
+      summary: 查原操作回执
+      description: 仅限本人。重新校验原动作权限。响应禁止缓存。
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleReceipt'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/mall/orders/{no}/after-sales:
+    get:
+      summary: 售后资格及历史
+      description: 仅限本人。响应禁止缓存。
+      parameters:
+        - in: path
+          name: 'no'
+          required: true
+          schema: {type: string, pattern: '^FC[A-F0-9]{32}$'}
+        - in: query
+          name: cursor
+          schema: {type: string}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleEligibility'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+    post:
+      summary: 申请整单售后
+      description: 仅限本人。响应禁止缓存。
+      parameters:
+        - in: path
+          name: 'no'
+          required: true
+          schema: {type: string, pattern: '^FC[A-F0-9]{32}$'}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+          description: 每次新意图使用 UUID v4，结果未知仅核查原请求号
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, enum: [CHANGED_MIND, WRONG_ITEM, OTHER]}}, additionalProperties: false}}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '201':
+          description: 创建案件
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/mall/after-sales/{caseNo}/withdraw:
+    post:
+      summary: 撤回申请
+      description: 仅限本人。响应禁止缓存。
+      parameters:
+        - in: path
+          name: caseNo
+          required: true
+          schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+          description: 每次新意图使用 UUID v4，结果未知仅核查原请求号
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {type: object, required: [version], properties: {version: {type: integer, format: int64, minimum: 0}}, additionalProperties: false}}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/mall/after-sales/{caseNo}/return-shipment:
+    post:
+      summary: 登记模拟退运单
+      description: 仅限本人。响应禁止缓存。
+      parameters:
+        - in: path
+          name: caseNo
+          required: true
+          schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+          description: 每次新意图使用 UUID v4，结果未知仅核查原请求号
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {type: object, required: [version, carrier, trackingNo], properties: {version: {type: integer, format: int64, minimum: 0}, carrier: {type: string, enum: [SF, ZTO, YTO, JD]}, trackingNo: {type: string, pattern: '^[a-zA-Z0-9][a-zA-Z0-9-]{4,38}[a-zA-Z0-9]$'}}, additionalProperties: false}}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
   /api/mall/orders:
     get:
       operationId: mallListFulfillments
@@ -211,6 +429,105 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    SaleSummary:
+      type: object
+      required:
+        - caseNo
+        - orderNo
+        - state
+        - type
+        - amountCent
+        - createdAt
+        - updatedAt
+      properties:
+        caseNo:
+          type: string
+          pattern: ^AS[A-F0-9]{32}$
+        orderNo:
+          type: string
+          pattern: ^FC[A-F0-9]{32}$
+        state:
+          type: string
+          enum: [PENDING_REVIEW, REJECTED, WITHDRAWN, WAIT_RETURN, WAIT_INSPECTION, REFUNDING, RESTOCKING, COMPLETED, REVIEW]
+        type:
+          type: string
+          enum: [REFUND_ONLY, RETURN_REFUND]
+        amountCent:
+          type: integer
+          format: int64
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SalePage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SaleSummary'}
+        nextCursor:
+          type: string
+          nullable: true
+    SaleReceipt:
+      type: object
+      required:
+        - caseNo
+        - action
+        - acceptedAt
+      properties:
+        caseNo:
+          type: string
+          pattern: ^AS[A-F0-9]{32}$
+        action:
+          type: string
+        acceptedAt:
+          type: string
+          format: date-time
+    SaleDetail:
+      allOf:
+        - $ref: '#/components/schemas/SaleSummary'
+        - type: object
+          required: [version, reason, currency, lines, returnShipment, refundAt, restockedAt, allowedActions, timeline]
+          properties: {version: {type: integer, format: int64, minimum: 0}, reason: {type: string, enum: [CHANGED_MIND, WRONG_ITEM, OTHER]}, currency: {type: string, enum: [CNY]}, lines: {type: array, items: {type: object, required: [name, skuId, quantity], properties: {name: {type: string}, skuId: {type: string}, quantity: {type: integer, format: int64}}}}, returnShipment: {type: object, required: [carrier, trackingNo, sentAt], properties: {carrier: {type: string, enum: [SF, ZTO, YTO, JD]}, trackingNo: {type: string}, sentAt: {type: string, format: date-time}}, nullable: true}, refundAt: {type: string, format: date-time, nullable: true}, restockedAt: {type: string, format: date-time, nullable: true}, allowedActions: {type: array, items: {type: string, enum: [withdraw, return-shipment]}}, timeline: {type: array, items: {type: object, required: [action, state, at, reasonCode], properties: {action: {type: string}, state: {type: string, enum: [PENDING_REVIEW, REJECTED, WITHDRAWN, WAIT_RETURN, WAIT_INSPECTION, REFUNDING, RESTOCKING, COMPLETED, REVIEW]}, at: {type: string, format: date-time}, reasonCode: {type: string, nullable: true}}}}}
+    SaleEligibility:
+      type: object
+      required:
+        - eligible
+        - type
+        - reasonCode
+        - deadlineAt
+        - amountCent
+        - currentCaseNo
+        - history
+      properties:
+        eligible:
+          type: boolean
+        type:
+          type: string
+          enum: [REFUND_ONLY, RETURN_REFUND]
+          nullable: true
+        reasonCode:
+          type: string
+          nullable: true
+        deadlineAt:
+          type: string
+          format: date-time
+          nullable: true
+        amountCent:
+          type: integer
+          format: int64
+        currentCaseNo:
+          type: string
+          pattern: ^AS[A-F0-9]{32}$
+          nullable: true
+        history:
+          $ref: '#/components/schemas/SalePage'
     FulfillmentDetail:
       type: object
       required:
@@ -223,6 +540,8 @@ components:
         orderNo:
           type: string
           pattern: ^FC[A-F0-9]{32}$
+        dispatchBlocked: {type: boolean}
+        afterSalesState: {type: string, nullable: true}
         fulfillmentState:
           type: string
           enum: [NONE, READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]
@@ -260,7 +579,7 @@ components:
       properties:
         items:
           type: array
-          items: {type: object, required: [orderNo, status, createdAt, firstItemName, amountCent, totalQuantity], properties: {orderNo: {type: string, pattern: '^FC[A-F0-9]{32}$'}, status: {type: string}, fulfillmentState: {type: string, enum: [NONE, READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]}, createdAt: {type: string, format: date-time}, firstItemName: {type: string}, amountCent: {type: integer, format: int64}, totalQuantity: {type: integer, format: int64}}}
+          items: {type: object, required: [orderNo, status, createdAt, firstItemName, amountCent, totalQuantity], properties: {orderNo: {type: string, pattern: '^FC[A-F0-9]{32}$'}, status: {type: string}, dispatchBlocked: {type: boolean}, afterSalesState: {type: string, nullable: true}, fulfillmentState: {type: string, enum: [NONE, READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]}, createdAt: {type: string, format: date-time}, firstItemName: {type: string}, amountCent: {type: integer, format: int64}, totalQuantity: {type: integer, format: int64}}}
         nextCursor:
           type: string
           pattern: ^FC[A-F0-9]{32}$

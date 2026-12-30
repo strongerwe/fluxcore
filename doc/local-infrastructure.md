@@ -558,4 +558,4 @@ done
 3. Admin、Mall 在现有订单和支付功能开启的基础上增加 `VITE_FULFILLMENT_LOCAL=true`，重启 Vite 或重新构建。后台从工作台或交易中心进入发货管理。支付成功、库存已确认、无权益或已核销且无异常的订单才能发货。整单单运单，提交后不能编辑。商城从个人中心 → 我的订单 → 待收货 → 查看详情确认收货。
 4. 响应中断时用“重新检查”按单核实，不重复发货。回退时先清空发货名单并重启 User，关闭两端开关，再撤下网关和服务的履约配置。保留履约表与审计记录。
 
-[双端契约和验收场景](../openspec/changes/add-order-fulfillment/design.md) · [隔离验证记录](../openspec/changes/add-order-fulfillment/review.md)
+[双端契约和验收场景](../openspec/changes/archive/2026-12-30-add-order-fulfillment/design.md) · [隔离验证记录](../openspec/changes/archive/2026-12-30-add-order-fulfillment/review.md)

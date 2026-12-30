@@ -94,3 +94,28 @@ export function tracking(value: string) {
     ? raw.toUpperCase()
     : "";
 }
+
+export function saleTarget(path: string) {
+  const [location, query, ...extra] = path.split("?");
+  if (
+    !location ||
+    extra.length ||
+    !/^\/trade\/after-sales(\/AS[A-F0-9]{32})?$/.test(location)
+  )
+    return false;
+  if (query === undefined) return true;
+  const keys = new Set<string>();
+  for (const part of query.split("&")) {
+    const key = part.split("=")[0];
+    if (
+      !key ||
+      keys.has(key) ||
+      !/^(state=(ALL|PENDING_REVIEW|REJECTED|WITHDRAWN|WAIT_RETURN|WAIT_INSPECTION|REFUNDING|RESTOCKING|COMPLETED|REVIEW)|orderNo=FC[A-F0-9]{32}|caseNo=AS[A-F0-9]{32})$/.test(
+        part,
+      )
+    )
+      return false;
+    keys.add(key);
+  }
+  return !(keys.has("orderNo") && keys.has("caseNo"));
+}

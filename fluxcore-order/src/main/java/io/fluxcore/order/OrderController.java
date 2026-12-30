@@ -55,7 +55,7 @@ class OrderController extends PrivateEndpoint {
         String path = req.getRequestURI(), trace = (String) req.getAttribute(TraceId.KEY);
         var route = OrderRoute.match(path);
         try {
-            if (route == null || route.fulfillment() || route==OrderRoute.PAYMENT_RECORD || (!enabled && (route==OrderRoute.PAY || route==OrderRoute.CANCEL))) {
+            if (route == null || route.afterSales() || route.fulfillment() || route==OrderRoute.PAYMENT_RECORD || (!enabled && (route==OrderRoute.PAY || route==OrderRoute.CANCEL))) {
                 throw new Failure(404, "NOT_FOUND");
             }
             if (!route.methods.contains(req.getMethod())) {

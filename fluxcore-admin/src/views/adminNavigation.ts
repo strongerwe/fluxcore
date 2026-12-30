@@ -15,6 +15,7 @@ type Access = {
   canMessages?: boolean;
   canMarketing?: boolean;
   canFulfill?: boolean;
+  canAfterSales?: boolean;
   canOrders?: boolean;
   canPayments?: boolean;
 } & Record<"canRead" | "canCatalog" | "canInventory", boolean | undefined>;
@@ -82,6 +83,13 @@ const centers = [
         icon: Box,
         description: "整单发货与签收记录",
       },
+      {
+        label: "售后管理",
+        to: "/trade/after-sales",
+        permission: "canAfterSales",
+        icon: Box,
+        description: "整单退款、退货与验收",
+      },
     ],
   },
   {
@@ -134,6 +142,7 @@ export function currentNavigation(
     const link = center.links.find(
       (item) =>
         item.to === path ||
+        (item.to === "/trade/after-sales" && path.startsWith(item.to + "/")) ||
         (item.to.startsWith("/marketing/") && path.startsWith(item.to + "/")) ||
         (item.to === "/products" && path.startsWith("/products/")),
     );

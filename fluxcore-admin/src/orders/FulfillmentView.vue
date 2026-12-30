@@ -6,6 +6,7 @@ import { useSession } from "../auth/session";
 import { RequestFailure } from "../api/client";
 import { stages, tracking, normalizeOrder, carriers } from "./model";
 type Row = {
+  dispatchBlocked?: boolean;
   orderNo: string;
   paidAt: string | null;
   fulfillmentState: keyof typeof stages;
@@ -178,6 +179,7 @@ async function ship() {
     busy.value ||
     unknown.value ||
     !session.canShip ||
+    order.dispatchBlocked ||
     order.fulfillmentState !== "READY" ||
     !normalized.value ||
     !carrier.value
@@ -280,7 +282,9 @@ onMounted(() => {
           >{{ item.orderNo
           }}<small>付款时间 · {{ time(item.paidAt) }}</small></span
         >
-        <b>{{ stages[item.fulfillmentState] }}</b>
+        <b>{{
+          item.dispatchBlocked ? "暂停发货" : stages[item.fulfillmentState]
+        }}</b>
         <span
           >{{
             item.fulfillmentState === "READY" && session.canShip
@@ -298,7 +302,11 @@ onMounted(() => {
       </button>
     </template>
     <template v-else>
-      <h2>{{ stages[detail.fulfillmentState] }}</h2>
+      <h2>
+        {{
+          detail.dispatchBlocked ? "暂停发货" : stages[detail.fulfillmentState]
+        }}
+      </h2>
       <p>{{ detail.orderNo }}</p>
       <p v-if="detail.fulfillmentState === 'REVIEW'">
         交易信息待核对，已暂停履约操作。
@@ -322,7 +330,10 @@ onMounted(() => {
         <button
           class="solid"
           v-if="
-            session.canShip && detail.fulfillmentState === 'READY' && !unknown
+            session.canShip &&
+            !detail.dispatchBlocked &&
+            detail.fulfillmentState === 'READY' &&
+            !unknown
           "
           :disabled="busy"
           @click="edit"

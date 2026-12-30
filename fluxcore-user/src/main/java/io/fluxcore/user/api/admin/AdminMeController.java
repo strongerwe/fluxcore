@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Profile("staff-local")
 @RestController
 final class AdminMeController {
+    private final java.util.Set<String> saleReaders, reviewers, inspectors;
     private final java.util.Set<String> fulfillmentReaders;
     private final java.util.Set<String> shippers;
     private final java.util.List<String> orderReaders;
@@ -31,7 +32,7 @@ final class AdminMeController {
         if (!env.matchesProfiles("order-local & payment-local & fulfillment-local")) {
             return java.util.Set.of();
         }
-        return java.util.Arrays.stream(env.getProperty("fluxcore.fulfillment." + key, "").split(","))
+        return java.util.Arrays.stream(env.getProperty(key.startsWith("after-sales.") ? "fluxcore."+key : "fluxcore.fulfillment."+key, "").split(","))
                 .map(String::trim).filter(id -> id.matches("[1-9][0-9]*")).collect(java.util.stream.Collectors.toSet());
     }
     private final java.util.Set<String> paymentReaders;
@@ -50,6 +51,9 @@ final class AdminMeController {
     }
 
     AdminMeController(org.springframework.core.env.Environment environment) {
+        saleReaders = environment.matchesProfiles("after-sales-local") ? fulfillment(environment,"after-sales.readers") : java.util.Set.of();
+        reviewers = fulfillment(environment,"after-sales.reviewers");
+        inspectors = fulfillment(environment,"after-sales.inspectors");
         fulfillmentReaders = fulfillment(environment, "readers");
         shippers = fulfillment(environment, "shippers");
         messageReaders = environment.getProperty("fluxcore.marketing.messages.enabled", Boolean.class, false)
@@ -88,6 +92,17 @@ final class AdminMeController {
                 access.add("marketing:write");
             }
             identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(access));
+        }
+        if (saleReaders.contains(identity.id())) {
+            var permissions = new java.util.ArrayList<>(identity.permissions());
+            permissions.add("after-sales:read");
+            if ("ADMIN".equals(identity.role()) && reviewers.contains(identity.id())) {
+                permissions.add("after-sales:review");
+            }
+            if ("ADMIN".equals(identity.role()) && inspectors.contains(identity.id())) {
+                permissions.add("after-sales:inspect");
+            }
+            identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(permissions));
         }
         if (fulfillmentReaders.contains(identity.id())) {
             var permissions = new java.util.ArrayList<>(identity.permissions());

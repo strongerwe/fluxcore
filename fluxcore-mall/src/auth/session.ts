@@ -226,6 +226,34 @@ export const useSession = defineStore("mall", () => {
   ): Promise<T> {
     return (await memberResponse<T>(path, method, body)).data;
   }
+  async function sale<T>(path: string, data?: unknown, key?: string) {
+    if (
+      !token ||
+      !profile.value ||
+      !/^(orders\/FC[A-F0-9]{32}\/after-sales|after-sales\/(requests\/[a-f0-9-]{36}|AS[A-F0-9]{32}(\/(withdraw|return-shipment))?))$/.test(
+        path,
+      )
+    )
+      throw new RequestFailure("forbidden");
+    const epoch = generation;
+    try {
+      const res = await request<{ code: string; data: T }>(
+        path,
+        key ? "POST" : "GET",
+        data,
+        key,
+      );
+      if (epoch !== generation || res.data?.code !== "OK" || !res.data.data)
+        throw new RequestFailure("network", res.traceId);
+      return res.data.data;
+    } catch (e) {
+      if (epoch === generation && e instanceof RequestFailure) {
+        if (e.kind === "login") reset("登录已失效，请重新登录");
+        if (e.kind === "forbidden") await refresh();
+      }
+      throw e;
+    }
+  }
   async function memberResponse<T>(
     path: string,
     method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
@@ -271,6 +299,7 @@ export const useSession = defineStore("mall", () => {
     clockOffset,
     member,
     memberResponse,
+    sale,
     flashCheck,
     profile,
     active,

@@ -1,6 +1,6 @@
 # 履约接口契约 · v1 草案
 
-沿用[分端约定](../../../doc/api/README.md)和 code、message、data、traceId 信封。Gateway 与 Order 独立匹配原始路径、方法与令牌域，拒绝编码绕行、未知字段、重复参数及请求头伪造身份。订单号及 cursor 为 FC 后跟 32 位大写十六进制。GET 无正文，POST application/json，不接受查询参数，禁止缓存。实施时同步 admin.openapi.yaml 和 mall.openapi.yaml。
+沿用[分端约定](../../../../../../doc/api/README.md)和 code、message、data、traceId 信封。Gateway 与 Order 独立匹配原始路径、方法与令牌域，拒绝编码绕行、未知字段、重复参数及请求头伪造身份。订单号及 cursor 为 FC 后跟 32 位大写十六进制。GET 无正文，POST application/json，不接受查询参数，禁止缓存。实施时同步 admin.openapi.yaml 和 mall.openapi.yaml。
 
 ## Admin
 

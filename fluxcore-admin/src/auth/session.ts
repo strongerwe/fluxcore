@@ -136,6 +136,42 @@ export const useSession = defineStore("admin", () => {
       throw e;
     }
   }
+  const canAfterSales = computed(
+    () =>
+      fulfillmentEnabled &&
+      import.meta.env.VITE_AFTER_SALES_LOCAL === "true" &&
+      !message.value &&
+      !!profile.value?.permissions.includes("after-sales:read"),
+  );
+  async function sale<T>(path: string, data?: unknown, key?: string) {
+    if (
+      !token ||
+      !profile.value ||
+      !canAfterSales.value ||
+      !/^after-sales(\/(requests\/[a-f0-9-]{36}|AS[A-F0-9]{32}(\/(review|inspection))?))?$/.test(
+        path,
+      )
+    )
+      throw new RequestFailure("forbidden");
+    const epoch = generation;
+    try {
+      const res = await request<{ code: string; data: T }>(
+        path,
+        key ? "POST" : "GET",
+        data,
+        key,
+      );
+      if (epoch !== generation || res.data?.code !== "OK" || !res.data.data)
+        throw new RequestFailure("network", res.traceId);
+      return res.data.data;
+    } catch (e) {
+      if (epoch === generation && e instanceof RequestFailure) {
+        if (e.kind === "login") reset("登录已失效，请重新登录");
+        if (e.kind === "forbidden") await refresh();
+      }
+      throw e;
+    }
+  }
   const canFulfill = computed(
     () =>
       fulfillmentEnabled &&
@@ -508,6 +544,8 @@ export const useSession = defineStore("admin", () => {
     canMarketing,
     canRunMarketing,
     canFulfill,
+    sale,
+    canAfterSales,
     canShip,
     fulfillment,
     canOrders,

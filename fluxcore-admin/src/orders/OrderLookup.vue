@@ -179,7 +179,11 @@ async function lookup() {
         <p v-if="paymentData.closeRequested">已收到关闭请求</p>
       </article>
       <article v-if="data" aria-live="polite">
-        <small>{{ data.orderNo }}</small>
+        <small>{{ data.orderNo }}</small><RouterLink
+          v-if="session.canAfterSales"
+          :to="{ path: '/trade/after-sales', query: { orderNo: data.orderNo } }"
+          >查看售后</RouterLink
+        >
         <RouterLink
           v-if="session.canFulfill && !payment && data.status === 'PAID'"
           :to="{

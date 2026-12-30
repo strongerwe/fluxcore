@@ -203,6 +203,9 @@ class AdminGateway {
         return builder.routes().route("order", r -> r.predicate(exchange -> {
             var request = exchange.getRequest();
             var route = OrderRoute.match(request.getURI().getRawPath());
+            if (route != null && route.afterSales() && !env.matchesProfiles("payment-local & fulfillment-local & after-sales-local")) {
+                return false;
+            }
             if (route != null && route.fulfillment() && !env.matchesProfiles("payment-local & fulfillment-local")) {
                 return false;
             }
@@ -316,6 +319,10 @@ class AdminGateway {
                         }
                         var clean = request.mutate().headers(out -> {
                             out.clear();
+                            var orderRoute = OrderRoute.match(request.getURI().getRawPath());
+                            if (orderRoute != null && orderRoute.afterSales() && request.getMethod()==HttpMethod.POST) {
+                                out.addAll("Idempotency-Key",request.getHeaders().getOrEmpty("Idempotency-Key"));
+                            }
                             if (request.getMethod() != HttpMethod.GET) {
                                 out.setContentType(request.getHeaders().getContentType());
                                 long length = request.getHeaders().getContentLength();

@@ -33,6 +33,13 @@ export function makeRouter(
                   p + "/:campaignId([a-f0-9-]{36})",
                 ])
               : []),
+            ...(fulfillmentEnabled &&
+            import.meta.env.VITE_AFTER_SALES_LOCAL === "true"
+              ? [
+                  "/trade/after-sales",
+                  "/trade/after-sales/:caseNo(AS[A-F0-9]{32})",
+                ]
+              : []),
             ...(fulfillmentEnabled ? ["/trade/fulfillments"] : []),
             ...(paymentsEnabled ? ["/trade/payments"] : []),
             ...(ordersEnabled ? ["/trade/orders"] : []),

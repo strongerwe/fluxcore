@@ -2,6 +2,7 @@
 import GrantMessages from "../operations/GrantMessages.vue";
 import { operationsPath } from "../operations/model";
 import CampaignView from "../marketing/CampaignView.vue";
+import SaleView from "../orders/SaleView.vue";
 import FulfillmentView from "../orders/FulfillmentView.vue";
 import OrderLookup from "../orders/OrderLookup.vue";
 import LogoutDialog from "./LogoutDialog.vue";
@@ -79,6 +80,7 @@ watch(
         route.path === "/" ||
         route.path.startsWith("/marketing/") ||
         route.path === operationsPath ||
+        route.path.startsWith("/trade/after-sales") ||
         route.path === "/trade/fulfillments" ||
         route.path === "/trade/orders" ||
         route.path === "/trade/payments" ||
@@ -288,6 +290,13 @@ watch(
             无异常消息查询权限。<RouterLink to="/">返回工作台</RouterLink>
           </p>
         </template>
+        <template v-else-if="route.path.startsWith('/trade/after-sales')"
+          ><SaleView
+            v-if="session.canAfterSales"
+            :key="route.fullPath + session.profile?.id"
+          />
+          <p v-else>没有售后查询权限</p></template
+        >
         <template v-else-if="route.path === '/trade/fulfillments'">
           <FulfillmentView
             v-if="session.canFulfill"

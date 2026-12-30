@@ -9,7 +9,7 @@ export interface Balance {
 }
 export interface Movement {
   movementId: string;
-  kind: "INIT" | "ADJUST" | "RESERVE" | "RELEASE" | "CONFIRM";
+  kind: "INIT" | "ADJUST" | "RESERVE" | "RELEASE" | "CONFIRM" | "RESTOCK";
   beforeOnHand: number;
   beforeReserved: number;
   after: Balance;

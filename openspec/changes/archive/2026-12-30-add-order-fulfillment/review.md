@@ -1,6 +1,6 @@
 # 订单履约 v1 实施评审 · 2026-12-30
 
-[设计确认](design-confirmation.md) · [任务](tasks.md) · [开关与回退](../../../doc/local-infrastructure.md#订单履约联调)
+[设计确认](design-confirmation.md) · [任务](tasks.md) · [开关与回退](../../../../doc/local-infrastructure.md#订单履约联调)
 
 已完成实现及定向验证，待补完整环境回归和人工验收。设计原文与 baseline/v1 保持一致，审批状态以确认记录为准。
 

@@ -54,6 +54,8 @@ export type Preview = Snapshot & {
   subtotalCent: number;
 };
 export type Receipt = {
+  dispatchBlocked?: boolean;
+  afterSalesState?: string;
   fulfillmentState?: keyof typeof fulfillmentLabels | "NONE";
   orderNo: string;
   status: keyof typeof states;
@@ -155,6 +157,12 @@ export const orderReturn = new WeakMap<
 >();
 export const carriers = { SF: "顺丰", ZTO: "中通", YTO: "圆通", JD: "京东" };
 export function orderLabel(row: Receipt, enabled: boolean) {
+  if (row.dispatchBlocked)
+    return row.afterSalesState === "COMPLETED" ? "售后完成" : "暂停发货";
+  if (row.afterSalesState)
+    return row.afterSalesState === "COMPLETED"
+      ? "已签收 · 售后完成"
+      : "已签收 · 售后中";
   const state = row.fulfillmentState;
   if (!enabled || !state || state === "NONE") return states[row.status];
   if (row.status === "CLOSED")

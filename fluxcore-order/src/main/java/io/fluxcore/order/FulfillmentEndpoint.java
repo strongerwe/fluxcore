@@ -48,7 +48,7 @@ abstract class FulfillmentEndpoint extends PrivateEndpoint {
         String trace = (String) req.getAttribute(TraceId.KEY);
         var route = OrderRoute.match(req.getRequestURI());
         try {
-            if (route == null || !route.fulfillment() || route.mall() != mall) {
+            if (route == null || !(route.fulfillment() || route.afterSales()) || route.mall() != mall) {
                 throw new Checkout.Failure(404,"NOT_FOUND");
             }
             if (!route.methods.contains(req.getMethod())) {

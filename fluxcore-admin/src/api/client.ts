@@ -36,6 +36,7 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
     path: string,
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET",
     data?: unknown,
+    key?: string,
   ) {
     // Only resource segments are accepted. Never interpret user input as a URL.
     if (!path.split("/").every((segment) => /^[a-zA-Z0-9_-]+$/.test(segment))) {
@@ -44,7 +45,12 @@ export function createClient(adapter?: AxiosAdapter, bearer?: () => string) {
     try {
       const token = bearer?.();
       const response = await client.request<T>({
-        headers: token ? { Authorization: "Bearer " + token } : {},
+        headers: token
+          ? {
+              Authorization: "Bearer " + token,
+              ...(key ? { "Idempotency-Key": key } : {}),
+            }
+          : {},
         url: prefix + path,
         method,
         ...(method === "GET" ? { params: data } : { data }),

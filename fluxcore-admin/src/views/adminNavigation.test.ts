@@ -67,3 +67,15 @@ it("只有履约读权时交易中心直达发货管理", () => {
     "发货管理",
   );
 });
+it("售后独立授权，详情保持交易中心选中", () => {
+  const access = { canRead: false, canCatalog: false, canInventory: false };
+  const groups = visibleCenters({ ...access, canAfterSales: true });
+  expect(groups[0]?.links[0]?.to).toBe("/trade/after-sales");
+  expect(
+    currentNavigation(groups, "/trade/after-sales/AS" + "1".repeat(32))?.link
+      .label,
+  ).toBe("售后管理");
+  expect(
+    visibleCenters({ ...access, canFulfill: true })[0]?.links.map((l) => l.to),
+  ).not.toContain("/trade/after-sales");
+});

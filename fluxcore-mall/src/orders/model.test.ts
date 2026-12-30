@@ -54,3 +54,15 @@ it("履约状态仅在开启后展示，晚到支付保留关闭事实", () => {
     orderLabel({ ...paid, status: "CLOSED", fulfillmentState: "REVIEW" }, true),
   ).toContain("已关闭");
 });
+it("冻结后不再展示待发货", () => {
+  const row = {
+    orderNo: "FC" + "0".repeat(32),
+    status: "PAID" as const,
+    dispatchBlocked: true,
+    fulfillmentState: "READY" as const,
+  };
+  expect(orderLabel(row, true)).toBe("暂停发货");
+  expect(orderLabel({ ...row, afterSalesState: "COMPLETED" }, true)).toBe(
+    "售后完成",
+  );
+});

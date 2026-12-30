@@ -22,3 +22,17 @@ it("核对模拟到账与库存证据", () => {
     "均已确认",
   );
 });
+import { saleTarget } from "./model";
+it("重登仅保留售后合法筛选及本站详情", () => {
+  const base = "/trade/after-sales/AS" + "1".repeat(32);
+  const filter = "?state=ALL&orderNo=FC" + "A".repeat(32);
+  expect(saleTarget(base + filter)).toBe(true);
+  for (const suffix of [
+    "?next=https://example.com",
+    "?state=ALL&state=ALL",
+    "#x",
+    filter + "&caseNo=AS" + "A".repeat(32),
+    filter + "?x",
+  ])
+    expect(saleTarget(base + suffix)).toBe(false);
+});

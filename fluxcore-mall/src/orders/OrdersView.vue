@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { benefitState, yuan } from "../marketing/model";
-import { ordersEnabled } from "../member/routes";
+import SaleView from "./SaleView.vue";
+import { ordersEnabled, salesEnabled } from "../member/routes";
 import {
   nextTick,
   watch,
@@ -393,6 +394,7 @@ onBeforeUnmount(() => {
         </div>
         <button @click="copy">{{ copied || "复制订单号" }}</button>
       </div>
+      <SaleView v-if="salesEnabled && detail.status === 'PAID'" :key="no" />
       <p v-if="remaining">距离截止 {{ remaining }}</p>
       <section
         v-if="fulfillment && detail.shipment"

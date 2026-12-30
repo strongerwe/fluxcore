@@ -44,6 +44,7 @@ const labels = {
   ADJUST: "调整",
   RESERVE: "预占",
   CONFIRM: "扣减",
+  RESTOCK: "售后回补",
   RELEASE: "释放",
 };
 const request = session.catalog.request;

@@ -26,9 +26,11 @@ import java.util.*;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 class FulfillmentService {
     record Shipment(String carrier, String trackingNo, Instant shippedAt, Instant receivedAt) {}
-    record AdminRow(String orderNo, String fulfillmentState, Instant paidAt, Instant shippedAt, Instant receivedAt) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    record AdminRow(String orderNo, String fulfillmentState, Instant paidAt, Instant shippedAt, Instant receivedAt, Boolean dispatchBlocked) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     record MallRow(String orderNo, String fulfillmentState, String status, long amountCent, Instant createdAt,
-                   String firstItemName, int totalQuantity) {}
+                   String firstItemName, int totalQuantity,Boolean dispatchBlocked,String afterSalesState) {}
     record Page(List<?> items, String nextCursor) {}
     record Result(int status, Object data) {}
     record Parcel(String carrier, String trackingNo) {
@@ -42,6 +44,7 @@ class FulfillmentService {
         }
     }
 
+    private boolean sales;
     private final FulfillmentMapper db;
     private final OrderStore orders;
     private final Checkout auth;
@@ -54,13 +57,14 @@ class FulfillmentService {
 
     @jakarta.annotation.PostConstruct
     void checkMigration() {
+        sales = db.saleSchema()==1;
         if (db.checkSchema() != 9) {
             throw new IllegalStateException("启用履约前需核实订单库 V5 迁移");
         }
     }
 
     private Snapshot lookup(String no, Long owner, boolean lock) {
-        var row = db.lookup(no, owner, lock);
+        var row = db.lookup(no, owner, lock, sales);
         if (row == null || (owner == null && row.state().equals("NONE"))) {
             throw new Failure(404, "NOT_FOUND");
         }
@@ -74,14 +78,16 @@ class FulfillmentService {
             throw new Failure(400, "INVALID_ARGUMENT");
         }
         long before = cursor == null ? Long.MAX_VALUE : lookup(cursor, owner, false).id();
-        var rows = db.pageRows(owner, tab, before);
+        var rows = db.pageRows(owner, tab, before, sales);
         var items = new ArrayList<Object>();
         for (var r : rows.stream().limit(20).toList()) {
+            String state=r.saleState();
+            Boolean blocked=sales ? state!=null && r.shippedAt()==null : null;
             if (owner == null) {
-                items.add(new AdminRow(r.orderNo(), r.fulfillmentState(), r.paidAt(), r.shippedAt(), r.receivedAt()));
+                items.add(new AdminRow(r.orderNo(), r.fulfillmentState(), r.paidAt(), r.shippedAt(), r.receivedAt(),blocked));
             } else {
                 items.add(new MallRow(r.orderNo(), r.fulfillmentState(), r.status(), r.amountCent(), r.createdAt(),
-                        r.firstItemName(), r.totalQuantity()));
+                        r.firstItemName(), r.totalQuantity(),blocked,state));
             }
         }
         return new Page(items, rows.size() > 20 ? rows.get(19).orderNo() : null);
@@ -96,6 +102,13 @@ class FulfillmentService {
             out.put("lines", db.lines(row.id()));
         }
         out.put("fulfillmentState", row.state());
+        if (sales) {
+            String state=db.saleState(no);
+            out.put("dispatchBlocked",state!=null && row.shippedAt()==null);
+            if (owner!=null) {
+                out.put("afterSalesState",state);
+            }
+        }
         out.put("shipment", row.shippedAt() == null ? null :
                 new Shipment(row.carrier(),row.trackingNo(),row.shippedAt(),row.receivedAt()));
         var timeline = new ArrayList<Map<String,Object>>();

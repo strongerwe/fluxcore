@@ -9,6 +9,193 @@ servers:
 security:
   - AdminBearer: []
 paths:
+  /api/admin/after-sales/{caseNo}:
+    get:
+      summary: 售后详情
+      description: after-sales:read，写入另需当前 ADMIN 和对应动作授权。响应禁止缓存。
+      parameters:
+        - in: path
+          name: caseNo
+          required: true
+          schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/admin/after-sales/requests/{requestId}:
+    get:
+      summary: 查原操作回执
+      description: after-sales:read，写入另需当前 ADMIN 和对应动作授权。重新校验原动作权限。响应禁止缓存。
+      parameters:
+        - in: path
+          name: requestId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleReceipt'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/admin/after-sales:
+    get:
+      summary: 售后列表
+      description: after-sales:read，写入另需当前 ADMIN 和对应动作授权。订单号和售后号二选一。响应禁止缓存。
+      parameters:
+        - in: query
+          name: state
+          schema: {type: string, enum: [ALL, PENDING_REVIEW, REJECTED, WITHDRAWN, WAIT_RETURN, WAIT_INSPECTION, REFUNDING, RESTOCKING, COMPLETED, REVIEW]}
+        - in: query
+          name: orderNo
+          schema: {type: string, pattern: '^FC[A-F0-9]{32}$'}
+        - in: query
+          name: caseNo
+          schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}
+        - in: query
+          name: cursor
+          schema: {type: string}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SalePage'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/admin/after-sales/{caseNo}/review:
+    post:
+      summary: 审核
+      description: after-sales:read，写入另需当前 ADMIN 和对应动作授权。要求 after-sales:review。响应禁止缓存。
+      parameters:
+        - in: path
+          name: caseNo
+          required: true
+          schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+          description: 每次新意图使用 UUID v4，结果未知仅核查原请求号
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {oneOf: [{type: object, required: [version, decision], properties: {version: {type: integer, format: int64, minimum: 0}, decision: {type: string, enum: [APPROVE]}}, additionalProperties: false}, {type: object, required: [version, decision, reasonCode], properties: {version: {type: integer, format: int64, minimum: 0}, decision: {type: string, enum: [REJECT]}, reasonCode: {type: string, enum: [INELIGIBLE, EVIDENCE_MISMATCH]}}, additionalProperties: false}]}}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '202':
+          description: 已受理，等待模拟退款
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+  /api/admin/after-sales/{caseNo}/inspection:
+    post:
+      summary: 验收
+      description: after-sales:read，写入另需当前 ADMIN 和对应动作授权。要求 after-sales:inspect。响应禁止缓存。
+      parameters:
+        - in: path
+          name: caseNo
+          required: true
+          schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, format: uuid}
+          description: 每次新意图使用 UUID v4，结果未知仅核查原请求号
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {oneOf: [{type: object, required: [version, decision], properties: {version: {type: integer, format: int64, minimum: 0}, decision: {type: string, enum: [ACCEPT]}}, additionalProperties: false}, {type: object, required: [version, decision, reasonCode], properties: {version: {type: integer, format: int64, minimum: 0}, decision: {type: string, enum: [EXCEPTION]}, reasonCode: {type: string, enum: [DAMAGED, INCOMPLETE, WRONG_ITEM]}}, additionalProperties: false}]}}
+      responses:
+        '200':
+          description: 成功或原请求重放
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '202':
+          description: 已受理，等待模拟退款
+          content: {application/json: {schema: {type: object, required: [code, message, data, traceId], properties: {code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/SaleDetail'}, traceId: {type: string}}}}}
+        '400':
+          description: 参数错误
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '401':
+          description: 未认证
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '403':
+          description: 无权访问
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '404':
+          description: 不可见或尚未查到
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '409':
+          description: 版本、状态、运单或请求号冲突
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
+        '503':
+          description: 依赖异常或结果未知
+          content: {application/json: {schema: {type: object, required: [code, message, traceId], properties: {code: {type: string}, message: {type: string}, traceId: {type: string}}}}}
   /api/admin/fulfillments:
     get:
       operationId: adminListFulfillments
@@ -672,6 +859,72 @@ components:
               traceId:
                 $ref: "#/components/schemas/TraceId"
   schemas:
+    SaleSummary:
+      type: object
+      required:
+        - caseNo
+        - orderNo
+        - state
+        - type
+        - amountCent
+        - createdAt
+        - updatedAt
+      properties:
+        caseNo:
+          type: string
+          pattern: ^AS[A-F0-9]{32}$
+        orderNo:
+          type: string
+          pattern: ^FC[A-F0-9]{32}$
+        state:
+          type: string
+          enum: [PENDING_REVIEW, REJECTED, WITHDRAWN, WAIT_RETURN, WAIT_INSPECTION, REFUNDING, RESTOCKING, COMPLETED, REVIEW]
+        type:
+          type: string
+          enum: [REFUND_ONLY, RETURN_REFUND]
+        amountCent:
+          type: integer
+          format: int64
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SalePage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/SaleSummary'}
+        nextCursor:
+          type: string
+          nullable: true
+    SaleReceipt:
+      type: object
+      required:
+        - caseNo
+        - action
+        - acceptedAt
+      properties:
+        caseNo:
+          type: string
+          pattern: ^AS[A-F0-9]{32}$
+        action:
+          type: string
+        acceptedAt:
+          type: string
+          format: date-time
+    SaleDetail:
+      allOf:
+        - $ref: '#/components/schemas/SaleSummary'
+        - type: object
+          required: [version, reason, currency, lines, returnShipment, refundAt, restockedAt, allowedActions, timeline, reviewStage]
+          properties: {version: {type: integer, format: int64, minimum: 0}, reason: {type: string, enum: [CHANGED_MIND, WRONG_ITEM, OTHER]}, currency: {type: string, enum: [CNY]}, lines: {type: array, items: {type: object, required: [name, skuId, quantity], properties: {name: {type: string}, skuId: {type: string}, quantity: {type: integer, format: int64}}}}, returnShipment: {type: object, required: [carrier, trackingNo, sentAt], properties: {carrier: {type: string, enum: [SF, ZTO, YTO, JD]}, trackingNo: {type: string}, sentAt: {type: string, format: date-time}}, nullable: true}, refundAt: {type: string, format: date-time, nullable: true}, restockedAt: {type: string, format: date-time, nullable: true}, allowedActions: {type: array, items: {type: string, enum: [review, inspection]}}, timeline: {type: array, items: {type: object, required: [action, state, at, reasonCode, traceId, maskedOperator], properties: {action: {type: string}, state: {type: string, enum: [PENDING_REVIEW, REJECTED, WITHDRAWN, WAIT_RETURN, WAIT_INSPECTION, REFUNDING, RESTOCKING, COMPLETED, REVIEW]}, at: {type: string, format: date-time}, reasonCode: {type: string, nullable: true}, traceId: {type: string}, maskedOperator: {type: string}}}}, reviewStage: {type: string, nullable: true}}
     FulfillmentDetail:
       type: object
       required:
@@ -685,6 +938,7 @@ components:
         orderNo:
           type: string
           pattern: ^FC[A-F0-9]{32}$
+        dispatchBlocked: {type: boolean}
         fulfillmentState:
           type: string
           enum: [READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]
@@ -711,7 +965,7 @@ components:
       properties:
         items:
           type: array
-          items: {type: object, required: [orderNo, fulfillmentState, paidAt, shippedAt, receivedAt], properties: {orderNo: {type: string, pattern: '^FC[A-F0-9]{32}$'}, fulfillmentState: {type: string, enum: [READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]}, paidAt: {type: string, format: date-time, nullable: true}, shippedAt: {type: string, format: date-time, nullable: true}, receivedAt: {type: string, format: date-time, nullable: true}}}
+          items: {type: object, required: [orderNo, fulfillmentState, paidAt, shippedAt, receivedAt], properties: {orderNo: {type: string, pattern: '^FC[A-F0-9]{32}$'}, dispatchBlocked: {type: boolean}, fulfillmentState: {type: string, enum: [READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]}, paidAt: {type: string, format: date-time, nullable: true}, shippedAt: {type: string, format: date-time, nullable: true}, receivedAt: {type: string, format: date-time, nullable: true}}}
         nextCursor:
           type: string
           pattern: ^FC[A-F0-9]{32}$
@@ -780,6 +1034,9 @@ components:
               - payment:read
               - fulfillment:read
               - fulfillment:ship
+              - after-sales:read
+              - after-sales:review
+              - after-sales:inspect
           uniqueItems: true
     Staff:
       type: object
