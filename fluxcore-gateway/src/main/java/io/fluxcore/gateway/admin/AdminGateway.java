@@ -203,6 +203,9 @@ class AdminGateway {
         return builder.routes().route("order", r -> r.predicate(exchange -> {
             var request = exchange.getRequest();
             var route = OrderRoute.match(request.getURI().getRawPath());
+            if (route != null && route.fulfillment() && !env.matchesProfiles("payment-local & fulfillment-local")) {
+                return false;
+            }
             if (route==OrderRoute.PAYMENT_RECORD || ((route==OrderRoute.CANCEL || route==OrderRoute.PAY)
                     && !env.matchesProfiles("payment-local"))) {
                 return false;

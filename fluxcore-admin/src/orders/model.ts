@@ -77,3 +77,20 @@ export function comparePayment(
     return "支付与订单均已关闭";
   return "状态同步中，请稍后重新核对";
 }
+
+export const fulfillmentEnabled =
+  paymentsEnabled && import.meta.env.VITE_FULFILLMENT_LOCAL === "true";
+export const carriers = { SF: "顺丰", ZTO: "中通", YTO: "圆通", JD: "京东" };
+export const stages = {
+  READY: "待发货",
+  SHIPPED: "待收货",
+  RECEIVED: "已完成",
+  PROCESSING: "处理中",
+  REVIEW: "待核对",
+};
+export function tracking(value: string) {
+  const raw = value.trim();
+  return /^[a-zA-Z0-9][a-zA-Z0-9-]{4,38}[a-zA-Z0-9]$/.test(raw)
+    ? raw.toUpperCase()
+    : "";
+}

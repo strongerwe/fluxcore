@@ -143,6 +143,19 @@ class Checkout implements AutoCloseable {
         }
     }
 
+    void verifyFulfillment(Actor actor, boolean write) {
+        var me = get(actor, 18082, "admin/me");
+        if (!Long.toString(actor.id).equals(me.path("id").asText())) {
+            throw invalid();
+        }
+        var permissions = me.path("permissions");
+        if (permissions.valueStream().noneMatch(p -> "fulfillment:read".equals(p.asText()))
+                || (write && (!"ADMIN".equals(me.path("role").asText())
+                || permissions.valueStream().noneMatch(p -> "fulfillment:ship".equals(p.asText()))))) {
+            throw new Failure(403, "FORBIDDEN");
+        }
+    }
+
     JsonNode get(Actor a, int port, String path) {
         long remaining = a.deadline - System.nanoTime();
         if (remaining <= 0) {

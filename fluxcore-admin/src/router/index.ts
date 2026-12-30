@@ -1,6 +1,10 @@
 import { operationsEnabled, operationsPath } from "../operations/model";
 import { marketingEnabled } from "../marketing/model";
-import { ordersEnabled, paymentsEnabled } from "../orders/model";
+import {
+  fulfillmentEnabled,
+  ordersEnabled,
+  paymentsEnabled,
+} from "../orders/model";
 import { createRouter, type RouterHistory } from "vue-router";
 import HomeView from "../views/HomeView.vue";
 import NotFoundView from "../views/NotFoundView.vue";
@@ -29,6 +33,7 @@ export function makeRouter(
                   p + "/:campaignId([a-f0-9-]{36})",
                 ])
               : []),
+            ...(fulfillmentEnabled ? ["/trade/fulfillments"] : []),
             ...(paymentsEnabled ? ["/trade/payments"] : []),
             ...(ordersEnabled ? ["/trade/orders"] : []),
             "/",

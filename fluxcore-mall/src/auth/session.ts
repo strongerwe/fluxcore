@@ -236,7 +236,7 @@ export const useSession = defineStore("mall", () => {
       !token ||
       (!(path === "search/orders" && method === "GET") &&
         !accessPath(path, method) &&
-        !/^(orders(\/FC[A-F0-9]{32}(\/(cancel|simulate-payment))?)?|order-previews(\/[a-f0-9-]{36}\/result)?|addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
+        !/^(orders(\/FC[A-F0-9]{32}(\/(cancel|simulate-payment|receive))?)?|order-previews(\/[a-f0-9-]{36}\/result)?|addresses(\/[1-9]\d*(\/default)?)?|cart(\/version|\/items(\/[1-9]\d*)?)?)$/.test(
           path,
         ))
     )

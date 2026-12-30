@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.fluxcore.order.FulfillmentMapper">
+    <select id="checkSchema" resultType="int">
+        SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema=DATABASE() AND table_name='order_fulfillment'
+          AND column_name IN ('order_id','carrier','tracking_no','shipped_at','shipped_by','ship_trace',
+                              'received_at','received_by','receive_trace')
+    </select>
+    <sql id="state">
+        CASE
+          WHEN t.payment_state='REVIEW' OR t.stock_review OR t.benefit_review THEN 'REVIEW'
+          WHEN t.status='PAID' AND t.payment_state='SUCCEEDED' AND t.stock_state='CONFIRMED'
+               AND t.benefit_state IN ('NONE','REDEEMED') THEN
+            CASE WHEN f.received_at IS NOT NULL THEN 'RECEIVED'
+                 WHEN f.order_id IS NOT NULL THEN 'SHIPPED' ELSE 'READY' END
+          WHEN f.order_id IS NOT NULL THEN 'REVIEW'
+          WHEN t.status != 'PAID' THEN 'NONE'
+          WHEN t.payment_state='SUCCEEDED' AND t.stock_state IN ('RESERVED','CONFIRMED')
+               AND t.benefit_state IN ('NONE','REDEEMING','REDEEMED') THEN 'PROCESSING'
+          ELSE 'REVIEW'
+        END
+    </sql>
+    <sql id="byNumber">
+        WHERE t.order_no=#{no}
+        <if test="owner != null">AND t.customer_id=#{owner}</if>
+    </sql>
+    <select id="lockOrder" resultType="long">
+        SELECT t.id FROM trade_order t <include refid="byNumber"/> FOR UPDATE
+    </select>
+    <select id="lookup" resultType="io.fluxcore.order.FulfillmentMapper$Snapshot">
+        SELECT t.id, <include refid="state"/> AS fulfillmentState, t.paid_at,
+               f.carrier, f.tracking_no, f.shipped_at, f.received_at
+        FROM trade_order t LEFT JOIN order_fulfillment f ON f.order_id=t.id
+        <include refid="byNumber"/>
+        <if test="lock">FOR UPDATE</if>
+    </select>
+    <select id="lines" resultType="io.fluxcore.order.FulfillmentMapper$Line">
+        SELECT name, CAST(sku_id AS CHAR), quantity FROM order_line WHERE order_id=#{id} ORDER BY sku_id
+    </select>
+    <select id="pageRows" resultType="io.fluxcore.order.FulfillmentMapper$Summary">
+        SELECT t.order_no, <include refid="state"/> AS fulfillmentState,
+               t.paid_at, f.shipped_at, f.received_at,
+        <choose>
+            <when test="owner != null">
+                t.status,t.amount_cent,t.created_at,
+                (SELECT name FROM order_line WHERE order_id=t.id ORDER BY sku_id LIMIT 1),
+                (SELECT SUM(quantity) FROM order_line WHERE order_id=t.id)
+            </when>
+            <otherwise>NULL,NULL,NULL,NULL,NULL</otherwise>
+        </choose>
+        FROM trade_order t LEFT JOIN order_fulfillment f ON f.order_id=t.id
+        WHERE t.id &lt; #{before}
+        <if test="owner != null">AND t.customer_id=#{owner}</if>
+        <choose>
+            <when test="tab == 'PENDING_PAYMENT' or tab == 'CLOSED'">AND t.status=#{tab}</when>
+            <when test="tab != 'ALL'">AND (<include refid="state"/>)=#{tab}</when>
+            <when test="owner == null">AND (<include refid="state"/>)!='NONE'</when>
+        </choose>
+        ORDER BY t.id DESC LIMIT 21
+    </select>
+    <insert id="ship">
+        INSERT INTO order_fulfillment(order_id,carrier,tracking_no,shipped_at,shipped_by,ship_trace)
+        VALUES(#{id},#{carrier},#{tracking},UTC_TIMESTAMP(6),#{actor},#{trace})
+    </insert>
+    <update id="receive">
+        UPDATE order_fulfillment SET received_at=UTC_TIMESTAMP(6),received_by=#{actor},receive_trace=#{trace}
+        WHERE order_id=#{id} AND received_at IS NULL
+    </update>
+</mapper>

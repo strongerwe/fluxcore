@@ -13,6 +13,7 @@ import java.util.List;
  * @since 2026-12-20
  */
 public enum OrderRoute {
+    FULFILLMENTS("GET"), FULFILLMENT("GET"), SHIP("POST"), RECEIVE("POST"),
     SEARCH("GET"), STAFF_SEARCH("GET"), PROGRESS("GET"),
     PREVIEW("POST"), RESULT("GET"), ORDERS("GET", "POST"), DETAIL("GET"), ADMIN("GET"), CANCEL("POST"), PAY("POST"), PAYMENT_RECORD("GET");
 
@@ -23,10 +24,26 @@ public enum OrderRoute {
     }
 
     public boolean mall() {
-        return this != STAFF_SEARCH && this != PROGRESS && this != ADMIN && this != PAYMENT_RECORD;
+        return this != FULFILLMENTS && this != FULFILLMENT && this != SHIP && this != STAFF_SEARCH && this != PROGRESS && this != ADMIN && this != PAYMENT_RECORD;
+    }
+
+    public boolean fulfillment() {
+        return this == FULFILLMENTS || this == FULFILLMENT || this == SHIP || this == RECEIVE;
     }
 
     public static OrderRoute match(String path) {
+        if (path.equals("/api/admin/fulfillments")) {
+            return FULFILLMENTS;
+        }
+        if (path.matches("/api/admin/fulfillments/FC[A-F0-9]{32}")) {
+            return FULFILLMENT;
+        }
+        if (path.matches("/api/admin/fulfillments/FC[A-F0-9]{32}/ship")) {
+            return SHIP;
+        }
+        if (path.matches("/api/mall/orders/FC[A-F0-9]{32}/receive")) {
+            return RECEIVE;
+        }
         if (path.equals("/api/mall/search/orders")) {
             return SEARCH;
         }

@@ -42,6 +42,32 @@ class CheckoutTest {
     }
 
     @Test
+    void fulfillmentScopesAndRoutesDoNotInheritOrderRead() throws Exception {
+        String no = "FC" + "1".repeat(32);
+        String path = "/api/admin/fulfillments/" + no;
+        assertFalse(OrderRoute.match(path).mall());
+        assertEquals(OrderRoute.SHIP, OrderRoute.match(path + "/ship"));
+        assertEquals(java.util.List.of("POST"), OrderRoute.SHIP.methods);
+        assertTrue(OrderRoute.match("/api/mall/orders/" + no + "/receive").mall());
+        assertNull(OrderRoute.match(path + "/receive"));
+        assertNull(OrderRoute.match(path + "%2Fship"));
+        assertNull(OrderRoute.match(path + "/ship/"));
+        var remote = mock(Checkout.class, CALLS_REAL_METHODS);
+        var employee = new Checkout.Actor(8L,"","trace",Long.MAX_VALUE);
+        var profile = json.createObjectNode().put("id","8").put("role","ADMIN");
+        var permissions = profile.putArray("permissions").add("order:read");
+        doReturn(profile).when(remote).get(employee,18082,"admin/me");
+        assertThrows(Checkout.Failure.class, () -> remote.verifyFulfillment(employee,false));
+        permissions.add("fulfillment:read");
+        remote.verifyFulfillment(employee,false);
+        assertThrows(Checkout.Failure.class, () -> remote.verifyFulfillment(employee,true));
+        permissions.add("fulfillment:ship");
+        remote.verifyFulfillment(employee,true);
+        profile.put("role","READ_ONLY");
+        assertThrows(Checkout.Failure.class, () -> remote.verifyFulfillment(employee,true));
+    }
+
+    @Test
     void amountUsesLongAndRoutesAreSeparated() throws Exception {
         var line = Checkout.line("1", "2", 99, "样品", json.readTree("{\"priceCent\":999999999,\"specs\":{}}"));
         assertEquals(98999999901L, line.lineCent());
@@ -94,7 +120,7 @@ class CheckoutTest {
         var env = new MockEnvironment().withProperty("fluxcore.order.preview.combined-address-enabled", "true");
         try (var checkout = spy(new Checkout(json))) {
             checkout.configure(env);
-            var controller = new OrderController(null, json, store, checkout, null, env);
+            var controller = new OrderController(null, json, store, checkout, null, env, null);
             request.addHeader("Authorization", "Bearer x");
             request.addHeader("Authorization", "Bearer y");
             assertThrows(OAuth2AuthenticationException.class, () -> checkout.previewIdentity(request, "trace"));

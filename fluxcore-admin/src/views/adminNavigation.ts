@@ -14,6 +14,7 @@ import {
 type Access = {
   canMessages?: boolean;
   canMarketing?: boolean;
+  canFulfill?: boolean;
   canOrders?: boolean;
   canPayments?: boolean;
 } & Record<"canRead" | "canCatalog" | "canInventory", boolean | undefined>;
@@ -73,6 +74,13 @@ const centers = [
         permission: "canPayments",
         icon: Wallet,
         description: "模拟流水、到账与库存核对",
+      },
+      {
+        label: "发货管理",
+        to: "/trade/fulfillments",
+        permission: "canFulfill",
+        icon: Box,
+        description: "整单发货与签收记录",
       },
     ],
   },

@@ -548,3 +548,14 @@ done
 3. 先检查 5174 的 /api/admin/me 只有消息读权，默认 DEAD 为空时用 SENT 查详情。只读通过且处置权限已获批准后，应用追加新表 INSERT，依次在 Marketing、User 启用 `fluxcore.marketing.messages.requeue=true`，User 设置 `fluxcore.marketing.messages.operators`。操作人须在职、ADMIN 且同时在两个名单。营销写入总开关必须允许写入。通过工作台或顶部运维中心 → 异常消息进入，手机使用后台导航抽屉。
 4. 对照原发件、消费、权益、冲突和租约，确认故障确实排除。排队满 120 秒只是必要条件。每事件只能恢复一次发送周期，最多 6 次发送。选择原因后确认，受理后刷新详情并按原买家核对。未知时仅凭原请求号查本人回执，不重复点击或手工清空决定表。
 5. 回退先在全部 Marketing 实例关闭恢复开关并重启，再撤销 User 操作名单和开关。核对在途请求和仍在发送的 PENDING，排空后撤新增 INSERT。需要退出只读时关闭前端入口及三端查询开关，重启后撤新增 SELECT。保留审计表和所有已受理业务事实，禁用操作不会撤回已受理消息。
+
+## 订单履约联调
+
+仅使用隔离测试订单。日常库迁移、账号授权和开关切换需要单独安排。默认关闭，未配置名单的管理员也看不到入口。
+
+1. 在已完成 Order V1–V4 的目标库审核并执行 [V5](../fluxcore-order/src/main/resources/db/migration/V5__order_fulfillment.sql)，核查订单外键、承运商与运单号联合唯一键及应用账号对新表的查询、插入和更新权限。无历史回填，符合条件的历史订单也会出现在待发货列表。
+2. 保留既有认证、订单和支付配置，在 User、Order、Gateway 的活动配置中保留 `order-local,payment-local` 并追加 `fulfillment-local`。User 的 `fluxcore.fulfillment.readers` 填允许查询的员工 ID，多个用英文逗号分隔。先验只读，再将获准发货的管理员 ID 同时列入 `fluxcore.fulfillment.shippers`。改配置后重启对应进程。订单查询权限独立。
+3. Admin、Mall 在现有订单和支付功能开启的基础上增加 `VITE_FULFILLMENT_LOCAL=true`，重启 Vite 或重新构建。后台从工作台或交易中心进入发货管理。支付成功、库存已确认、无权益或已核销且无异常的订单才能发货。整单单运单，提交后不能编辑。商城从个人中心 → 我的订单 → 待收货 → 查看详情确认收货。
+4. 响应中断时用“重新检查”按单核实，不重复发货。回退时先清空发货名单并重启 User，关闭两端开关，再撤下网关和服务的履约配置。保留履约表与审计记录。
+
+[双端契约和验收场景](../openspec/changes/add-order-fulfillment/design.md) · [隔离验证记录](../openspec/changes/add-order-fulfillment/review.md)

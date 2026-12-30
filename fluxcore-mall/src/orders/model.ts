@@ -53,7 +53,11 @@ export type Preview = Snapshot & {
   discountCent: number;
   subtotalCent: number;
 };
-export type Receipt = { orderNo: string; status: keyof typeof states };
+export type Receipt = {
+  fulfillmentState?: keyof typeof fulfillmentLabels | "NONE";
+  orderNo: string;
+  status: keyof typeof states;
+};
 export type Summary = Receipt & {
   firstItemName: string;
   totalQuantity: number;
@@ -61,6 +65,13 @@ export type Summary = Receipt & {
   createdAt: string;
 };
 export type Detail = {
+  shipment?: {
+    carrier: keyof typeof carriers;
+    trackingNo: string;
+    shippedAt: string;
+    receivedAt: string | null;
+  } | null;
+  timeline?: { action: "SHIPPED" | "RECEIVED"; at: string }[];
   promotion?: {
     title: string;
     kind: "FLASH" | "COUPON";
@@ -120,4 +131,33 @@ export function progressText(d: Progress) {
     return "正在核对模拟支付结果，请勿重复付款。";
   if (d.status === "PENDING_PAYMENT") return "已预占库存，到期自动关闭。";
   return "";
+}
+
+export const fulfillmentLabels = {
+  READY: "待发货",
+  SHIPPED: "待收货",
+  RECEIVED: "已完成",
+  PROCESSING: "履约处理中",
+  REVIEW: "履约待核对",
+};
+export const tabs = {
+  ALL: "全部",
+  PENDING_PAYMENT: "待付款",
+  READY: "待发货",
+  SHIPPED: "待收货",
+  RECEIVED: "已完成",
+  CLOSED: "已关闭",
+};
+export type Tab = keyof typeof tabs;
+export const orderReturn = new WeakMap<
+  object,
+  { tab: Tab; size: number; anchor: string }
+>();
+export const carriers = { SF: "顺丰", ZTO: "中通", YTO: "圆通", JD: "京东" };
+export function orderLabel(row: Receipt, enabled: boolean) {
+  const state = row.fulfillmentState;
+  if (!enabled || !state || state === "NONE") return states[row.status];
+  if (row.status === "CLOSED")
+    return states.CLOSED + " · " + fulfillmentLabels[state];
+  return fulfillmentLabels[state] ?? states[row.status];
 }

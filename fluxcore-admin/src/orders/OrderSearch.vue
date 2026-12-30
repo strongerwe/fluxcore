@@ -1,4 +1,11 @@
+<script lang="ts">
+const remembered = new WeakMap<
+  object,
+  { q: string; status: string; from: string; to: string; page: number }
+>();
+</script>
 <script setup lang="ts">
+import { onBeforeRouteUpdate } from "vue-router";
 import { onBeforeUnmount, ref, watch, onMounted } from "vue";
 import { useSession } from "../auth/session";
 import { RequestFailure } from "../api/client";
@@ -58,6 +65,32 @@ async function refresh() {
   }
 }
 onMounted(refresh);
+onBeforeRouteUpdate((target) => {
+  if (
+    session.profile &&
+    results.value &&
+    target.path === "/trade/fulfillments"
+  ) {
+    remembered.set(session.profile, {
+      q: q.value,
+      status: status.value,
+      from: from.value,
+      to: to.value,
+      page: results.value.page,
+    });
+  }
+});
+onMounted(() => {
+  if (!session.profile) return;
+  const previous = remembered.get(session.profile);
+  if (!previous) return;
+  remembered.delete(session.profile);
+  q.value = previous.q;
+  status.value = previous.status;
+  from.value = previous.from;
+  to.value = previous.to;
+  void lookup(previous.page);
+});
 watch(() => session.canOrders, reset);
 
 function reset() {

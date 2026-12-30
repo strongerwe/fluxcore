@@ -53,3 +53,17 @@ it("仅订单权限也能从独立交易中心到达查询页", () => {
     "订单查询",
   );
 });
+it("只有履约读权时交易中心直达发货管理", () => {
+  const groups = visibleCenters({
+    canRead: false,
+    canCatalog: false,
+    canInventory: false,
+    canFulfill: true,
+  });
+  expect(groups.map((c) => c.links.map((l) => l.to))).toEqual([
+    ["/trade/fulfillments"],
+  ]);
+  expect(currentNavigation(groups, "/trade/fulfillments")?.link.label).toBe(
+    "发货管理",
+  );
+});

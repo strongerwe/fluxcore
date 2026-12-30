@@ -4,7 +4,11 @@ import {
   clearPending,
 } from "../operations/model";
 import { marketingEnabled, uuid } from "../marketing/model";
-import { ordersEnabled, paymentsEnabled } from "../orders/model";
+import {
+  fulfillmentEnabled,
+  ordersEnabled,
+  paymentsEnabled,
+} from "../orders/model";
 import { inventoryPermission } from "../inventory/model";
 import { computed, ref, shallowRef } from "vue";
 import { defineStore } from "pinia";
@@ -120,6 +124,49 @@ export const useSession = defineStore("admin", () => {
         epoch !== generation ||
         !permitted() ||
         res.data.code !== "OK" ||
+        !res.data.data
+      )
+        throw new RequestFailure("http", res.traceId);
+      return res.data.data;
+    } catch (e) {
+      if (epoch === generation && e instanceof RequestFailure) {
+        if (e.kind === "login") reset("登录已失效，请重新登录");
+        if (e.kind === "forbidden") await refresh();
+      }
+      throw e;
+    }
+  }
+  const canFulfill = computed(
+    () =>
+      fulfillmentEnabled &&
+      !message.value &&
+      !!profile.value?.permissions.includes("fulfillment:read"),
+  );
+  const canShip = computed(
+    () =>
+      canFulfill.value &&
+      profile.value?.role === "ADMIN" &&
+      profile.value.permissions.includes("fulfillment:ship"),
+  );
+  async function fulfillment<T>(
+    no: string,
+    data?: unknown,
+    ship = false,
+  ): Promise<T> {
+    const allowed = () => canFulfill.value && (!ship || canShip.value);
+    if (!token || !allowed() || ((ship || no) && !/^FC[A-F0-9]{32}$/.test(no)))
+      throw new RequestFailure("forbidden");
+    const epoch = generation;
+    try {
+      const res = await request<{ code: string; data: T }>(
+        "fulfillments" + (no ? "/" + no : "") + (ship ? "/ship" : ""),
+        ship ? "POST" : "GET",
+        data,
+      );
+      if (
+        epoch !== generation ||
+        !allowed() ||
+        res.data?.code !== "OK" ||
         !res.data.data
       )
         throw new RequestFailure("http", res.traceId);
@@ -460,6 +507,9 @@ export const useSession = defineStore("admin", () => {
     canRequeue,
     canMarketing,
     canRunMarketing,
+    canFulfill,
+    canShip,
+    fulfillment,
     canOrders,
     canPayments,
     order,

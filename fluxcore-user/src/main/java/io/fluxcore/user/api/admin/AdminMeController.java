@@ -23,7 +23,17 @@ import org.springframework.web.bind.annotation.RestController;
 @Profile("staff-local")
 @RestController
 final class AdminMeController {
+    private final java.util.Set<String> fulfillmentReaders;
+    private final java.util.Set<String> shippers;
     private final java.util.List<String> orderReaders;
+
+    private static java.util.Set<String> fulfillment(org.springframework.core.env.Environment env, String key) {
+        if (!env.matchesProfiles("order-local & payment-local & fulfillment-local")) {
+            return java.util.Set.of();
+        }
+        return java.util.Arrays.stream(env.getProperty("fluxcore.fulfillment." + key, "").split(","))
+                .map(String::trim).filter(id -> id.matches("[1-9][0-9]*")).collect(java.util.stream.Collectors.toSet());
+    }
     private final java.util.Set<String> paymentReaders;
     private final boolean products;
     private final boolean inventory;
@@ -40,6 +50,8 @@ final class AdminMeController {
     }
 
     AdminMeController(org.springframework.core.env.Environment environment) {
+        fulfillmentReaders = fulfillment(environment, "readers");
+        shippers = fulfillment(environment, "shippers");
         messageReaders = environment.getProperty("fluxcore.marketing.messages.enabled", Boolean.class, false)
                 ? allowed(environment, "messages.readers") : java.util.Set.of();
         messageOperators = environment.getProperty("fluxcore.marketing.messages.requeue", Boolean.class, false)
@@ -76,6 +88,15 @@ final class AdminMeController {
                 access.add("marketing:write");
             }
             identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(access));
+        }
+        if (fulfillmentReaders.contains(identity.id())) {
+            var permissions = new java.util.ArrayList<>(identity.permissions());
+            permissions.add("fulfillment:read");
+            if ("ADMIN".equals(identity.role()) && shippers.contains(identity.id())) {
+                permissions.add("fulfillment:ship");
+            }
+            identity = new AdminIdentity(identity.id(), identity.login(), identity.displayName(), identity.role(),
+                    java.util.List.copyOf(permissions));
         }
         if (orderReaders.contains(identity.id())) {
             var permissions = new java.util.ArrayList<>(identity.permissions());

@@ -1,14 +1,103 @@
 openapi: 3.0.3
 info:
-  title: FluxCore Admin · 员工与人员权限
+  title: FluxCore Admin · 员工、人员权限与履约
   version: 0.1.0-draft
-  description: M1 评审稿。仅描述经 Gateway 到 User 的后台业务操作。认证协议与商城契约独立维护。
+  description: 经 Gateway 到 User 和 Order 的后台业务操作。认证协议与商城契约独立维护。
 servers:
   - url: http://127.0.0.1:18080
     description: 本地 Gateway
 security:
   - AdminBearer: []
 paths:
+  /api/admin/fulfillments:
+    get:
+      operationId: adminListFulfillments
+      summary: 按履约状态分页查询
+      description: fulfillment:read，每页 20 条。
+      parameters:
+        - name: state
+          in: query
+          schema: {type: string, enum: [READY, ALL, PROCESSING, REVIEW, SHIPPED, RECEIVED], default: READY}
+        - name: cursor
+          in: query
+          schema: {type: string, pattern: '^FC[A-F0-9]{32}$'}
+      responses:
+        '200':
+          description: 查询成功
+          content: {application/json: {schema: {type: object, required: [code, message, traceId, data], properties: {code: {type: string, enum: [OK]}, message: {type: string}, traceId: {type: string}, data: {$ref: '#/components/schemas/FulfillmentPage'}}}}}
+        '400':
+          description: 参数无效
+        '401':
+          description: 身份失效
+        '403':
+          description: 权限或身份域不符
+        '404':
+          description: 未找到或无归属
+        '405':
+          description: 方法不支持
+        '503':
+          description: 依赖不可用，写入结果须按单查询
+  /api/admin/fulfillments/{no}:
+    get:
+      operationId: adminGetFulfillment
+      summary: 按单查询履约与时间线
+      description: fulfillment:read
+      parameters:
+        - name: 'no'
+          in: path
+          required: true
+          schema: {type: string, pattern: '^FC[A-F0-9]{32}$'}
+      responses:
+        '200':
+          description: 查询成功
+          content: {application/json: {schema: {type: object, required: [code, message, traceId, data], properties: {code: {type: string, enum: [OK]}, message: {type: string}, traceId: {type: string}, data: {$ref: '#/components/schemas/FulfillmentDetail'}}}}}
+        '400':
+          description: 参数无效
+        '401':
+          description: 身份失效
+        '403':
+          description: 权限或身份域不符
+        '404':
+          description: 未找到或无归属
+        '405':
+          description: 方法不支持
+        '503':
+          description: 依赖不可用，写入结果须按单查询
+  /api/admin/fulfillments/{no}/ship:
+    post:
+      operationId: adminShipOrder
+      summary: 整单模拟发货
+      description: fulfillment:read，另需 ADMIN 与 fulfillment:ship。结果未知只读核对，禁止自动重试。
+      parameters:
+        - name: 'no'
+          in: path
+          required: true
+          schema: {type: string, pattern: '^FC[A-F0-9]{32}$'}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {type: object, required: [carrier, trackingNo], properties: {carrier: {type: string, enum: [SF, ZTO, YTO, JD]}, trackingNo: {type: string, pattern: '^[a-zA-Z0-9][a-zA-Z0-9-]{4,38}[a-zA-Z0-9]$', description: 去首尾空白后校验，统一大写}}, additionalProperties: false}}
+      responses:
+        '200':
+          description: 已处理或幂等返回
+          content: {application/json: {schema: {type: object, required: [code, message, traceId, data], properties: {code: {type: string, enum: [OK]}, message: {type: string}, traceId: {type: string}, data: {$ref: '#/components/schemas/FulfillmentDetail'}}}}}
+        '201':
+          description: 首次发货
+          content: {application/json: {schema: {type: object, required: [code, message, traceId, data], properties: {code: {type: string, enum: [OK]}, message: {type: string}, traceId: {type: string}, data: {$ref: '#/components/schemas/FulfillmentDetail'}}}}}
+        '400':
+          description: 参数无效
+        '401':
+          description: 身份失效
+        '403':
+          description: 权限或身份域不符
+        '404':
+          description: 未找到或无归属
+        '405':
+          description: 方法不支持
+        '409':
+          description: STATE_CONFLICT 或 TRACKING_CONFLICT
+        '503':
+          description: 依赖不可用，写入结果须按单查询
   /api/admin/me:
     get:
       operationId: adminGetMe
@@ -583,6 +672,50 @@ components:
               traceId:
                 $ref: "#/components/schemas/TraceId"
   schemas:
+    FulfillmentDetail:
+      type: object
+      required:
+        - orderNo
+        - fulfillmentState
+        - paidAt
+        - lines
+        - shipment
+        - timeline
+      properties:
+        orderNo:
+          type: string
+          pattern: ^FC[A-F0-9]{32}$
+        fulfillmentState:
+          type: string
+          enum: [READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]
+        paidAt:
+          type: string
+          format: date-time
+          nullable: true
+        lines:
+          type: array
+          items: {type: object, required: [name, skuId, quantity], properties: {name: {type: string}, skuId: {type: string}, quantity: {type: integer, format: int64}}}
+        shipment:
+          type: object
+          required: [carrier, trackingNo, shippedAt, receivedAt]
+          properties: {carrier: {type: string, enum: [SF, ZTO, YTO, JD]}, trackingNo: {type: string, pattern: '^[a-zA-Z0-9][a-zA-Z0-9-]{4,38}[a-zA-Z0-9]$', description: 去首尾空白后校验，统一大写}, shippedAt: {type: string, format: date-time}, receivedAt: {type: string, format: date-time, nullable: true}}
+          nullable: true
+        timeline:
+          type: array
+          items: {type: object, required: [action, at, actorType], properties: {action: {type: string, enum: [SHIPPED, RECEIVED]}, at: {type: string, format: date-time}, actorType: {type: string, enum: [STAFF, CUSTOMER]}}}
+    FulfillmentPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items: {type: object, required: [orderNo, fulfillmentState, paidAt, shippedAt, receivedAt], properties: {orderNo: {type: string, pattern: '^FC[A-F0-9]{32}$'}, fulfillmentState: {type: string, enum: [READY, PROCESSING, SHIPPED, RECEIVED, REVIEW]}, paidAt: {type: string, format: date-time, nullable: true}, shippedAt: {type: string, format: date-time, nullable: true}, receivedAt: {type: string, format: date-time, nullable: true}}}
+        nextCursor:
+          type: string
+          pattern: ^FC[A-F0-9]{32}$
+          nullable: true
     RowVersion:
       type: integer
       format: int64
@@ -643,6 +776,10 @@ components:
               - product:read
               - product:write
               - product:publish
+              - order:read
+              - payment:read
+              - fulfillment:read
+              - fulfillment:ship
           uniqueItems: true
     Staff:
       type: object

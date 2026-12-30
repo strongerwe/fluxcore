@@ -16,7 +16,11 @@ import { hint } from "../member/state";
 import { RequestFailure } from "../api/client";
 import BasketSummary from "./BasketSummary.vue";
 import {
-  states,
+  orderLabel,
+  carriers,
+  tabs,
+  orderReturn,
+  type Tab,
   reasons,
   time,
   countdown,
@@ -44,6 +48,84 @@ const remaining = computed(() =>
     : "",
 );
 const enabled = ordersEnabled && import.meta.env.VITE_PAYMENT_LOCAL === "true";
+const fulfillment =
+  enabled && import.meta.env.VITE_FULFILLMENT_LOCAL === "true";
+const tab = ref<Tab>("ALL");
+const receipt = ref<globalThis.HTMLDialogElement>(),
+  stay = ref<globalThis.HTMLButtonElement>(),
+  title = ref<globalThis.HTMLElement>();
+const uncertain = ref(false);
+const receivable = computed(
+  () =>
+    fulfillment &&
+    detail.value?.fulfillmentState === "SHIPPED" &&
+    !!detail.value.shipment &&
+    !uncertain.value &&
+    !error.value,
+);
+watch(receivable, (ok) => {
+  if (!ok) receipt.value?.close();
+});
+async function receive() {
+  if (!receivable.value || busy.value) return;
+  receipt.value?.close();
+  busy.value = true;
+  notice.value = "正在确认收货…";
+  try {
+    const result = await session.member<Detail>(
+      "orders/" + no + "/receive",
+      "POST",
+      {},
+    );
+    if (!live) return;
+    detail.value = result;
+    notice.value = "已确认收货";
+    await nextTick();
+    title.value?.focus();
+  } catch (e) {
+    if (!live) return;
+    if (
+      e instanceof RequestFailure &&
+      ["login", "forbidden", "missing"].includes(e.kind)
+    ) {
+      detail.value = undefined;
+      error.value = hint(e);
+    } else if (e instanceof RequestFailure && e.kind === "conflict") {
+      notice.value = "订单状态已变化，正在重新检查";
+      busy.value = false;
+      await load();
+      notice.value = "请按最新状态核对";
+    } else {
+      uncertain.value = true;
+      notice.value = hint(e) + " · 收货结果待确认，请重新检查";
+    }
+  } finally {
+    busy.value = false;
+  }
+}
+function choose(key: Tab) {
+  if (busy.value || searching.value) return;
+  tab.value = key;
+  rows.value = [];
+  cursor.value = null;
+  refresh();
+}
+function remember(to: { path: string }) {
+  if (
+    !no &&
+    fulfillment &&
+    session.profile &&
+    to.path.startsWith("/orders/") &&
+    !searching.value
+  )
+    orderReturn.set(session.profile, {
+      tab: tab.value,
+      size: rows.value.length,
+      anchor: to.path.slice(8),
+    });
+}
+onBeforeRouteUpdate(remember);
+onBeforeRouteLeave(remember);
 const modal = ref<globalThis.HTMLDialogElement>(),
   back = ref<globalThis.HTMLButtonElement>(),
   action = ref<"cancel" | "simulate-payment">("cancel"),
@@ -64,6 +146,10 @@ watch([actionable, canPay], () => {
     modal.value?.close();
 });
 function leavePanel() {
+  if (receipt.value?.open) {
+    receipt.value.close();
+    return false;
+  }
   if (!modal.value?.open) return true;
   modal.value.close();
   return false;
@@ -127,10 +213,15 @@ async function load(more = false) {
       const result = await session.member<Detail>("orders/" + no);
       if (!live) return;
       detail.value = result;
+      if (uncertain.value && result.shipment?.receivedAt) {
+        uncertain.value = false;
+        notice.value = "已核实收货结果";
+      }
       if (notice.value.includes("已请求核对"))
         notice.value = "已刷新订单，请按最新状态核对。";
       if (
-        watchTrade(result) &&
+        (watchTrade(result) ||
+          (fulfillment && result.fulfillmentState === "PROCESSING")) &&
         !globalThis.document.hidden &&
         count < pollDelays.length
       )
@@ -142,7 +233,15 @@ async function load(more = false) {
       const page = await session.member<{
         items: Summary[];
         nextCursor: string | null;
-      }>("orders", "GET", more ? { cursor: cursor.value } : undefined);
+      }>(
+        "orders",
+        "GET",
+        fulfillment
+          ? { tab: tab.value, cursor: more ? cursor.value : undefined }
+          : more
+            ? { cursor: cursor.value }
+            : undefined,
+      );
       if (!live) return;
       rows.value = more ? [...rows.value, ...page.items] : page.items;
       cursor.value = page.nextCursor;
@@ -177,7 +276,7 @@ async function copy() {
     copied.value = "请选中订单号手动复制";
   }
 }
-onMounted(() => {
+onMounted(async () => {
   globalThis.document.addEventListener("visibilitychange", visible);
   clock = globalThis.window.setInterval(() => {
     now.value = Date.now();
@@ -193,7 +292,30 @@ onMounted(() => {
       refresh();
     }
   }, 1000);
-  refresh();
+  const previous =
+    !no && fulfillment && session.profile
+      ? orderReturn.get(session.profile)
+      : undefined;
+  if (previous && session.profile) {
+    orderReturn.delete(session.profile);
+    tab.value = previous.tab;
+    await load();
+    while (
+      live &&
+      cursor.value &&
+      !error.value &&
+      rows.value.length < previous.size
+    ) {
+      const before = rows.value.length;
+      await load(true);
+      if (rows.value.length <= before) break;
+    }
+    await nextTick();
+    if (live)
+      globalThis.document
+        .getElementById(previous.anchor)
+        ?.scrollIntoView({ block: "center" });
+  } else refresh();
 });
 onBeforeUnmount(() => {
   live = false;
@@ -208,7 +330,7 @@ onBeforeUnmount(() => {
       <h1>{{ no ? "订单详情" : "我的订单" }}</h1>
       <RouterLink v-if="no" to="/orders">我的订单 →</RouterLink>
       <button :disabled="busy" @click="refresh">
-        {{ no ? "刷新状态" : "刷新" }}
+        {{ uncertain ? "重新检查" : no ? "刷新状态" : "刷新" }}
       </button>
     </div>
     <OrderSearch
@@ -216,17 +338,32 @@ onBeforeUnmount(() => {
       @active="searching = $event"
       @open="$router.push('/orders/' + $event)"
     />
+    <nav
+      v-if="fulfillment && !no && !searching"
+      class="order-tabs"
+      aria-label="按订单状态筛选"
+    >
+      <button
+        v-for="(label, key) in tabs"
+        :key="key"
+        :aria-pressed="tab === key"
+        :disabled="busy"
+        @click="choose(key)"
+      >
+        {{ label }}
+      </button>
+    </nav>
     <p v-if="error && !searching" role="alert">{{ error }}</p>
     <p v-if="busy && !detail" role="status">正在查询订单…</p>
     <template v-if="no && detail">
       <div class="member-card">
         <div aria-live="polite">
           <small>{{ no }}</small>
-          <h2>
+          <h2 ref="title" tabindex="-1">
             {{
               detail.status === "CREATING" && detail.promotion
                 ? "确认库存与优惠中"
-                : states[detail.status]
+                : orderLabel(detail, fulfillment)
             }}
           </h2>
           <p v-if="detail.status === 'CREATING'">
@@ -257,6 +394,53 @@ onBeforeUnmount(() => {
         <button @click="copy">{{ copied || "复制订单号" }}</button>
       </div>
       <p v-if="remaining">距离截止 {{ remaining }}</p>
+      <section
+        v-if="fulfillment && detail.shipment"
+        class="member-card delivery"
+      >
+        <div>
+          <small>模拟物流</small>
+          <h3>
+            {{ carriers[detail.shipment.carrier] }} ·
+            {{ detail.shipment.trackingNo }}
+          </h3>
+          <p v-for="step in detail.timeline" :key="step.action">
+            {{ time(step.at) }} ·
+            {{ step.action === "SHIPPED" ? "商家已发货" : "已确认收货" }}
+          </p>
+          <p v-if="detail.fulfillmentState === 'REVIEW'">
+            履约信息待核对，请稍后检查。
+          </p>
+        </div>
+        <button
+          class="primary"
+          v-if="receivable"
+          :disabled="busy"
+          @click="
+            receipt?.showModal();
+            stay?.focus();
+          "
+        >
+          确认收货
+        </button>
+        <dialog
+          class="trade-dialog"
+          ref="receipt"
+          aria-labelledby="receive-title"
+        >
+          <div>
+            <small>整单签收</small>
+            <h2 id="receive-title">确认已收到全部商品？</h2>
+            <p>请核对包裹内的所有商品，确认后订单将显示为已完成。</p>
+            <footer class="member-actions">
+              <button ref="stay" @click="receipt?.close()">暂不确认</button>
+              <button class="primary" :disabled="busy" @click="receive">
+                已收货
+              </button>
+            </footer>
+          </div>
+        </dialog>
+      </section>
       <BasketSummary :value="detail" />
       <p role="status" v-if="notice">{{ notice }}</p>
       <div class="member-card settlement">
@@ -324,11 +508,16 @@ onBeforeUnmount(() => {
       <div v-if="!rows.length && !busy && !error" class="member-card">
         暂无订单 <RouterLink to="/products">去选购 →</RouterLink>
       </div>
-      <article class="member-card" v-for="row in rows" :key="row.orderNo">
+      <article
+        class="member-card"
+        v-for="row in rows"
+        :id="row.orderNo"
+        :key="row.orderNo"
+      >
         <div>
           <small>{{ time(row.createdAt) }} · {{ row.orderNo }}</small>
           <h3>{{ row.firstItemName }} · 共 {{ row.totalQuantity }} 件</h3>
-          <em>{{ states[row.status] }}</em>
+          <em>{{ orderLabel(row, fulfillment) }}</em>
         </div>
         <strong>{{ money(row.amountCent) }}</strong>
         <RouterLink :to="'/orders/' + row.orderNo">查看详情 →</RouterLink>
@@ -405,6 +594,36 @@ onBeforeUnmount(() => {
   }
   .settlement .member-actions {
     justify-content: space-between;
+  }
+}
+.order-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 6px 4px;
+  margin-bottom: 16px;
+}
+.order-tabs button {
+  white-space: nowrap;
+  flex: none;
+  border: none;
+  border-radius: 22px;
+  padding: 9px 16px;
+}
+.order-tabs [aria-pressed="true"] {
+  background: #ae3e13;
+  color: white;
+}
+.delivery {
+  overflow-wrap: anywhere;
+}
+.delivery p {
+  color: #64564d;
+}
+@media (max-width: 600px) {
+  .delivery {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 </style>

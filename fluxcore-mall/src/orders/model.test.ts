@@ -37,3 +37,20 @@ it("区分到账、扣减和关闭后到账", () => {
     watchTrade({ ...row, status: "CLOSED", paymentState: "PROCESSING" }),
   ).toBe(true);
 });
+import { orderLabel } from "./model";
+it("履约状态仅在开启后展示，晚到支付保留关闭事实", () => {
+  const paid = { orderNo: "FC" + "0".repeat(32), status: "PAID" as const };
+  expect(orderLabel(paid, true)).toBe("已支付");
+  expect(orderLabel({ ...paid, fulfillmentState: "SHIPPED" }, false)).toBe(
+    "已支付",
+  );
+  expect(orderLabel({ ...paid, fulfillmentState: "SHIPPED" }, true)).toBe(
+    "待收货",
+  );
+  expect(orderLabel({ ...paid, fulfillmentState: "RECEIVED" }, true)).toBe(
+    "已完成",
+  );
+  expect(
+    orderLabel({ ...paid, status: "CLOSED", fulfillmentState: "REVIEW" }, true),
+  ).toContain("已关闭");
+});

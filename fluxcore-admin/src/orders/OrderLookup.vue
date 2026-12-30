@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { benefitState, yuan } from "../marketing/model";
 import { onMounted, ref } from "vue";
+import { onBeforeRouteUpdate } from "vue-router";
 import {
   comparePayment,
   type Payment,
@@ -18,6 +19,14 @@ function selectOrder(no: string) {
 }
 const session = useSession();
 const props = defineProps<{ payment?: boolean }>();
+onBeforeRouteUpdate((to) => {
+  if (to.path === "/trade/fulfillments" && data.value && session.canFulfill) {
+    globalThis.history.replaceState(
+      { ...globalThis.history.state, linkedOrder: data.value.orderNo },
+      "",
+    );
+  }
+});
 const linked = normalizeOrder(
   String(globalThis.history?.state?.linkedOrder ?? ""),
 );
@@ -171,6 +180,14 @@ async function lookup() {
       </article>
       <article v-if="data" aria-live="polite">
         <small>{{ data.orderNo }}</small>
+        <RouterLink
+          v-if="session.canFulfill && !payment && data.status === 'PAID'"
+          :to="{
+            path: '/trade/fulfillments',
+            state: { linkedOrder: data.orderNo },
+          }"
+          >查看履约 →</RouterLink
+        >
         <h2>{{ states[data.status] }} · {{ stock[data.stockState] }}</h2>
         <p v-if="data.promotion">
           {{ data.promotion.kind === "FLASH" ? "秒杀" : "满减券" }} ·

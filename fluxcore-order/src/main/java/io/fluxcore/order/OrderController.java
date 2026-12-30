@@ -32,9 +32,12 @@ class OrderController extends PrivateEndpoint {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(OrderController.class);
 
     private final OrderSearch search;
+    private final FulfillmentService fulfillment;
 
-    OrderController(OrderSearch search, ObjectMapper json, OrderStore store, Checkout remote, TradeFlow flow, org.springframework.core.env.Environment env) {
+    OrderController(OrderSearch search, ObjectMapper json, OrderStore store, Checkout remote, TradeFlow flow, org.springframework.core.env.Environment env,
+                    @org.springframework.lang.Nullable FulfillmentService fulfillment) {
         super(json);
+        this.fulfillment = fulfillment;
         this.search = search;
         this.store = store;
         this.remote = remote;
@@ -52,7 +55,7 @@ class OrderController extends PrivateEndpoint {
         String path = req.getRequestURI(), trace = (String) req.getAttribute(TraceId.KEY);
         var route = OrderRoute.match(path);
         try {
-            if (route == null || route==OrderRoute.PAYMENT_RECORD || (!enabled && (route==OrderRoute.PAY || route==OrderRoute.CANCEL))) {
+            if (route == null || route.fulfillment() || route==OrderRoute.PAYMENT_RECORD || (!enabled && (route==OrderRoute.PAY || route==OrderRoute.CANCEL))) {
                 throw new Failure(404, "NOT_FOUND");
             }
             if (!route.methods.contains(req.getMethod())) {
@@ -79,12 +82,16 @@ class OrderController extends PrivateEndpoint {
                 check(req.getQueryString()==null && req.getContentLengthLong()<=0 && req.getHeader("Transfer-Encoding")==null);
                 String no=path.split("/")[4];
                 status=flow.request(owner,no,route==OrderRoute.CANCEL,trace);
-                data=store.detail(owner,no);
+                data = fulfillment == null ? store.detail(owner,no) : fulfillment.detail(owner,no);
             } else if (route == OrderRoute.ORDERS && req.getMethod().equals("GET")) {
                 var query = req.getQueryString();
                 check(req.getContentLengthLong() <= 0 && req.getHeader("Transfer-Encoding") == null);
-                check(query == null || query.matches("cursor=FC[A-F0-9]{32}"));
-                data = store.list(owner, query == null ? null : query.substring(7));
+                if (fulfillment == null) {
+                    check(query == null || query.matches("cursor=FC[A-F0-9]{32}"));
+                    data = store.list(owner, query == null ? null : query.substring(7));
+                } else {
+                    data = FulfillmentEndpoint.list(fulfillment, req, owner);
+                }
             } else {
                 var body = route == OrderRoute.PREVIEW
                         ? timed(trace, "body", () -> input(req))
@@ -112,7 +119,7 @@ class OrderController extends PrivateEndpoint {
                     default -> {
                         var no = path.substring(path.lastIndexOf('/') + 1);
                         if (route.mall()) {
-                            data = store.detail(owner, no);
+                            data = fulfillment == null ? store.detail(owner,no) : fulfillment.detail(owner,no);
                         } else {
                             boolean found = false;
                             try {

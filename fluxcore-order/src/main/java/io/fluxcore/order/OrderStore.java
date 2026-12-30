@@ -235,7 +235,7 @@ class OrderStore {
     }
 
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
-    public Object detail(Long owner, String no) {
+    public Map<String,Object> detail(Long owner, String no) {
         var rows = db.query("SELECT * FROM trade_order WHERE order_no=?" + (owner == null ? "" : " AND customer_id=?"),
                 (rs, n) -> {
                     var out = new LinkedHashMap<String, Object>();

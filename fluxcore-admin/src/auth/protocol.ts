@@ -1,6 +1,10 @@
 import { operationsEnabled, operationsPath } from "../operations/model";
 import { marketingTarget } from "../marketing/model";
-import { ordersEnabled, paymentsEnabled } from "../orders/model";
+import {
+  fulfillmentEnabled,
+  ordersEnabled,
+  paymentsEnabled,
+} from "../orders/model";
 import { catalogEnabled, validTarget } from "../catalog/routes";
 import * as oauth from "oauth4webapi";
 
@@ -18,6 +22,7 @@ export const logoutKey = "admin.logout";
 export const targetPath = (path: string) =>
   (operationsEnabled && path === operationsPath) ||
   marketingTarget(path) ||
+  (fulfillmentEnabled && path === "/trade/fulfillments") ||
   (paymentsEnabled && path === "/trade/payments") ||
   (ordersEnabled && path === "/trade/orders") ||
   path === "/system/staff" ||
