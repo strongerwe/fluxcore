@@ -6,7 +6,7 @@
 
 目标是让一笔普通已付款订单能够安全退回款项和商品。建议在现有交易中心内增加“售后管理”，商城沿用我的订单，不新增微服务、顶栏中心或基础设施。扩展现有模拟交易范围，真实支付、真实寄件、部分退、换货、补差价、营销单和在途拦截留待另议。
 
-现有 FulfillmentService.locked 已按订单加锁，[履约查询](../../../fluxcore-order/src/main/resources/mapper/FulfillmentMapper.xml)只看原支付、库存和履约事实。PaymentBook 记录原入账；ReservationService 只支持预占、确认和释放。已扣减的 CONFIRMED 不能被释放命令逆转。原支付与原扣减必须保留，售后独立记账。
+现有 FulfillmentService.locked 已按订单加锁，[履约查询](../../../../fluxcore-order/src/main/resources/mapper/FulfillmentMapper.xml)只看原支付、库存和履约事实。PaymentBook 记录原入账；ReservationService 只支持预占、确认和释放。已扣减的 CONFIRMED 不能被释放命令逆转。原支付与原扣减必须保留，售后独立记账。
 
 ## 验收场景
 
@@ -48,7 +48,7 @@
 - 统一信封包含 eventId、eventType、schemaVersion、aggregateId（售后号）、aggregateVersion、commandId、traceId、occurredAt、payload。RefundPayment 携带订单号、支付号、实付分及 CNY。Payment 核原成功账后回 PaymentRefunded（含退款号、金额、币种、退款时间）或 RefundConflict。Order 只在匹配后发 RestockOrder（订单号、退款号、原 SKU 与数量）。Inventory 比对原预占和扣减流水，回 OrderRestocked（含相同关联号、明细及时间）或 RestockConflict。消息不含地址、运单、令牌。命令仅由 Order 发布，结果仅由对应服务发布。
 - 每阶段以原命令号、案件、订单和金额或明细比对，先识别已应用的同内容重放，再判断前态。相同事件不同内容、串单、越阶段进入冲突记录，不预先认定成功。未匹配到可信案件的事件仅隔离告警。冲突不能覆盖完成事实。原事件持久处理后再确认消费，投递按至少一次设计。
 - 瞬时失败回滚，拟最多 6 次发送尝试，退避 1/2/4/8/16 秒，消费最多重试 5 次，耗尽进入 DEAD 或死信告警。发件租约到期按原事件恢复。等待结果超过 60 秒仅提示待核对，保持原阶段以接受迟到的匹配结果。通过售后号 → 命令 → 收件 → 退款流水或库存流水 → 结果发件定位缺口，不自动重做资金动作。分别观测等待时长、积压、死信、重复、冲突和已退款未回补数；日志只记追踪号、阶段、脱敏标识和原因码。
-- 对照[防复发清单](../../../doc/FluxCore-Bug防复发清单.md)，AC-2004/08/16 断言数据库提交结果未知时重查、依赖超时不反推失败（BUG-007/009/011/015），AC-2017–19 对照页面附件检查入口、返回及旧响应。保留请求次数、双端截图和数据库前后差异作为评审证据。
+- 对照[防复发清单](../../../../doc/FluxCore-Bug防复发清单.md)，AC-2004/08/16 断言数据库提交结果未知时重查、依赖超时不反推失败（BUG-007/009/011/015），AC-2017–19 对照页面附件检查入口、返回及旧响应。保留请求次数、双端截图和数据库前后差异作为评审证据。
 
 ## 联合评审范围
 

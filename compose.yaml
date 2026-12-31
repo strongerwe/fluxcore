@@ -90,8 +90,16 @@ services:
               - "%RETRY%fc_order_payment_v1=PUB|SUB"
               - fc_inventory_order_result_v1=SUB
               - "%RETRY%fc_order_stock_v1=PUB|SUB"
+              - fc_restock_cmd_v1=PUB
+              - fc_restock_result_v1=SUB
+              - "%RETRY%fc_order_restock_v1=PUB|SUB"
+              - fc_refund_cmd_v1=PUB
+              - fc_refund_result_v1=SUB
+              - "%RETRY%fc_order_refund_v1=PUB|SUB"
             groupPerms:
               - fc_order_stock_v1=PUB|SUB
+              - fc_order_restock_v1=PUB|SUB
+              - fc_order_refund_v1=PUB|SUB
               - fc_order_payment_v1=PUB|SUB
               - fc_order_benefit_v1=PUB|SUB
         ACL
@@ -107,8 +115,12 @@ services:
               - fc_inventory_order_result_v1=PUB
               - fc_order_stock_cmd_v1=SUB
               - "%RETRY%fc_inventory_order_v1=PUB|SUB"
+              - fc_restock_result_v1=PUB
+              - fc_restock_cmd_v1=SUB
+              - "%RETRY%fc_inventory_restock_v1=PUB|SUB"
             groupPerms:
               - fc_inventory_order_v1=PUB|SUB
+              - fc_inventory_restock_v1=PUB|SUB
         ACL
         fi
         if [ -n "$$MQ_MARKETING_SECRET" ]; then
@@ -140,8 +152,12 @@ services:
               - fc_payment_order_result_v1=PUB
               - fc_order_payment_cmd_v1=SUB
               - "%RETRY%fc_payment_order_v1=PUB|SUB"
+              - fc_refund_result_v1=PUB
+              - fc_refund_cmd_v1=SUB
+              - "%RETRY%fc_payment_refund_v1=PUB|SUB"
             groupPerms:
               - fc_payment_order_v1=PUB|SUB
+              - fc_payment_refund_v1=PUB|SUB
         ACL
         fi
         printf 'accessKey: fluxcore\nsecretKey: "%s"\n' "$$MQ_SECRET" > ../conf/tools.yml

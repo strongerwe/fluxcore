@@ -1,6 +1,6 @@
 # 售后接口契约草案 v1
 
-遵循[双端边界](../../../doc/api/README.md)。以下使用相对路径，实施时分别更新 [Mall OpenAPI](../../../doc/api/mall.openapi.yaml) 和 [Admin OpenAPI](../../../doc/api/admin.openapi.yaml)。所有操作要求对应端 Bearer 令牌，响应禁止缓存。ID 按字符串传输，金额以分计，时间为 UTC ISO 8601。订单号沿用 FC 加 32 位大写十六进制，售后号为 AS 加 32 位大写十六进制。
+遵循[双端边界](../../../../doc/api/README.md)。以下使用相对路径，实施时分别更新 [Mall OpenAPI](../../../../doc/api/mall.openapi.yaml) 和 [Admin OpenAPI](../../../../doc/api/admin.openapi.yaml)。所有操作要求对应端 Bearer 令牌，响应禁止缓存。ID 按字符串传输，金额以分计，时间为 UTC ISO 8601。订单号沿用 FC 加 32 位大写十六进制，售后号为 AS 加 32 位大写十六进制。
 
 ## Mall · /api/mall
 

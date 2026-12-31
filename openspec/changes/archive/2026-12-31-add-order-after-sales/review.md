@@ -8,7 +8,7 @@
 
 - Order 的 AfterSaleController、AfterSales 处理分端请求、资格、同一订单锁、请求摘要、历史、审核和寄回。FulfillmentMapper.xml 在原查询中排除冻结单，发货也在订单锁后检查。SaleResults 匹配原命令和版本。确认前的申请可以撤回，审批后不自动结案。
 - Payment 的 RefundConsumer 核对原成功流水。Inventory 的 RestockConsumer 依 SKU 升序核对原确认与扣减，再记整单回补。SaleEvents 和 ReliableChannel 分四条通道处理事务发件、收件去重、租约和冲突。按至少一次投递设计。
-- Gateway 与 Order 按端匹配，User 分开授予读、审、验。见 [后台契约](../../../doc/api/admin.openapi.yaml) 和 [商城契约](../../../doc/api/mall.openapi.yaml)。
+- Gateway 与 Order 按端匹配，User 分开授予读、审、验。见 [后台契约](../../../../doc/api/admin.openapi.yaml) 和 [商城契约](../../../../doc/api/mall.openapi.yaml)。
 - Mall 从首页昵称 → 我的订单 → 查看详情 → 售后服务。Admin 从工作台或顶部交易中心 → 售后管理，手机从后台导航进入。两端各自的 orders/SaleView.vue 只持久化按主体和目标区分的待核查请求号。只读核查不重发写入。StockDrawer 显示售后回补。
 
 ## 复核结果
@@ -31,7 +31,7 @@
 - JDK 25.0.2。执行 `mvn -q test-compile dependency:build-classpath -Dmdep.outputFile=target/override-classpath.txt`、`java scripts/CheckJavaBraces.java`、`java scripts/CheckJavaOverrides.java`，187 个文件均零遗漏。
 - `mvn -q -pl fluxcore-order,fluxcore-payment,fluxcore-inventory,fluxcore-user,fluxcore-gateway -am test` 退出 0。主模块本轮 Surefire 报告 70 项中 24 项跳过，零错误、零失败。新增 AfterSalesTest 三项通过。真实中间件验证单独执行。
 - Node 24.22.3、pnpm 11.25.0。分别执行 pnpm run lint、typecheck、format:check、test:unit、build 均成功。Admin 76 项，Mall 52 项。OpenAPI 两份经 js-yaml 解析，OpenSpec 严格校验通过。
-- [浏览器脚本](../../../scripts/check-after-sales.cjs) 需要上述隔离端口、独立 Playwright 和 Chrome、test_buyer 和 test_admin、已签收且可退的全新隔离订单。设置 FLUXCORE_SALE_TEST=isolated、FLUXCORE_TEST_PASSWORD_FILE 指向本机隔离凭据文件、FLUXCORE_TEST_ORDER 指向该订单，再运行 node scripts/check-after-sales.cjs。脚本会实际申请、模拟响应丢失、审核、寄回和验收，每次使用新单。
+- [浏览器脚本](../../../../scripts/check-after-sales.cjs) 需要上述隔离端口、独立 Playwright 和 Chrome、test_buyer 和 test_admin、已签收且可退的全新隔离订单。设置 FLUXCORE_SALE_TEST=isolated、FLUXCORE_TEST_PASSWORD_FILE 指向本机隔离凭据文件、FLUXCORE_TEST_ORDER 指向该订单，再运行 node scripts/check-after-sales.cjs。脚本会实际申请、模拟响应丢失、审核、寄回和验收，每次使用新单。
 
 ## 未覆盖与切换限制
 
@@ -63,3 +63,19 @@ python3 scripts/check-after-sales-faults.py \
 **迁移中断演练**。另建三个隔离空库，依次加载至 Order V5、Inventory V3、Payment V1。库存增加一行非空样本。各自执行新版本至 after_sale_outbox 之前断开迁移会话，此时新表数分别为 3、1、1。新会话核对已建表及主键后仅执行剩余 DDL，最终新增 6、4、4 张表，原表 CHECKSUM 逐项一致。此结果覆盖语句间中断，不覆盖单条 ALTER 执行中宕机，也不表明整份脚本可直接重跑。恢复时先核对已提交的结构、索引及 CHECK，存在差异就停止并从备份比对。
 
 **边界与恢复**。初次测试脚本按买家昵称等待超时，改为校验真实 /me 登录名和第二买家 ID 后复跑通过。故障仅注入审核提交路径和模拟退款消费端。Broker 演练使用进程暂停与恢复，未模拟磁盘损坏。触发器已移除并核实不存在。隔离 MQ 为一次性容器，关停后仅保留死信核查证据与隔离库原案，不保留可消费的队列。日常切换、人工验收和归档仍待决定。
+
+## 2026-12-31 本机日常切换
+
+用户明确授权“允许切换日常环境”。本次仅切换本机，人工验收仍待完成。
+
+- 从 1907eaae 的源码副本补齐 adapters 后，用 JDK 25 执行 `mvn -o -pl fluxcore-inventory,fluxcore-order,fluxcore-payment,fluxcore-user,fluxcore-gateway -am package -DskipTests` 成功。本轮未重跑完整测试。
+- 备份三库和 Broker ACL 并校验 SHA-256，未做整库恢复演练。执行 Order V6、Payment V2、Inventory V4，新增 6、4、4 张表。切换前后 11 笔订单和 2 条履约记录的合并摘要一致。
+- `docker compose config --quiet` 通过。同步运行中 Broker ACL 和 Compose 模板，四个主题可见。IDEA 重启 Payment、Inventory、Order、User、Gateway 和双端。最终四个消费组各一个客户端，积压均为零。
+- Chrome 经实际认证进入后台，先验证只有售后读权限，再验证 local_admin 具备 read、review、inspect。工作台入口、侧栏及列表 GET 200 通过。商城首次按待发货筛选无记录，改从全部订单进入已支付详情。开启新申请前资格返回 DISABLED，开启后同一订单返回 UNSUPPORTED_PROMOTION，符合营销订单限制。
+- 本次未提交业务写请求。售后、退款、回补均为 0 行。普通订单的首次申请、审核、退款及回补仍需人工验收。回退步骤见 [整单售后联调](../../../../doc/local-infrastructure.md#整单售后联调)。
+
+## 2026-12-31 人工验收通过
+
+切换后按授权新建两笔普通直购订单，每笔 69.99 元。两笔模拟支付成功且库存已确认，未使用营销权益。第一笔保留待发货，第二笔完成模拟发货和签收。通过商城订单列表分别进入详情，确认显示“申请仅退款”和“申请退货退款”。交付验收样本时尚未提交售后申请，原 11 笔订单与履约记录摘要不变。
+
+用户随后明确回复“确认验收”，任务 3.3 完成。验收后按两笔样本单号只读复查，均未查到售后案件。日常样本仅证明入口可用，退款与回补的自动化核账证据见上文隔离评审。

@@ -559,3 +559,20 @@ done
 4. 响应中断时用“重新检查”按单核实，不重复发货。回退时先清空发货名单并重启 User，关闭两端开关，再撤下网关和服务的履约配置。保留履约表与审计记录。
 
 [双端契约和验收场景](../openspec/changes/archive/2026-12-30-add-order-fulfillment/design.md) · [隔离验证记录](../openspec/changes/archive/2026-12-30-add-order-fulfillment/review.md)
+
+## 整单售后联调
+
+1. 先核对 Order V5、Payment V1、Inventory V3 和库存流水的现有 CHECK。备份三库、应用配置与 Broker ACL，记录订单和履约数据摘要。依次执行 [Order V6](../fluxcore-order/src/main/resources/db/migration/V6__after_sales.sql)、[Payment V2](../fluxcore-payment/src/main/resources/db/migration/V2__after_sales.sql)、[Inventory V4](../fluxcore-inventory/src/main/resources/db/migration/V4__after_sales.sql)。分别新增 6、4、4 张表。DDL 中断后先核对已提交结构，禁止整份重跑。
+2. 各应用仅访问本库。新增收件、发件、冲突表和 Order 的 after_sale 需要 SELECT、INSERT、UPDATE。动作、寄回、退款、回补明细只授 SELECT、INSERT。核对原库存账号可更新数量、版本和更新时间。
+3. 按 compose.yaml 核对运行中 Broker 的主题和组权限。Order 发布命令并订阅结果，Payment 处理退款，Inventory 处理回补。仅编辑 Compose 文件不会改变现有容器。以下命令用于首次创建缺失主题和启动后检查消费组。
+
+```sh
+for topic in fc_refund_cmd_v1 fc_refund_result_v1 fc_restock_cmd_v1 fc_restock_result_v1; do
+  docker compose exec -T broker sh mqadmin updateTopic -n namesrv:9876 -b 127.0.0.1:10911 -t "$topic" -r 2 -w 2
+done
+docker compose exec -T broker sh mqadmin consumerProgress -n namesrv:9876 | grep -E 'fc_(payment_refund|inventory_restock|order_refund|order_restock)_v1'
+```
+
+4. 保留各服务原有 profiles，追加 `after-sales-local`。先启动 Payment、Inventory，再启动 Order、User、Gateway。保留履约配置，Order 默认关闭新申请。两端增加 `VITE_AFTER_SALES_LOCAL=true` 并重启 Vite。User 私有配置先在 `fluxcore.after-sales.readers` 填入获准员工 ID，验证后台只读入口后，再按授权填写 `fluxcore.after-sales.reviewers` 与 `fluxcore.after-sales.inspectors` 并重启 User。最后设置 Order 的 `fluxcore.after-sales.accept-new=true` 并重启 Order。
+5. 从商城头像 → 我的订单 → 查看详情 → 售后服务进入。使用无优惠、正金额、支付成功且库存已确认的普通测试订单。未发货可仅退款，运输中不可申请，签收后未满 168 小时可退货退款。后台从工作台 → 交易中心 → 售后管理进入。
+6. 暂停新申请时将 Order 的 `fluxcore.after-sales.accept-new` 改为 false 并重启，复查资格返回 DISABLED。保留冻结判断、存量案件处理、消费者、审计和 RESTOCK 约束。核账完成前不要撤下消息权限或回退旧包。

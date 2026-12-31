@@ -60,7 +60,7 @@ AS…31       退货退款       ¥20.00      待验收      14:20   [查看]
 | 列表、详情 | 默认全部，下拉选状态或号码类型，不要求内部 ID，原筛选加载更多 | GET /api/admin/after-sales 及 /{caseNo} | read | 空态可重置，错误保留筛选，详情返回重查当前页 | 2015、2018 |
 | 审核 | 驳回选原因，批准弹窗列类型、整单金额及后果 | POST /api/admin/after-sales/{caseNo}/review | read + review | 仅退款显示处理中，退货显示待寄回，不显示已到账 | 2005–07、2016 |
 | 验收 | 核对商品数量与退运单，异常原因必选 | POST /api/admin/after-sales/{caseNo}/inspection | read + inspect | 异常进入待核对；成功后仅刷新，禁止重复退款 | 2006–08、2019 |
-| 发货、库存 | 交易中心 → 发货管理；商品中心 → 库存管理 → 规格流水 | 复用[原查询](../../../doc/api/admin.openapi.yaml) | 原独立权限 | 已打开的发货弹窗遇 409 关闭并重查；StockDrawer 将 RESTOCK 显示为售后回补 | 2009–10、2013 |
+| 发货、库存 | 交易中心 → 发货管理；商品中心 → 库存管理 → 规格流水 | 复用[原查询](../../../../doc/api/admin.openapi.yaml) | 原独立权限 | 已打开的发货弹窗遇 409 关闭并重查；StockDrawer 将 RESTOCK 显示为售后回补 | 2009–10、2013 |
 
 ## 联调和回归
 

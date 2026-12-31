@@ -1,6 +1,6 @@
 ## Why
 
-订单履约验收后，用户要求继续 P2，联合设计退款、退货退款、后台审核及库存返还。当前[交易回归](../../../doc/experiments/2026-12-30/order-fulfillment.md)证明未付款取消释放预占、付款后扣减库存；已付款订单没有逆向流水。[路线图](../../../ROADMAP.md)及[架构](../../../ARCHITECTURE.md)原先排除退款，本次申请有限扩展，以下均为待确认设计。
+订单履约验收后，用户要求继续 P2，联合设计退款、退货退款、后台审核及库存返还。当前[交易回归](../../../../doc/experiments/2026-12-30/order-fulfillment.md)证明未付款取消释放预占、付款后扣减库存；已付款订单没有逆向流水。[路线图](../../../../ROADMAP.md)及[架构](../../../../ARCHITECTURE.md)原先排除退款，本次申请有限扩展，以下均为待确认设计。
 
 ## What Changes
 
@@ -16,11 +16,11 @@
 
 ### Modified Capabilities
 
-- [order-fulfillment](../../specs/order-fulfillment/spec.md)：补充冻结、解冻和防重发货条件。
-- [simulated-payment](../../specs/simulated-payment/spec.md)：原支付对应唯一模拟退款。
-- [inventory-management](../../specs/inventory-management/spec.md)：已扣减订单按原明细一次回补。
-- [admin-access](../../specs/admin-access/spec.md)：独立查询、审核、验收授权。
-- [web-applications](../../specs/web-applications/spec.md)：商城订单详情及后台售后工作台、异常恢复。
+- [order-fulfillment](../../../specs/order-fulfillment/spec.md)：补充冻结、解冻和防重发货条件。
+- [simulated-payment](../../../specs/simulated-payment/spec.md)：原支付对应唯一模拟退款。
+- [inventory-management](../../../specs/inventory-management/spec.md)：已扣减订单按原明细一次回补。
+- [admin-access](../../../specs/admin-access/spec.md)：独立查询、审核、验收授权。
+- [web-applications](../../../specs/web-applications/spec.md)：商城订单详情及后台售后工作台、异常恢复。
 
 ## Impact
 
