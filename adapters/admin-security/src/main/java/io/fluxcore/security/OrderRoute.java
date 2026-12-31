@@ -13,6 +13,7 @@ import java.util.List;
  * @since 2026-12-20
  */
 public enum OrderRoute {
+    SALE_OPS("GET"),
     SALE_LIST("GET"), SALE_STAFF("GET"), SALE_BUYER("GET"), SALE_APPLY("GET","POST"),
     SALE_REVIEW("POST"), SALE_INSPECT("POST"), SALE_WITHDRAW("POST"), SALE_RETURN("POST"),
     SALE_ADMIN_REQUEST("GET"), SALE_MALL_REQUEST("GET"),
@@ -45,6 +46,9 @@ public enum OrderRoute {
     }
 
     public static OrderRoute match(String path) {
+        if (path.matches("/api/admin/operations/after-sales/(exceptions|checks(/AS[A-F0-9]{32})?|recoveries(/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12})?)")) {
+            return SALE_OPS;
+        }
         if (path.contains("/after-sales")) {
             if (path.matches("/api/mall/orders/FC[A-F0-9]{32}/after-sales")) {
                 return SALE_APPLY;

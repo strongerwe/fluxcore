@@ -1,3 +1,4 @@
+import { opsEnabled, validOps } from "../operations/afterSales";
 import {
   operationsEnabled,
   messageAccess,
@@ -127,6 +128,33 @@ export const useSession = defineStore("admin", () => {
         !res.data.data
       )
         throw new RequestFailure("http", res.traceId);
+      return res.data.data;
+    } catch (e) {
+      if (epoch === generation && e instanceof RequestFailure) {
+        if (e.kind === "login") reset("登录已失效，请重新登录");
+        if (e.kind === "forbidden") await refresh();
+      }
+      throw e;
+    }
+  }
+  const canSaleOps = computed(
+    () =>
+      opsEnabled &&
+      !message.value &&
+      !!profile.value?.permissions.includes("after-sales-ops:read"),
+  );
+  async function saleOps<T>(path: string, params: Record<string, string>) {
+    if (!token || !canSaleOps.value || !validOps(path))
+      throw new RequestFailure("forbidden");
+    const epoch = generation;
+    try {
+      const res = await request<{ code: string; data: T }>(
+        path.slice(1),
+        "GET",
+        params,
+      );
+      if (epoch !== generation || res.data?.code !== "OK" || !res.data.data)
+        throw new RequestFailure("network", res.traceId);
       return res.data.data;
     } catch (e) {
       if (epoch === generation && e instanceof RequestFailure) {
@@ -545,6 +573,8 @@ export const useSession = defineStore("admin", () => {
     canRunMarketing,
     canFulfill,
     sale,
+    canSaleOps,
+    saleOps,
     canAfterSales,
     canShip,
     fulfillment,

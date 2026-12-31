@@ -35,6 +35,7 @@ final class AdminMeController {
         return java.util.Arrays.stream(env.getProperty(key.startsWith("after-sales.") ? "fluxcore."+key : "fluxcore.fulfillment."+key, "").split(","))
                 .map(String::trim).filter(id -> id.matches("[1-9][0-9]*")).collect(java.util.stream.Collectors.toSet());
     }
+    private final java.util.Set<String> opsReaders;
     private final java.util.Set<String> paymentReaders;
     private final boolean products;
     private final boolean inventory;
@@ -51,6 +52,8 @@ final class AdminMeController {
     }
 
     AdminMeController(org.springframework.core.env.Environment environment) {
+        opsReaders = environment.matchesProfiles("after-sales-local & after-sales-ops-local")
+                ? fulfillment(environment,"after-sales.ops.readers") : java.util.Set.of();
         saleReaders = environment.matchesProfiles("after-sales-local") ? fulfillment(environment,"after-sales.readers") : java.util.Set.of();
         reviewers = fulfillment(environment,"after-sales.reviewers");
         inspectors = fulfillment(environment,"after-sales.inspectors");
@@ -92,6 +95,11 @@ final class AdminMeController {
                 access.add("marketing:write");
             }
             identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(access));
+        }
+        if (opsReaders.contains(identity.id())) {
+            var permissions = new java.util.ArrayList<>(identity.permissions());
+            permissions.add("after-sales-ops:read");
+            identity = new AdminIdentity(identity.id(),identity.login(),identity.displayName(),identity.role(),java.util.List.copyOf(permissions));
         }
         if (saleReaders.contains(identity.id())) {
             var permissions = new java.util.ArrayList<>(identity.permissions());

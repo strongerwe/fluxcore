@@ -1,3 +1,4 @@
+import { opsRoot } from "../operations/afterSales";
 import { operationsPath } from "../operations/model";
 import {
   Monitor,
@@ -12,6 +13,7 @@ import {
 } from "@element-plus/icons-vue";
 
 type Access = {
+  canSaleOps?: boolean;
   canMessages?: boolean;
   canMarketing?: boolean;
   canFulfill?: boolean;
@@ -121,6 +123,27 @@ const centers = [
         icon: Monitor,
         description: "营销权益发件核查与恢复",
       },
+      {
+        label: "售后异常消息",
+        to: opsRoot + "exceptions",
+        permission: "canSaleOps",
+        icon: Monitor,
+        description: "定位退款与回补故障",
+      },
+      {
+        label: "业务一致性核查",
+        to: opsRoot + "checks",
+        permission: "canSaleOps",
+        icon: Tickets,
+        description: "按单核对消息和业务流水",
+      },
+      {
+        label: "人工处置记录",
+        to: opsRoot + "recoveries",
+        permission: "canSaleOps",
+        icon: AlarmClock,
+        description: "查询售后恢复受理记录",
+      },
     ],
   },
 ] as const;
@@ -141,6 +164,7 @@ export function currentNavigation(
   for (const center of groups) {
     const link = center.links.find(
       (item) =>
+        (item.to === opsRoot + "checks" && path.startsWith(item.to + "/")) ||
         item.to === path ||
         (item.to === "/trade/after-sales" && path.startsWith(item.to + "/")) ||
         (item.to.startsWith("/marketing/") && path.startsWith(item.to + "/")) ||

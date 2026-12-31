@@ -203,6 +203,9 @@ class AdminGateway {
         return builder.routes().route("order", r -> r.predicate(exchange -> {
             var request = exchange.getRequest();
             var route = OrderRoute.match(request.getURI().getRawPath());
+            if (route == OrderRoute.SALE_OPS && !env.matchesProfiles("after-sales-ops-local")) {
+                return false;
+            }
             if (route != null && route.afterSales() && !env.matchesProfiles("payment-local & fulfillment-local & after-sales-local")) {
                 return false;
             }

@@ -1,0 +1,158 @@
+openapi: 3.0.3
+info:
+  title: FluxCore Admin 售后运维只读核查
+  version: 1.0.0
+  description: 员工令牌需 admin.access 及实时 after-sales-ops:read。死信未知时只提供查询，不注册恢复写接口。
+servers:
+  - url: http://127.0.0.1:18080/api/admin/operations/after-sales
+security:
+  - employee: []
+paths:
+  /exceptions:
+    get:
+      operationId: listSaleExceptions
+      parameters:
+        - $ref: '#/components/parameters/stage'
+        - {in: query, name: reason, schema: {type: string, enum: [DEAD, REVIEW, OVERDUE]}}
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        default: {$ref: '#/components/responses/Error'}
+  /checks:
+    get:
+      operationId: listSaleChecks
+      description: 订单号与售后号必须且只能提供一项。
+      parameters:
+        - $ref: '#/components/parameters/orderNo'
+        - $ref: '#/components/parameters/caseNo'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        default: {$ref: '#/components/responses/Error'}
+  /checks/{caseNo}:
+    get:
+      operationId: inspectSale
+      parameters:
+        - {in: path, name: caseNo, required: true, schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}}
+      responses:
+        '200':
+          description: 每次重新采证，缺证时禁止恢复。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+                  traceId: {type: string}
+                  data:
+                    type: object
+                    properties:
+                      caseNo: {type: string}
+                      orderNo: {type: string}
+                      version: {type: string}
+                      amountCent: {type: integer, format: int64}
+                      currency: {type: string}
+                      state: {type: string}
+                      checkedAt: {type: string, format: date-time}
+                      conclusion: {type: string, enum: [STALE, UNKNOWN, CONFLICT, CONSISTENT, PROCESSING]}
+                      steps:
+                        type: array
+                        minItems: 4
+                        maxItems: 4
+                        items:
+                          type: object
+                          properties:
+                            type: {type: string, enum: [RefundPayment, PaymentRefunded, RestockOrder, OrderRestocked]}
+                            source: {type: string}
+                            checkedAt: {type: string}
+                            eventId: {type: string}
+                            commandId: {type: string}
+                            attempts: {type: integer}
+                            errorCode: {type: string}
+                            status: {type: string}
+                            consumption: {type: string}
+                            ledger: {type: string}
+                            deadLetter: {type: string, enum: [UNKNOWN]}
+                      decision:
+                        type: object
+                        properties:
+                          allowed: {type: boolean, enum: [false]}
+                          blockCode: {type: string, enum: [DLQ_UNKNOWN]}
+                      records: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/Row'}}
+        default: {$ref: '#/components/responses/Error'}
+  /recoveries:
+    get:
+      operationId: listSaleReceipts
+      parameters:
+        - $ref: '#/components/parameters/orderNo'
+        - $ref: '#/components/parameters/caseNo'
+        - $ref: '#/components/parameters/stage'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200': {$ref: '#/components/responses/Page'}
+        default: {$ref: '#/components/responses/Error'}
+  /recoveries/{requestId}:
+    get:
+      operationId: getOwnSaleReceipt
+      parameters:
+        - {in: path, name: requestId, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: 本人回执仅代表受理。
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+                  traceId: {type: string}
+                  data:
+                    type: object
+                    properties:
+                      requestId: {type: string, format: uuid}
+                      eventId: {type: string, format: uuid}
+                      acceptedAt: {type: string, format: date-time}
+                      outcome: {type: string, enum: [ACCEPTED]}
+                      traceId: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    employee: {type: http, scheme: bearer}
+  parameters:
+    orderNo: {in: query, name: orderNo, schema: {type: string, pattern: '^FC[A-F0-9]{32}$'}}
+    caseNo: {in: query, name: caseNo, schema: {type: string, pattern: '^AS[A-F0-9]{32}$'}}
+    stage: {in: query, name: stage, schema: {type: string, enum: [REFUND, RESTOCK]}}
+    cursor: {in: query, name: cursor, schema: {type: string}}
+  schemas:
+    Row:
+      type: object
+      properties:
+        caseNo: {type: string}
+        orderNo: {type: string}
+        stage: {type: string}
+        reason: {type: string, nullable: true}
+        state: {type: string}
+        updatedAt: {type: string, format: date-time}
+        employee: {type: string}
+        acceptedAt: {type: string, format: date-time}
+        eventId: {type: string}
+        oldAttempts: {type: integer}
+        outcome: {type: string}
+  responses:
+    Page:
+      description: 按 id 降序，每页最多 20 条。
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code: {type: string}
+              traceId: {type: string}
+              data:
+                type: object
+                properties:
+                  items: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/Row'}}
+                  nextCursor: {type: string, nullable: true}
+                  checkedAt: {type: string, format: date-time}
+    Error:
+      description: 400 参数错误、401 登录失效、403 无权限、404 未查到或非本人、503 依赖异常。保留 TraceId。

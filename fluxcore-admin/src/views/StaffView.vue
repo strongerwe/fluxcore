@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SaleOperations from "../operations/SaleOperations.vue";
+import { validOps } from "../operations/afterSales";
 import GrantMessages from "../operations/GrantMessages.vue";
 import { operationsPath } from "../operations/model";
 import CampaignView from "../marketing/CampaignView.vue";
@@ -37,15 +39,17 @@ const openNav = ref(false);
 const centers = computed(() => visibleCenters(session));
 const current = computed(() => currentNavigation(centers.value, route.path));
 const detail = computed(() =>
-  route.path.startsWith("/marketing/")
-    ? route.path.endsWith("/new")
-      ? "新建活动"
-      : "活动详情"
-    : route.path === "/products/new"
-      ? "新建商品"
-      : route.path.endsWith("/edit")
-        ? "编辑商品"
-        : "商品详情",
+  validOps(route.path)
+    ? "售后核查详情"
+    : route.path.startsWith("/marketing/")
+      ? route.path.endsWith("/new")
+        ? "新建活动"
+        : "活动详情"
+      : route.path === "/products/new"
+        ? "新建商品"
+        : route.path.endsWith("/edit")
+          ? "编辑商品"
+          : "商品详情",
 );
 function closeDrawer() {
   drawer.value?.close();
@@ -79,6 +83,7 @@ watch(
         route.meta.catalog ||
         route.path === "/" ||
         route.path.startsWith("/marketing/") ||
+        validOps(route.path) ||
         route.path === operationsPath ||
         route.path.startsWith("/trade/after-sales") ||
         route.path === "/trade/fulfillments" ||
@@ -284,6 +289,12 @@ watch(
           />
           <p v-else role="alert">无营销访问权限</p></template
         >
+        <template v-else-if="validOps(route.path)">
+          <SaleOperations v-if="session.canSaleOps" :key="session.profile.id" />
+          <p v-else role="alert">
+            无售后运维权限。<RouterLink to="/">返回工作台</RouterLink>
+          </p>
+        </template>
         <template v-else-if="route.path === operationsPath">
           <GrantMessages v-if="session.canMessages" :key="session.profile.id" />
           <p v-else role="alert">

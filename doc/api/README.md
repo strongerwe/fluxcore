@@ -95,3 +95,9 @@
 ## 营销权益发件处置
 
 [Admin OpenAPI](marketing-messages-admin.openapi.yaml)覆盖异常发件列表、详情、人工恢复及本人回执。活动管理权限不授予消息处置权。Mall 仅使用既有本人领取、权益查询。操作开关和回退见[运维说明](../local-infrastructure.md#营销权益发件人工恢复)。
+
+## 售后运维只读核查
+
+[Admin OpenAPI](after-sales-operations-admin.openapi.yaml) 限定五个 GET 接口。员工需独立的 `after-sales-ops:read`，原售后审批和营销处置权限均不授予核查权。无 Mall 接口、无恢复写路由。
+
+Order 按案访问支付与库存服务的 `GET /internal/after-sales/{caseNo}/evidence`。使用分域独立的 Bearer 服务凭据，传入 X-Order-No，仅支付另传 X-Payment-No。不接收请求体或查询参数。响应带 source、caseNo、orderNo、checkedAt、sent、received、original、ledger、status，库存另有 confirmed 和 restocked。仅在成功查询且无流水时返回 ABSENT。下游拒绝、超时和无法解析均按 UNKNOWN 处理。网关不代理此内部路径。

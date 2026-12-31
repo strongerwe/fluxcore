@@ -1,3 +1,4 @@
+import { opsEnabled, validOps } from "../operations/afterSales";
 import { operationsEnabled, operationsPath } from "../operations/model";
 import { marketingTarget } from "../marketing/model";
 import {
@@ -21,6 +22,7 @@ const client = {
 const loginKey = "admin.login";
 export const logoutKey = "admin.logout";
 export const targetPath = (path: string) =>
+  (opsEnabled && validOps(path)) ||
   (operationsEnabled && path === operationsPath) ||
   marketingTarget(path) ||
   (fulfillmentEnabled &&

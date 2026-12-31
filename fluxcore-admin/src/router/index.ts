@@ -1,3 +1,4 @@
+import { opsEnabled, opsRoot, opsPages } from "../operations/afterSales";
 import { operationsEnabled, operationsPath } from "../operations/model";
 import { marketingEnabled } from "../marketing/model";
 import {
@@ -25,6 +26,12 @@ export function makeRouter(
     routes: [
       ...(staff
         ? [
+            ...(opsEnabled
+              ? [
+                  ...opsPages.map((page) => opsRoot + page),
+                  opsRoot + "checks/:caseNo(AS[A-F0-9]{32})",
+                ]
+              : []),
             ...(operationsEnabled ? [operationsPath] : []),
             ...(marketingEnabled
               ? ["/marketing/flash", "/marketing/coupons"].flatMap((p) => [
