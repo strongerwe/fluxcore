@@ -1,0 +1,520 @@
+--- a/fluxcore-inventory/src/main/java/io/fluxcore/inventory/InventoryAccess.java
++++ b/fluxcore-inventory/src/main/java/io/fluxcore/inventory/InventoryAccess.java
+@@ -38,6 +38,13 @@
+ final class InventoryAccess implements AutoCloseable {
+     record Actor(long id, String trace, Runnable recheck) {}
+
++    private final boolean candidate = "B".equals(System.getenv("SKU_VARIANT"));
++    private final String key = System.getenv("SKU_LAB_KEY");
++    {
++        if (candidate && (key == null || !key.matches("[0-9a-f]{64}"))) {
++            throw new IllegalStateException("Missing isolation key");
++        }
++    }
+     private final ObjectMapper json;
+     private final AdminTokens staff;
+     private final AdminTokens customer;
+@@ -84,12 +91,43 @@
+
+     void verifySku(long product, long sku, String bearer, String trace) {
+         String path = bearer == null ? "/api/mall/products/" : "/api/admin/products/";
+-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:18083" + path + product))
++        boolean narrow = candidate && bearer == null;
++        String call = java.util.UUID.randomUUID().toString();
++        String target = narrow ? "/internal/catalog/products/" + product + "/skus/" + sku + "/eligibility" : path + product;
++        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:29083" + target))
++                .header("X-Sku-Call", call)
+                 .timeout(Duration.ofMillis(500)).header(TraceId.HEADER, trace);
+         if (bearer != null) {
+             request.header("Authorization", bearer);
+         }
+-        var detail = fetch(request.GET().build(), true);
++        if (narrow) {
++            request.header("Authorization", "Bearer " + key);
++        }
++        JsonNode detail;
++        long start = System.nanoTime();
++        try {
++            detail = fetch(request.GET().build(), true);
++        } catch (OAuth2AuthenticationException failure) {
++            if (narrow) {
++                throw unavailable();
++            }
++            throw failure;
++        } finally {
++            if ("on".equals(System.getenv("SKU_TIMING"))) {
++                System.out.printf("sku15 call=%s thread=%d elapsedNs=%d%n", call,
++                        Thread.currentThread().threadId(), System.nanoTime() - start);
++            }
++        }
++        if (detail == null) {
++            throw unavailable();
++        }
++        if (narrow) {
++            if (detail.size() != 2 || !Long.toString(product).equals(detail.path("productId").textValue())
++                    || !Long.toString(sku).equals(detail.path("skuId").textValue())) {
++                throw unavailable();
++            }
++            return;
++        }
+         if (!Long.toString(product).equals(detail.path("id").textValue()) || !detail.path("skus").isArray()) {
+             throw unavailable();
+         }
+--- a/fluxcore-inventory/src/test/java/io/fluxcore/inventory/InventoryAccessTest.java
++++ b/fluxcore-inventory/src/test/java/io/fluxcore/inventory/InventoryAccessTest.java
+@@ -109,4 +109,53 @@
+         denied(403,()->access.authorize(InventoryRoute.INIT,"POST",bearer,"trace"));
+         denied(401,actor.recheck());
+     }
++    @Test
++    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="SKU_VARIANT", matches="B")
++    @SuppressWarnings("unchecked")
++    void eligibilityFailsClosed() throws Exception {
++        var responses = new java.util.ArrayDeque<CompletableFuture<HttpResponse<byte[]>>>();
++        for (int status : new int[]{200,200,200,403,401,404,502}) {
++            HttpResponse<byte[]> response = mock(HttpResponse.class);
++            when(response.statusCode()).thenReturn(status);
++            when(response.body()).thenReturn("""
++                    {"code":"OK","data":{"productId":"21","skuId":"31"}}
++                    """.getBytes(java.nio.charset.StandardCharsets.UTF_8));
++            responses.add(CompletableFuture.completedFuture(response));
++        }
++        CompletableFuture<HttpResponse<byte[]>> late = mock(CompletableFuture.class);
++        when(late.get(500, TimeUnit.MILLISECONDS)).thenThrow(new TimeoutException());
++        responses.add(late);
++        for (String bad : List.of("not-json", "{\"code\":\"OK\"}", "{\"code\":\"OK\",\"data\":{}}")) {
++            HttpResponse<byte[]> response = mock(HttpResponse.class);
++            when(response.statusCode()).thenReturn(200);
++            when(response.body()).thenReturn(bad.getBytes(java.nio.charset.StandardCharsets.UTF_8));
++            responses.add(CompletableFuture.completedFuture(response));
++        }
++        var sender = when(http.sendAsync(any(HttpRequest.class),
++                org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any()));
++        sender.thenAnswer(invocation -> responses.remove());
++        access.verifySku(21,31,null,"trace");
++        denied(503, () -> access.verifySku(22,31,null,"trace"));
++        denied(503, () -> access.verifySku(21,32,null,"trace"));
++        denied(503, () -> access.verifySku(21,31,null,"trace"));
++        denied(503, () -> access.verifySku(21,31,null,"trace"));
++        assertEquals(404,assertThrows(StockProblem.class, () -> access.verifySku(21,31,null,"trace")).status);
++        denied(503, () -> access.verifySku(21,31,null,"trace"));
++        denied(503, () -> access.verifySku(21,31,null,"trace"));
++        verify(late).cancel(true);
++        for (int i = 0; i < 3; i++) {
++            denied(503, () -> access.verifySku(21,31,null,"trace"));
++        }
++        var calls = org.mockito.ArgumentCaptor.forClass(HttpRequest.class);
++        verify(http,times(11)).sendAsync(calls.capture(),any());
++        var seen = new java.util.HashSet<String>();
++        for (var request : calls.getAllValues()) {
++            assertEquals("127.0.0.1",request.uri().getHost());
++            assertEquals(29083,request.uri().getPort());
++            assertEquals(500,request.timeout().orElseThrow().toMillis());
++            assertTrue(seen.add(request.headers().firstValue("X-Sku-Call").orElseThrow()));
++            assertTrue(request.headers().firstValue("Authorization").orElseThrow()
++                    .equals("Bearer " + System.getenv("SKU_LAB_KEY")));
++        }
++    }
+ }
+--- a/fluxcore-inventory/src/test/java/io/fluxcore/inventory/InventoryTransactionTest.java
++++ b/fluxcore-inventory/src/test/java/io/fluxcore/inventory/InventoryTransactionTest.java
+@@ -214,4 +214,18 @@
+         assertEquals(1,rows.size());
+         assertEquals("1",((StockService.Movement)rows.getFirst()).after().version());
+     }
++    @Test
++    void verifyOutboxReplay() throws Exception {
++        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
++        stock.write(21,"sku15",new StockService.Change(21,31,UUID.randomUUID(),null,5,"建账"),ok,ok);
++        for (String source : List.of("DIRECT","CART")) {
++            var event = mapper.readTree(java.nio.file.Path.of(System.getenv("SKU_EVIDENCE"),source).toFile());
++            var command = InventoryMessages.decode(event,event.path("payload"),Action.RESERVE);
++            assertEquals("RESERVED",orders.execute(command,"sku15",true).state());
++            orders.execute(command,"sku15",true);
++            assertEquals(1,db.queryForObject("SELECT count(*) FROM stock_movement WHERE source_id=? AND kind='RESERVE'",
++                    Integer.class,command.order()));
++        }
++        assertEquals(2,db.queryForObject("SELECT reserved FROM stock WHERE sku_id=31",Integer.class));
++    }
+ }
+--- a/fluxcore-order/src/test/java/io/fluxcore/order/OrderTransactionTest.java
++++ b/fluxcore-order/src/test/java/io/fluxcore/order/OrderTransactionTest.java
+@@ -26,6 +26,62 @@
+  */
+ @EnabledIfEnvironmentVariable(named = "FLUXCORE_ORDER_TEST", matches = "isolated")
+ class OrderTransactionTest {
++    @Test
++    void verifySkuFailureAndLostReply() throws Exception {
++        Properties p = new Properties();
++        try (var input = Files.newInputStream(Path.of(System.getenv("FLUXCORE_ORDER_SETTINGS")))) {
++            p.load(input);
++        }
++        String url = p.getProperty("spring.datasource.url");
++        assertTrue(url.matches("jdbc:mysql://127[.]0[.]0[.]1:[0-9]+/day3_order_test2?\\?.*"));
++        var ds = new DriverManagerDataSource(url, p.getProperty("spring.datasource.username"), p.getProperty("spring.datasource.password"));
++        var db = new JdbcTemplate(ds);
++        assertTrue(Set.of("day3_order_test", "day3_order_test2").contains(db.queryForObject("SELECT DATABASE()", String.class)));
++        var tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
++        var json = new ObjectMapper().findAndRegisterModules();
++        var store = new OrderStore(db, json, tx);
++        var dir = Path.of(System.getenv("SKU_EVIDENCE"));
++        for (String mode : List.of("DIRECT","CART")) {
++            try (var remote = spy(new Checkout(json))) {
++                var owner = new Actor(mode.equals("DIRECT") ? 999501 : 999502,"","sku15",Long.MAX_VALUE);
++                var intent = mode.equals("DIRECT") ? new Intent(mode,"1","3",null,"21","31",1)
++                        : new Intent(mode,"1","3","5",null,null,null);
++                doNothing().when(remote).verifyActor(owner,true);
++                doReturn(json.readTree("""
++                        {"version":"3","items":[{"id":"1","recipient":"A","phone":"B","province":"C",
++                        "city":"D","district":"E","detail":"F"}]}
++                        """)).when(remote).get(owner,18082,"mall/addresses");
++                doReturn(json.readTree("""
++                        {"version":"5","items":[{"selected":true,"state":"ACTIVE","productId":"21",
++                        "skuId":"31","quantity":1,"name":"A","priceCent":100,"specs":{}}]}
++                        """)).when(remote).get(owner,18088,"mall/cart");
++                doReturn(json.readTree("""
++                        {"id":"21","name":"A","skus":[{"id":"31","priceCent":100,"specs":{}}]}
++                        """)).when(remote).get(owner,18083,"mall/products/21");
++                var ok = json.readTree("""
++                        {"status":"IN_STOCK"}
++                        """);
++                var timeout = io.fluxcore.security.AdminTokens.unavailable();
++                doThrow(timeout).doReturn(ok).doThrow(timeout).doReturn(ok)
++                        .when(remote).get(owner,18084,"mall/products/21/skus/31/availability");
++                var failure = org.springframework.security.oauth2.core.OAuth2AuthenticationException.class;
++                assertThrows(failure, () -> store.preview(owner.id(),remote.quote(owner,intent)));
++                var quote = remote.quote(owner,intent);
++                String id = (String)((Map<?,?>)store.preview(owner.id(),quote)).get("previewId");
++                assertThrows(failure, () -> store.submit(owner,id,remote));
++                assertNull(store.find(owner.id(),id));
++                assertEquals(0,db.queryForObject("SELECT count(*) FROM trade_order WHERE customer_id=?",Integer.class,owner.id()));
++                store.submit(owner,id,remote);
++                var receipt = store.find(owner.id(),id);
++                assertNull(store.find(owner.id()+10,id));
++                assertEquals(1,db.queryForObject("SELECT count(*) FROM trade_order WHERE preview_id=? AND amount_cent=100",Integer.class,id));
++                String envelope = db.queryForObject("SELECT envelope FROM order_outbox WHERE order_no=?",String.class,receipt.orderNo());
++                Files.writeString(dir.resolve(mode),envelope,StandardOpenOption.CREATE_NEW);
++                verify(remote,times(4)).get(owner,18084,"mall/products/21/skus/31/availability");
++            }
++        }
++    }
++
+     @Test
+     void releaseBeforeReservationAndDuplicateDelivery() throws Exception {
+         Properties p = new Properties();
+--- a/fluxcore-product/src/main/java/io/fluxcore/product/catalog/CatalogController.java
++++ b/fluxcore-product/src/main/java/io/fluxcore/product/catalog/CatalogController.java
+@@ -40,6 +40,139 @@
+ @Profile("product-local")
+ final class CatalogController {
+     private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(CatalogController.class);
++    private static final boolean CANDIDATE = "B".equals(System.getenv("SKU_VARIANT"));
++    private final String secret = CANDIDATE ? requiredKey() : null;
++
++    private static String requiredKey() {
++        String key = System.getenv("SKU_LAB_KEY");
++        if (key == null || !key.matches("[0-9a-f]{64}")) {
++            throw new IllegalStateException("Missing isolation key");
++        }
++        return key;
++    }
++
++    private static final ThreadLocal<StringBuilder> timeline = new ThreadLocal<>();
++
++    static void mark(String phase) {
++        var line = timeline.get();
++        if (line != null) {
++            line.append(" ").append(phase).append("=").append(System.nanoTime());
++        }
++    }
++
++    @org.springframework.stereotype.Component
++    static class Timing extends org.springframework.web.filter.OncePerRequestFilter {
++        private static jakarta.servlet.http.HttpServletResponse timedResponse(jakarta.servlet.http.HttpServletResponse original) {
++            return new jakarta.servlet.http.HttpServletResponseWrapper(original) {
++                private jakarta.servlet.ServletOutputStream stream;
++
++                @Override
++                public jakarta.servlet.ServletOutputStream getOutputStream() throws IOException {
++                    if (stream != null) {
++                        return stream;
++                    }
++                    var delegate = super.getOutputStream();
++                    stream = new jakarta.servlet.ServletOutputStream() {
++                        @Override
++                        public boolean isReady() {
++                            return delegate.isReady();
++                        }
++
++                        @Override
++                        public void setWriteListener(jakarta.servlet.WriteListener listener) {
++                            delegate.setWriteListener(listener);
++                        }
++
++                        @Override
++                        public void write(int value) throws IOException {
++                            write(new byte[]{(byte)value},0,1);
++                        }
++
++                        @Override
++                        public void write(byte[] bytes, int offset, int length) throws IOException {
++                            mark("writeStart");
++                            delegate.write(bytes,offset,length);
++                            mark("writeEnd");
++                        }
++
++                        @Override
++                        public void flush() throws IOException {
++                            delegate.flush();
++                        }
++
++                        @Override
++                        public void close() throws IOException {
++                            delegate.close();
++                        }
++                    };
++                    return stream;
++                }
++            };
++        }
++
++        @Override
++        protected void doFilterInternal(HttpServletRequest req, jakarta.servlet.http.HttpServletResponse res,
++                                      jakarta.servlet.FilterChain chain) throws IOException, jakarta.servlet.ServletException {
++            if (!"on".equals(System.getenv("SKU_TIMING")) || !(req.getRequestURI().startsWith("/internal/catalog/")
++                    || req.getRequestURI().startsWith("/api/mall/products/"))) {
++                chain.doFilter(req, res);
++                return;
++            }
++            String call = req.getHeader("X-Sku-Call");
++            String trace = req.getHeader(TraceId.HEADER);
++            timeline.set(new StringBuilder("sku15 call=").append(call != null && call.matches("[a-f0-9-]{36}")
++                    ? call : java.util.UUID.randomUUID()).append(" trace=")
++                    .append(trace != null && trace.matches("[a-zA-Z0-9_-]{1,64}") ? trace : "-")
++                    .append(" thread=").append(Thread.currentThread().threadId()));
++            try {
++                mark("enter");
++                chain.doFilter(req, timedResponse(res));
++            } finally {
++                mark("returned");
++                var line = timeline.get();
++                timeline.remove();
++                req.setAttribute("sku15.timeline",line.toString());
++                LOG.info("{}", line);
++            }
++        }
++    }
++
++    @GetMapping("/internal/catalog/products/{product}/skus/{sku}/eligibility")
++    ResponseEntity<?> eligible(HttpServletRequest request, @RequestAttribute(TraceId.KEY) String trace) {
++        if (!CANDIDATE || !"GET".equals(request.getMethod()) || request.getQueryString() != null
++                || request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null
++                || !request.getRequestURI().matches("/internal/catalog/products/[1-9][0-9]{0,18}/skus/[1-9][0-9]{0,18}/eligibility")) {
++            return ResponseEntity.notFound().build();
++        }
++        var auth = Collections.list(request.getHeaders("Authorization"));
++        if (auth.size() != 1 || !java.security.MessageDigest.isEqual(("Bearer " + secret).getBytes(java.nio.charset.StandardCharsets.UTF_8),
++                auth.getFirst().getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
++            return ResponseEntity.status(403).build();
++        }
++        var path = request.getRequestURI().split("/");
++        try {
++            long product = Long.parseLong(path[4]);
++            long sku = Long.parseLong(path[6]);
++            mark("validated");
++            if (request.getAttribute("sku15.before") instanceof Runnable before) {
++                before.run();
++            }
++            mark("beforeTx");
++            var value = service.eligibility(product, sku);
++            mark("txClosed");
++            if (request.getAttribute("sku15.after") instanceof Runnable after) {
++                after.run();
++            }
++            mark("after");
++            if (value == null) {
++                return ResponseEntity.notFound().build();
++            }
++            return reply(200, ApiResponse.success(value, trace));
++        } catch (NumberFormatException invalid) {
++            return ResponseEntity.badRequest().build();
++        }
++    }
++
+     private final CatalogService service;
+     private final CatalogAccess access;
+     private final ObjectMapper json;
+@@ -101,7 +234,12 @@
+                     }
+                 }
+                 case MALL_LIST -> service.visible(query(request.getParameterMap(), true));
+-                case MALL_DETAIL -> service.detail(id(path.split("/")[4]));
++                case MALL_DETAIL -> {
++                    mark("beforeTx");
++                    var detail = service.detail(id(path.split("/")[4]));
++                    mark("txClosed");
++                    yield detail;
++                }
+             };
+             int status = method.equals("POST") ? 201 : 200;
+             return reply(status, ApiResponse.success(data, trace));
+@@ -132,7 +270,9 @@
+
+     private ResponseEntity<?> reply(int status, ApiResponse<?> body) {
+         LOG.info("traceId={} result={} code={}", body.traceId(), status, body.code());
+-        return ResponseEntity.status(status).header("Cache-Control", "no-store").body(body);
++        var response = ResponseEntity.status(status).header("Cache-Control", "no-store").body(body);
++        mark("response");
++        return response;
+     }
+
+     private JsonNode readBody(HttpServletRequest request) {
+--- a/fluxcore-product/src/main/java/io/fluxcore/product/catalog/CatalogMapper.java
++++ b/fluxcore-product/src/main/java/io/fluxcore/product/catalog/CatalogMapper.java
+@@ -24,6 +24,9 @@
+ @Mapper
+ @Profile("product-local")
+ interface CatalogMapper extends BaseMapper<ProductSpuEntity> {
++    record Eligibility(String productId, String skuId) {}
++    Eligibility eligibility(@Param("product") long product, @Param("sku") long sku);
++
+     record Summary(String id, String code, String name, String categoryId, String brandId, String status, long version) {}
+     record Product(@JsonUnwrapped Summary summary, List<Variant> skus) {}
+     record SkuRow(String id, String code, String specs, long priceCent, boolean enabled) {}
+--- a/fluxcore-product/src/main/java/io/fluxcore/product/catalog/CatalogService.java
++++ b/fluxcore-product/src/main/java/io/fluxcore/product/catalog/CatalogService.java
+@@ -58,13 +58,25 @@
+         return new Page<>(q.page(), q.size(), mapper.visibleCount(q), mapper.visible(q, q.getOffset()));
+     }
+
++    public Eligibility eligibility(long product, long sku) {
++        CatalogController.mark("txOpen");
++        var result = mapper.eligibility(product, sku);
++        CatalogController.mark("query");
++        return result;
++    }
++
+     public Detail detail(long id) {
++        CatalogController.mark("txOpen");
+         var row = mapper.header(id);
++        CatalogController.mark("header");
+         if (row == null) {
+             throw missing();
+         }
+-        var skus = mapper.publicVariants(id).stream()
++        var variants = mapper.publicVariants(id);
++        CatalogController.mark("variants");
++        var skus = variants.stream()
+                 .map(s -> new PublicSku(s.id(), store.specs(s.specs()), s.priceCent())).toList();
++        CatalogController.mark("parsed");
+         if (skus.isEmpty()) {
+             throw missing();
+         }
+--- a/fluxcore-product/src/main/resources/mapper/CatalogMapper.xml
++++ b/fluxcore-product/src/main/resources/mapper/CatalogMapper.xml
+@@ -75,4 +75,11 @@
+     <select id="publicVariants" resultType="io.fluxcore.product.catalog.CatalogMapper$PublicRow">
+         SELECT id,specs,price_cent FROM product_sku WHERE spu_id=#{id} AND enabled=1 ORDER BY id
+     </select>
++    <select id="eligibility" resultType="io.fluxcore.product.catalog.CatalogMapper$Eligibility">
++        SELECT CAST(p.id AS CHAR) AS productId, CAST(k.id AS CHAR) AS skuId
++        FROM product_sku k JOIN product_spu p ON p.id=k.spu_id
++        JOIN category c ON c.id=p.category_id AND c.enabled=1
++        JOIN brand b ON b.id=p.brand_id AND b.enabled=1
++        WHERE k.id=#{sku} AND p.id=#{product} AND k.enabled=1 AND p.status='ONLINE'
++    </select>
+ </mapper>
+--- a/fluxcore-product/src/test/java/io/fluxcore/product/catalog/CatalogDatabaseTest.java
++++ b/fluxcore-product/src/test/java/io/fluxcore/product/catalog/CatalogDatabaseTest.java
+@@ -122,6 +122,81 @@
+         var first = (ObjectNode) edit.at("/skus/0");
+         first.put("enabled", false);
+         var updated = call("PUT", admin, edit, 200);
++        if ("B".equals(System.getenv("SKU_VARIANT"))) {
++            String prefix = "/internal/catalog/products/" + id + "/skus/";
++            String enabled = updated.at("/skus/1/id").asText();
++            String endpoint = prefix + enabled + "/eligibility";
++            String key = "Bearer " + System.getenv("SKU_LAB_KEY");
++            var get = org.springframework.http.HttpMethod.GET;
++            var status = org.springframework.test.web.servlet.result.MockMvcResultMatchers.status();
++            var result = mvc.perform(request(get,endpoint).header("Authorization",key))
++                    .andExpect(status.isOk()).andReturn().getResponse();
++            mvc.perform(request(get,endpoint)).andExpect(status.isForbidden());
++            try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
++                var started = new CountDownLatch(1);
++                var release = new CountDownLatch(1);
++                Runnable block = () -> {
++                    started.countDown();
++                    try {
++                        assertTrue(release.await(5, TimeUnit.SECONDS));
++                    } catch (InterruptedException interrupted) {
++                        Thread.currentThread().interrupt();
++                        throw new AssertionError(interrupted);
++                    }
++                };
++                var call = java.util.UUID.randomUUID().toString();
++                var late = pool.submit(() -> mvc.perform(request(get,endpoint).header("Authorization",key)
++                        .header("X-Sku-Call",call).requestAttr("sku15.after",block)).andReturn());
++                try {
++                    assertTrue(started.await(3,TimeUnit.SECONDS));
++                    var other = mvc.perform(request(get,endpoint).header("Authorization",key)).andReturn();
++                    assertFalse(other.getRequest().getAttribute("sku15.timeline").toString().contains(call));
++                    assertThrows(TimeoutException.class, () -> late.get(500,TimeUnit.MILLISECONDS));
++                } finally {
++                    release.countDown();
++                }
++                var delayed = late.get(3,TimeUnit.SECONDS);
++                assertEquals(200,delayed.getResponse().getStatus());
++                assertTrue(delayed.getRequest().getAttribute("sku15.timeline").toString().contains(call));
++            }
++            for (String where : java.util.List.of("before","after")) {
++                Runnable pause = () -> java.util.concurrent.locks.LockSupport.parkNanos(25_000_000L);
++                var delayed = mvc.perform(request(get,endpoint).header("Authorization",key)
++                        .requestAttr("sku15." + where,pause)).andExpect(status.isOk()).andReturn();
++                var line = delayed.getRequest().getAttribute("sku15.timeline").toString();
++                var matcher = java.util.regex.Pattern.compile("([a-zA-Z]+)=([0-9]+)").matcher(line);
++                var marks = new java.util.HashMap<String,Long>();
++                while (matcher.find()) {
++                    marks.put(matcher.group(1), Long.parseLong(matcher.group(2)));
++                }
++                long elapsed = where.equals("before") ? marks.get("beforeTx") - marks.get("validated")
++                        : marks.get("after") - marks.get("txClosed");
++                assertTrue(elapsed >= 20_000_000L);
++                assertTrue(marks.get("writeEnd") >= marks.get("writeStart"));
++            }
++            var data = json.readTree(result.getContentAsByteArray()).get("data");
++            assertEquals(2, data.size());
++            assertEquals(id, data.get("productId").textValue());
++            assertEquals(enabled, data.get("skuId").textValue());
++            assertEquals(enabled, call("GET", mall, null, 200).at("/skus/0/id").textValue());
++            for (String bad : java.util.List.of(prefix + updated.at("/skus/0/id").asText() + "/eligibility",
++                    prefix + "0" + enabled + "/eligibility", prefix + "999999/eligibility",
++                    endpoint.replace("products/" + id, "products/999999"), endpoint + "?extra=true")) {
++                mvc.perform(request(get,bad).header("Authorization",key)).andExpect(status.isNotFound());
++            }
++            mvc.perform(request(get,endpoint).header("Authorization","Bearer employee")).andExpect(status.isForbidden());
++            mvc.perform(request(get,endpoint).header("Authorization",key).content("x")).andExpect(status.isNotFound());
++            for (String table : java.util.List.of("category","brand")) {
++                long ref = Long.parseLong(table.equals("category") ? c : b);
++                db.update("UPDATE " + table + " SET enabled=0 WHERE id=?",ref);
++                try {
++                    mvc.perform(request(get,endpoint).header("Authorization",key)).andExpect(status.isNotFound());
++                    call("GET", mall, null, 404);
++                } finally {
++                    db.update("UPDATE " + table + " SET enabled=1 WHERE id=?",ref);
++                }
++            }
++        }
+         assertEquals(2, updated.get("version").asInt());
+         call("PUT", admin, edit, 409);
+         edit.put("version", 2);
+@@ -137,6 +212,9 @@
+         assertEquals("绿色", detail.at("/skus/0/specs/颜色").asText());
+         assertEquals(22900, detail.at("/skus/0/priceCent").asInt());
+         call("PUT", admin + "/status", "{\"version\":2,\"status\":\"OFFLINE\"}", 200);
++        if ("B".equals(System.getenv("SKU_VARIANT"))) {
++            assertNull(service.eligibility(Long.parseLong(id),updated.at("/skus/1/id").asLong()));
++        }
+         call("GET", mall, null, 404);
+         assertEquals(0, call("GET", MALL + "?keyword=随行", null, 200).get("total").asInt());
+     }

@@ -46,3 +46,11 @@ done
 - sampling 使用单调时钟，跳过行只记录触发时刻。windows 记录原批排队观测。audits 来自两次连续核账及取消后库存断言。dlq_rows 仅统计最后两组 consumerProgress 可见的死信行，不能代替独立死信主题审计。
 
 本次 D2 复现的追加导出使用 python3 -B scripts/grant_backlog/bug15/failures.py，限定该现场的 7 条 503。retained.py 仅供本次 D2 核账，**会启动并再次停止该轮 MySQL**，仅在明确批准的本机隔离核账范围内执行。日常查看使用已导出的 retained.json。
+
+## BUG-015 非压测验证
+
+从仓库根目录运行 `bash scripts/grant_backlog/bug15/functional.sh`。需要本机 Docker 的 Unix socket、已缓存的 mysql:8.4、JDK 25、Maven 离线依赖、openssl 和 patch。脚本从 HEAD 导出到新的私有目录，对副本应用 [功能补丁](functional.patch)。请勿直接应用到工作区。使用独立容器的动态回环端口，Product、Order、Inventory 分库分账号。仅初始化阶段使用容器内管理员执行迁移。结束时停止容器，保留数据库和私有日志，禁止提交测试目录。
+
+- 在 Order 测试里替换地址、商品、购物车和库存 HTTP 依赖。对直购和购物车分别注入预览及提交前回查失败，丢弃成功提交的响应后只读查单。测试程序把已落库的发件信封交给 Inventory 解码并重复消费，验证事务和幂等。此处不启动 Broker。
+- Product 使用 MockMvc 和真实 MySQL，Inventory 的 HttpClient 使用测试替身。仅 B 副本配置随机凭据，未开放日常端口。计时通过 SKU_TIMING=on 启用，延迟只接受测试进程内的请求属性。日志中的 nanoTime 仅在同一 JVM 做差。returned 表示过滤器返回，writeEnd 表示 Servlet 写入返回，二者均不能证明客户端已收到正文。
+- 检查 order.log、other.log 的测试汇总与跳过项。不要把注入延迟当成实际生产耗时。脚本不包含负载驱动，不修改已有实验目录，不执行 ABBA。
